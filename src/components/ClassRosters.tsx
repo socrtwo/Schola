@@ -6,11 +6,12 @@ import {
 import { students, type AttendanceRecord } from '../data/sampleData';
 import { useOfferings } from '../utils/offerings';
 import { deleteAttendance, listAttendance, saveAttendance } from '../utils/attendance';
+import { downloadCSV } from '../utils/csv';
 
 export default function ClassRosters() {
   const courses = useOfferings();
-  const [selectedCourse, setSelectedCourse] = useState(courses[0].id);
-  const [attendance, setAttendance] = useState<Record<string, boolean>>({});
+  const [selectedCourse, setSelectedCourse] = useState(courses[0]?.id ?? '');
+  const [attendance, setAttendance] = useState<Record<number, boolean>>({});
   const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [doorCount, setDoorCount] = useState('0');
   const [doorRevenue, setDoorRevenue] = useState('0');
@@ -19,9 +20,10 @@ export default function ClassRosters() {
   const [savedFlash, setSavedFlash] = useState(false);
   const [history, setHistory] = useState<AttendanceRecord[]>([]);
 
-  const course = courses.find(c => c.id === selectedCourse)!;
+  const course = courses.find(c => c.id === selectedCourse);
   const enrolled = students.filter(s => s.enrolledCourses.includes(selectedCourse));
-  const presentCount = enrolled.filter(s => attendance[s.name]).length;
+  const presentCount = enrolled.filter(s => attendance[s.id]).length;
+  const allPresent = enrolled.length > 0 && enrolled.every(s => attendance[s.id]);
 
   // Load history for current course, and refresh when attendance storage changes.
   useEffect(() => {
@@ -40,8 +42,8 @@ export default function ClassRosters() {
     setNotes('');
   }, [selectedCourse]);
 
-  const toggle = (name: string) =>
-    setAttendance(prev => ({ ...prev, [name]: !prev[name] }));
+  const toggle = (id: number) =>
+    setAttendance(prev => ({ ...prev, [id]: !prev[id] }));
 
   const doorRevenueNum = Number(doorRevenue) || 0;
   const doorCountNum = Math.max(0, Math.floor(Number(doorCount) || 0));
@@ -79,25 +81,22 @@ export default function ClassRosters() {
   }, [history]);
 
   const exportCSV = () => {
-    const rows = [
+    if (!course) return;
+    downloadCSV(`${course.id}-roster-${sessionDate}.csv`, [
       ['Name', 'Email', 'Phone', 'Street', 'City', 'State', 'ZIP', 'Present'],
       ...enrolled.map(s => [
         s.name, s.email, s.phone,
         s.street ?? '', s.city, s.state, s.zip ?? '',
-        attendance[s.name] ? 'Yes' : 'No',
+        attendance[s.id] ? 'Yes' : 'No',
       ]),
-    ];
-    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${course.id}-roster-${sessionDate}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    ]);
   };
 
   const printRoster = () => window.print();
+
+  if (!course) {
+    return <div className="card py-12 text-center text-gray-400 text-sm">No courses available.</div>;
+  }
 
   return (
     <div className="space-y-6">
@@ -111,8 +110,9 @@ export default function ClassRosters() {
       {/* Course + date */}
       <div className="card grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="md:col-span-2">
-          <label className="block text-sm font-semibold text-gray-700 mb-1">Course</label>
+          <label htmlFor="roster-course" className="block text-sm font-semibold text-gray-700 mb-1">Course</label>
           <select
+            id="roster-course"
             value={selectedCourse}
             onChange={e => setSelectedCourse(e.target.value)}
             className="w-full border border-gray-300 rounded-lg text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -123,8 +123,9 @@ export default function ClassRosters() {
           </select>
         </div>
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1">Session date</label>
+          <label htmlFor="roster-date" className="block text-sm font-semibold text-gray-700 mb-1">Session date</label>
           <input
+            id="roster-date"
             type="date"
             value={sessionDate}
             onChange={e => setSessionDate(e.target.value)}
@@ -164,10 +165,11 @@ export default function ClassRosters() {
                   <input
                     type="checkbox"
                     className="rounded"
-                    checked={enrolled.length > 0 && enrolled.every(s => attendance[s.name])}
+                    aria-label="Mark all present"
+                    checked={allPresent}
                     onChange={e => {
-                      const next: Record<string, boolean> = {};
-                      enrolled.forEach(s => { next[s.name] = e.target.checked; });
+                      const next: Record<number, boolean> = {};
+                      enrolled.forEach(s => { next[s.id] = e.target.checked; });
                       setAttendance(next);
                     }}
                   />
@@ -179,12 +181,22 @@ export default function ClassRosters() {
             </thead>
             <tbody className="divide-y divide-gray-50">
               {enrolled.map(s => {
-                const present = !!attendance[s.name];
+                const present = !!attendance[s.id];
                 return (
                   <tr
                     key={s.id}
-                    onClick={() => toggle(s.name)}
-                    className={`cursor-pointer transition-colors ${present ? 'bg-green-50' : 'hover:bg-gray-50'}`}
+                    onClick={() => toggle(s.id)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        toggle(s.id);
+                      }
+                    }}
+                    tabIndex={0}
+                    role="button"
+                    aria-pressed={present}
+                    aria-label={`Toggle attendance for ${s.name}`}
+                    className={`cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${present ? 'bg-green-50' : 'hover:bg-gray-50'}`}
                   >
                     <td className="table-cell">
                       {present

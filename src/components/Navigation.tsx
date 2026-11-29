@@ -82,7 +82,7 @@ export default function Navigation({ isOpen, onClose }: Props) {
             </div>
             <div>
               <div className="text-white font-bold text-lg leading-none">Schola</div>
-              <div className="text-blue-300 text-xs mt-0.5">Academy</div>
+              <div className="text-blue-300 text-xs mt-0.5">Continuing Education</div>
             </div>
           </div>
           <button
@@ -151,7 +151,7 @@ export default function Navigation({ isOpen, onClose }: Props) {
         {/* Footer */}
         <div className="px-5 py-4 border-t border-white/10">
           <p className="text-gray-500 text-xs">© 2026 Paul D Pruitt</p>
-          <p className="text-gray-600 text-xs mt-0.5">v1.3.1</p>
+          <p className="text-gray-600 text-xs mt-0.5">v{__APP_VERSION__}</p>
         </div>
       </aside>
     </>
