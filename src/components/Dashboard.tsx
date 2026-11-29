@@ -40,7 +40,7 @@ export default function Dashboard() {
     [courses],
   );
 
-  const fillRate = Math.round((totalEnrolled / totalCapacity) * 100);
+  const fillRate = totalCapacity > 0 ? Math.round((totalEnrolled / totalCapacity) * 100) : 0;
 
   return (
     <div className="space-y-6">
@@ -185,7 +185,7 @@ export default function Dashboard() {
             </thead>
             <tbody className="divide-y divide-gray-50">
               {transactions.slice(0, 6).map((t, i) => (
-                <tr key={i} className="hover:bg-gray-50">
+                <tr key={`${t.date}-${t.studentName}-${i}`} className="hover:bg-gray-50">
                   <td className="table-cell pl-0 text-gray-500">{t.date}</td>
                   <td className="table-cell font-medium">{t.studentName}</td>
                   <td className="table-cell hidden sm:table-cell">
