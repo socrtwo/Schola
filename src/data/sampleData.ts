@@ -1,14 +1,18 @@
 // Sample dataset for demonstration. Every person, phone number, email address,
-// and place below is fictional: phones use the reserved 555 prefix and emails
-// use the reserved example.com domain.
+// instructor, and place below is fictional: phones use the reserved 555 prefix
+// and emails use the reserved example.com domain.
+
+export type OfferingFormat = 'course' | 'lecture' | 'workshop' | 'performance';
 
 export interface Student {
   id: number;
   name: string;
   email: string;
   phone: string;
+  street?: string;
   city: string;
   state: string;
+  zip?: string;
   dob: string;
   gender: 'F' | 'M';
   education: string;
@@ -27,6 +31,12 @@ export interface Course {
   semester: string;
   category: string;
   fee: number;
+  doorPrice: number;
+  description: string;
+  imageUrl?: string;
+  format: OfferingFormat;
+  weeks: number;
+  startDate: string;
 }
 
 export interface Transaction {
@@ -38,7 +48,80 @@ export interface Transaction {
   studentName: string;
 }
 
-export const students: Student[] = [
+export interface RosterEntry {
+  courseId: string;
+  studentName: string;
+  email: string;
+  phone: string;
+  paid: boolean;
+  attended: boolean[];
+}
+
+export interface Attachment {
+  id: string;
+  courseId: string;
+  name: string;
+  type: string;
+  size: number;
+  createdAt: number;
+}
+
+export interface Contact {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  notes?: string;
+}
+
+export interface ReminderLog {
+  id: string;
+  weekStart: string;
+  courseIds: string[];
+  recipientCount: number;
+  sentAt: number;
+  channel: 'email' | 'sms' | 'both';
+}
+
+export interface AttendanceRecord {
+  id: string;
+  courseId: string;
+  sessionDate: string;          // ISO date of the meeting
+  registeredPresent: number;    // pre-registered attendees who showed
+  registeredEnrolled: number;   // enrolled count snapshot
+  doorCount: number;            // non-registered "pay at door" attendees
+  doorRevenue: number;          // total collected at the door
+  donations: number;            // drop-in donations collected at session
+  notes?: string;
+  recordedAt: number;
+}
+
+export interface RegistrationRecord {
+  id: string;
+  mode: 'online' | 'paper';
+  studentName: string;
+  email: string;
+  phone: string;
+  courseIds: string[];
+  expectedAmount: number;
+  amountEnclosed: number;
+  paymentMethod?: 'cash' | 'check' | 'card' | 'none';
+  checkNumber?: string;
+  batchId?: string;
+  recordedAt: number;
+  confirmationSent: boolean;
+}
+
+export interface CheckBatch {
+  id: string;
+  label: string;
+  preparedBy: string;
+  preparedAt: number;
+  notes?: string;
+  registrationIds: string[];
+}
+
+const rawStudents: Student[] = [
   { id: 1, name: 'Margaret Yates', email: 'myates@example.com', phone: '(555) 555-0101', city: 'Lakeside', state: 'OH', dob: '1947-03-24', gender: 'F', education: 'High School', enrolledCourses: ['WM-02', 'AR-04', 'MU-05'] },
   { id: 2, name: 'Margaret Carver', email: 'mcarver@example.com', phone: '(555) 555-0102', city: 'Lakeside', state: 'OH', dob: '1956-10-01', gender: 'F', education: "Bachelor's", enrolledCourses: ['WM-02', 'FN-07'] },
   { id: 3, name: 'Eugene Irving', email: 'eirving@example.com', phone: '(555) 555-0103', city: 'Greenville', state: 'OH', dob: '1945-12-14', gender: 'M', education: "Associate's", enrolledCourses: ['TK-06'] },
@@ -73,20 +156,117 @@ export const students: Student[] = [
   { id: 32, name: 'Gloria Bellamy', email: 'gbellamy@example.com', phone: '(555) 555-0132', city: 'Milton', state: 'OH', dob: '1957-03-14', gender: 'F', education: 'Some College', enrolledCourses: ['GD-01', 'HS-03'] },
 ];
 
+// Fictional street addresses and ZIP codes, generated deterministically from the
+// student id so the printed roster and CSV export have something to show.
+const STREETS = ['Alder Way', 'Birch Lane', 'Cedar Circle', 'Elm Street', 'Fern Hollow Rd',
+  'Grove Terrace', 'Hawthorn Dr', 'Ivy Court', 'Juniper Ave', 'Linden Blvd', 'Magnolia Trail',
+  'Oakley Ridge Rd', 'Pinehurst Loop', 'Quince Row', 'Rowan Heights Ln'];
+const CITY_ZIP: Record<string, string> = {
+  Lakeside: '44101', Greenville: '44102', Brookfield: '44103',
+  Ashland: '44104', 'Cedar Falls': '44105', Milton: '44106', Fairview: '44107',
+};
+const withAddress = (s: Student): Student => ({
+  ...s,
+  street: s.street ?? `${100 + s.id * 7} ${STREETS[s.id % STREETS.length]}`,
+  zip: s.zip ?? CITY_ZIP[s.city] ?? '44100',
+});
+
+export const students: Student[] = rawStudents.map(withAddress);
+
 // Enrollment is derived from the student records so the dashboard, schedule,
 // and rosters always agree.
 const enrollmentFor = (courseId: string): number =>
   students.filter(s => s.enrolledCourses.includes(courseId)).length;
 
 const courseCatalog: Omit<Course, 'enrolled'>[] = [
-  { id: 'GD-01', title: 'Great Decisions 2025', instructor: 'Dr. Helen Marsh', day: 'Tuesday', time: '6:00 PM – 8:00 PM', location: 'Community Arts Center, Rm 201', capacity: 16, semester: 'Fall 2025', category: 'Current Events', fee: 75 },
-  { id: 'WM-02', title: 'Writing Memoirs & Life Stories', instructor: 'Prof. Sandra Cole', day: 'Wednesday', time: '10:00 AM – 12:00 PM', location: 'Community Arts Center, Rm 105', capacity: 15, semester: 'Fall 2025', category: 'Writing', fee: 85 },
-  { id: 'HS-03', title: 'Regional History & Culture', instructor: 'Dr. Frank Reed', day: 'Thursday', time: '1:00 PM – 3:00 PM', location: 'Library Conference Room', capacity: 12, semester: 'Fall 2025', category: 'History', fee: 65 },
-  { id: 'AR-04', title: 'Watercolor Painting for Beginners', instructor: 'Ms. Julia Tanner', day: 'Monday', time: '9:00 AM – 11:30 AM', location: 'Arts Studio A', capacity: 10, semester: 'Fall 2025', category: 'Arts', fee: 120 },
-  { id: 'MU-05', title: 'Music Appreciation & History', instructor: 'Prof. David Kim', day: 'Friday', time: '2:00 PM – 4:00 PM', location: 'Music Hall, Rm 3', capacity: 14, semester: 'Fall 2025', category: 'Music', fee: 70 },
-  { id: 'TK-06', title: 'Technology for Everyday Life', instructor: 'Mr. Carl Brown', day: 'Tuesday', time: '10:00 AM – 12:00 PM', location: 'Computer Lab', capacity: 8, semester: 'Fall 2025', category: 'Technology', fee: 90 },
-  { id: 'FN-07', title: 'Personal Finance & Retirement', instructor: 'Ms. Rachel Owens', day: 'Wednesday', time: '2:00 PM – 4:00 PM', location: 'Room 210', capacity: 12, semester: 'Fall 2025', category: 'Finance', fee: 60 },
-  { id: 'HT-08', title: 'Health & Wellness: Body & Mind', instructor: 'Dr. Amy Nguyen', day: 'Thursday', time: '9:00 AM – 10:30 AM', location: 'Wellness Center', capacity: 12, semester: 'Fall 2025', category: 'Health', fee: 55 },
+  {
+    id: 'GD-01', title: 'Great Decisions 2025', instructor: 'Dr. A. Rowan',
+    day: 'Tuesday', time: '6:00 PM – 8:00 PM', location: 'Main Campus, Arts Hall Rm 201',
+    capacity: 16, semester: 'Fall 2025', category: 'Current Events', fee: 75, doorPrice: 15,
+    format: 'course', weeks: 8, startDate: '2025-09-02',
+    description:
+      'A guided weekly discussion of eight urgent issues in U.S. foreign policy. ' +
+      'Each session opens with a short briefing, then an open seminar. ' +
+      'Bring your curiosity — no prior background required.',
+    imageUrl: 'https://images.unsplash.com/photo-1529107386315-e1a2ed48a620?w=1200&q=70',
+  },
+  {
+    id: 'WM-02', title: 'Writing Memoirs & Life Stories', instructor: 'Prof. B. Holly',
+    day: 'Wednesday', time: '10:00 AM – 12:00 PM', location: 'Main Campus, Arts Hall Rm 105',
+    capacity: 15, semester: 'Fall 2025', category: 'Writing', fee: 85, doorPrice: 15,
+    format: 'workshop', weeks: 10, startDate: '2025-09-03',
+    description:
+      'Turn the stories you carry into pages you can share. Weekly prompts, gentle ' +
+      'in-class reading, and one-on-one feedback from our instructor help you shape ' +
+      'a polished memoir chapter by the end of term.',
+    imageUrl: 'https://images.unsplash.com/photo-1455390582262-044cdead277a?w=1200&q=70',
+  },
+  {
+    id: 'HS-03', title: 'Regional History & Culture', instructor: 'Dr. C. Sycamore',
+    day: 'Thursday', time: '1:00 PM – 3:00 PM', location: 'Library Conference Room',
+    capacity: 12, semester: 'Fall 2025', category: 'History', fee: 65, doorPrice: 12,
+    format: 'lecture', weeks: 8, startDate: '2025-09-04',
+    description:
+      'An illustrated lecture series on the people, places, and turning points that ' +
+      'shaped our region — from early settlement to the twentieth century. Short ' +
+      'film clips and archival photographs accompany each talk.',
+    imageUrl: 'https://images.unsplash.com/photo-1461360370896-922624d12aa1?w=1200&q=70',
+  },
+  {
+    id: 'AR-04', title: 'Watercolor Painting for Beginners', instructor: 'Ms. D. Willow',
+    day: 'Monday', time: '9:00 AM – 11:30 AM', location: 'Arts Studio A',
+    capacity: 10, semester: 'Fall 2025', category: 'Arts', fee: 120, doorPrice: 25,
+    format: 'workshop', weeks: 8, startDate: '2025-09-01',
+    description:
+      'A hands-on studio course for first-time painters. Learn brush control, simple ' +
+      'color theory, and wet-on-wet techniques. All materials supplied on the first ' +
+      'day; take home a finished piece each week.',
+    imageUrl: 'https://images.unsplash.com/photo-1502691876148-a84978e59af8?w=1200&q=70',
+  },
+  {
+    id: 'MU-05', title: 'Music Appreciation & History', instructor: 'Prof. E. Maple',
+    day: 'Friday', time: '2:00 PM – 4:00 PM', location: 'Music Hall, Rm 3',
+    capacity: 14, semester: 'Fall 2025', category: 'Music', fee: 70, doorPrice: 12,
+    format: 'performance', weeks: 10, startDate: '2025-09-05',
+    description:
+      'A friendly tour through four centuries of Western classical music, with live ' +
+      'student performances and recorded excerpts at each session. Guest ensembles ' +
+      'join us twice during the term.',
+    imageUrl: 'https://images.unsplash.com/photo-1465847899084-d164df4dedc6?w=1200&q=70',
+  },
+  {
+    id: 'TK-06', title: 'Technology for Everyday Life', instructor: 'Mr. F. Pine',
+    day: 'Tuesday', time: '10:00 AM – 12:00 PM', location: 'Computer Lab',
+    capacity: 8, semester: 'Fall 2025', category: 'Technology', fee: 90, doorPrice: 15,
+    format: 'course', weeks: 6, startDate: '2025-09-02',
+    description:
+      'Confidence with the devices you already own. Smartphones, tablets, email, ' +
+      'video calls, and safe shopping online — at a comfortable pace, with patient ' +
+      'guidance and plenty of time for questions.',
+    imageUrl: 'https://images.unsplash.com/photo-1522199755839-a2bacb67c546?w=1200&q=70',
+  },
+  {
+    id: 'FN-07', title: 'Personal Finance & Retirement', instructor: 'Ms. G. Aspen',
+    day: 'Wednesday', time: '2:00 PM – 4:00 PM', location: 'Room 210',
+    capacity: 12, semester: 'Fall 2025', category: 'Finance', fee: 60, doorPrice: 10,
+    format: 'lecture', weeks: 6, startDate: '2025-09-03',
+    description:
+      'Plain-language lectures on the questions that matter most in retirement: ' +
+      'Social Security timing, drawdown strategies, estate basics, and avoiding ' +
+      'common scams. No product pitches — education only.',
+    imageUrl: 'https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=1200&q=70',
+  },
+  {
+    id: 'HT-08', title: 'Health & Wellness: Body & Mind', instructor: 'Dr. H. Birchwood',
+    day: 'Thursday', time: '9:00 AM – 10:30 AM', location: 'Wellness Center',
+    capacity: 12, semester: 'Fall 2025', category: 'Health', fee: 55, doorPrice: 10,
+    format: 'workshop', weeks: 8, startDate: '2025-09-04',
+    description:
+      'Gentle movement, balance work, and weekly conversations on sleep, nutrition, ' +
+      'and stress. Suitable for all mobility levels — chairs provided and every ' +
+      'exercise has a seated option.',
+    imageUrl: 'https://images.unsplash.com/photo-1544367567-0f2fcb009e0b?w=1200&q=70',
+  },
 ];
 
 export const courses: Course[] = courseCatalog.map(c => ({

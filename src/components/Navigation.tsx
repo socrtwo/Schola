@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, Link } from 'react-router-dom';
 import {
   LayoutDashboard,
   Users,
@@ -7,6 +7,14 @@ import {
   ClipboardList,
   X,
   GraduationCap,
+  UserPlus,
+  FolderOpen,
+  Printer,
+  Send,
+  BarChart3,
+  FileText,
+  Mail,
+  Layers,
 } from 'lucide-react';
 
 interface Props {
@@ -14,12 +22,35 @@ interface Props {
   onClose: () => void;
 }
 
-const links = [
-  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/students', icon: Users, label: 'Students' },
-  { to: '/schedule', icon: CalendarDays, label: 'Course Schedule' },
-  { to: '/rosters', icon: ClipboardList, label: 'Class Rosters' },
-  { to: '/transactions', icon: CreditCard, label: 'Transactions' },
+interface LinkDef { to: string; icon: typeof Users; label: string; }
+
+const groups: { heading: string; links: LinkDef[] }[] = [
+  {
+    heading: 'Main Menu',
+    links: [
+      { to: '/dashboard',    icon: LayoutDashboard, label: 'Dashboard' },
+      { to: '/students',     icon: Users,           label: 'Students' },
+      { to: '/schedule',     icon: CalendarDays,    label: 'Course Schedule' },
+      { to: '/rosters',      icon: ClipboardList,   label: 'Class Rosters' },
+      { to: '/transactions', icon: CreditCard,      label: 'Transactions' },
+    ],
+  },
+  {
+    heading: 'Curriculum & Outreach',
+    links: [
+      { to: '/offerings',    icon: FolderOpen,      label: 'Offerings' },
+      { to: '/posters',      icon: Printer,         label: 'Posters' },
+      { to: '/reminders',    icon: Send,            label: 'Reminders' },
+    ],
+  },
+  {
+    heading: 'Reports & Forms',
+    links: [
+      { to: '/reports',      icon: BarChart3,       label: 'Reports' },
+      { to: '/batches',      icon: Layers,          label: 'Check Batches' },
+      { to: '/paper-form',   icon: FileText,        label: 'Mail-in Form' },
+    ],
+  },
 ];
 
 export default function Navigation({ isOpen, onClose }: Props) {
@@ -64,31 +95,63 @@ export default function Navigation({ isOpen, onClose }: Props) {
         </div>
 
         {/* Navigation links */}
-        <nav className="flex-1 px-3 pb-4 space-y-1 overflow-y-auto">
-          <div className="text-gray-400 text-xs font-semibold uppercase tracking-wider px-3 py-2 mt-2">
-            Main Menu
-          </div>
-          {links.map(({ to, icon: Icon, label }) => (
-            <NavLink
-              key={to}
-              to={to}
-              onClick={onClose}
-              className={({ isActive }) =>
-                `nav-item ${isActive ? 'nav-item-active' : 'nav-item-inactive'}`
-              }
-            >
-              <Icon className="w-5 h-5 flex-shrink-0" />
-              {label}
-            </NavLink>
+        <nav className="flex-1 px-3 pb-4 space-y-4 overflow-y-auto">
+          {groups.map(group => (
+            <div key={group.heading} className="space-y-1">
+              <div className="text-gray-400 text-xs font-semibold uppercase tracking-wider px-3 py-2">
+                {group.heading}
+              </div>
+              {group.links.map(({ to, icon: Icon, label }) => (
+                <NavLink
+                  key={to}
+                  to={to}
+                  onClick={onClose}
+                  className={({ isActive }) =>
+                    `nav-item ${isActive ? 'nav-item-active' : 'nav-item-inactive'}`
+                  }
+                >
+                  <Icon className="w-5 h-5 flex-shrink-0" />
+                  {label}
+                </NavLink>
+              ))}
+            </div>
           ))}
         </nav>
 
+        {/* Walk-in registration shortcut */}
+        <div className="px-3 pb-3 space-y-2">
+          <Link
+            to="/register"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onClose}
+            className="flex items-center justify-center gap-2 w-full h-11 rounded-lg
+                       bg-amber-500 hover:bg-amber-400 text-schola-navy font-semibold
+                       text-sm transition-colors
+                       focus:outline-none focus:ring-2 focus:ring-amber-300 focus:ring-offset-2 focus:ring-offset-schola-navy"
+          >
+            <UserPlus className="w-4 h-4" />
+            Walk-in / online registration
+          </Link>
+          <Link
+            to="/register?mode=paper"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={onClose}
+            className="flex items-center justify-center gap-2 w-full h-10 rounded-lg
+                       bg-white/10 hover:bg-white/20 text-amber-200 font-medium
+                       text-xs transition-colors
+                       focus:outline-none focus:ring-2 focus:ring-amber-300 focus:ring-offset-2 focus:ring-offset-schola-navy"
+          >
+            <Mail className="w-4 h-4" />
+            Enter mail-in paper form
+          </Link>
+        </div>
+
         {/* Footer */}
         <div className="px-5 py-4 border-t border-white/10">
-          <p className="text-gray-500 text-xs">
-            © 2026 Paul D Pruitt
-          </p>
-          <p className="text-gray-600 text-xs mt-0.5">v1.0.0</p>
+          <p className="text-gray-500 text-xs">© 2026 Paul D Pruitt</p>
+          <p className="text-gray-600 text-xs mt-0.5">v{__APP_VERSION__}</p>
         </div>
       </aside>
     </>
