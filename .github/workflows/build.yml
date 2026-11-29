@@ -12,6 +12,12 @@ on:
         description: "Release tag to create (e.g. v1.0.0). Leave empty for a validation run."
         required: false
 
+# Storage budget: the five installer builds are ~500 MB per run, which exhausts
+# the free 500 MB Actions artifact quota in one or two pushes. They therefore run
+# only on version tags, pushes to main, and manual dispatch. Feature-branch and PR
+# pushes still get the web build + type-check. Artifacts expire after 7 days (the
+# release job attaches tagged builds to the GitHub Release permanently).
+
 env:
   NODE_VERSION: "22"
 
@@ -62,20 +68,21 @@ jobs:
         with:
           name: schola-pwa-bundles
           path: bundles/*.zip
-          retention-days: 30
+          retention-days: 7
 
       - name: Upload web artifact
         uses: actions/upload-artifact@v4
         with:
           name: schola-web
           path: dist/
-          retention-days: 30
+          retention-days: 7
 
   # ─────────────────────────────────────────────
   # 2. Electron – Windows
   # ─────────────────────────────────────────────
   build-windows:
     name: Build Windows (Electron)
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     needs: build-web
     environment: release
@@ -136,13 +143,14 @@ jobs:
           path: |
             release/*.exe
             release/*.msi
-          retention-days: 30
+          retention-days: 7
 
   # ─────────────────────────────────────────────
   # 3. Electron – macOS
   # ─────────────────────────────────────────────
   build-macos:
     name: Build macOS (Electron)
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     needs: build-web
     steps:
@@ -184,13 +192,14 @@ jobs:
           path: |
             release/*.dmg
             release/*.zip
-          retention-days: 30
+          retention-days: 7
 
   # ─────────────────────────────────────────────
   # 4. Electron – Linux
   # ─────────────────────────────────────────────
   build-linux:
     name: Build Linux (Electron)
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     needs: build-web
     steps:
@@ -227,13 +236,14 @@ jobs:
             release/*.AppImage
             release/*.deb
             release/*.rpm
-          retention-days: 30
+          retention-days: 7
 
   # ─────────────────────────────────────────────
   # 5. Android (Capacitor)
   # ─────────────────────────────────────────────
   build-android:
     name: Build Android (Capacitor)
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     needs: build-web
     steps:
@@ -294,13 +304,14 @@ jobs:
         with:
           name: schola-android
           path: out/*.apk
-          retention-days: 30
+          retention-days: 7
 
   # ─────────────────────────────────────────────
   # 6. iOS (Capacitor) – requires macOS runner
   # ─────────────────────────────────────────────
   build-ios:
     name: Build iOS (Capacitor)
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     needs: build-web
     steps:
@@ -375,7 +386,7 @@ jobs:
         with:
           name: schola-ios
           path: out/*.zip
-          retention-days: 30
+          retention-days: 7
 
   # ─────────────────────────────────────────────
   # 7. Create GitHub Release (on version tags)
