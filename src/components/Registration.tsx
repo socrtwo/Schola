@@ -25,6 +25,7 @@ import {
 import type { Course } from '../data/sampleData';
 import { useOfferings } from '../utils/offerings';
 import { saveRegistration, markConfirmationSent } from '../utils/registrations';
+import { toCents } from '../utils/storage';
 
 type Step = 'welcome' | 'personal' | 'contact' | 'courses' | 'review' | 'success';
 
@@ -85,6 +86,16 @@ const US_STATES = [
 
 const HELP_PHONE = '(405) 555-0100';
 
+/** Dollars typed into the Amount Enclosed box; never negative, never NaN. */
+const parseAmount = (raw: string): number => Math.max(0, Number(raw) || 0);
+
+/** True when month/day/year name a real calendar date (rejects Feb 30 etc.). */
+function isRealDate(year: string, month: string, day: string): boolean {
+  const y = Number(year), m = Number(month), d = Number(day);
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
 export default function Registration() {
   const courses = useOfferings();
   const [searchParams] = useSearchParams();
@@ -94,6 +105,7 @@ export default function Registration() {
   const [data, setData] = useState<FormData>(BLANK);
   const [registrationId, setRegistrationId] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<keyof FormData, string>>>({});
+  const [saveFailed, setSaveFailed] = useState(false);
 
   const set = <K extends keyof FormData>(key: K, value: FormData[K]) => {
     setData(d => ({ ...d, [key]: value }));
@@ -110,26 +122,43 @@ export default function Registration() {
   const validate = (forStep: Step): boolean => {
     const next: Partial<Record<keyof FormData, string>> = {};
 
+    // A mailed-in paper form may be incomplete, so the registrar only has to
+    // supply a name; anything else is checked for format only when present.
+    const required = !isPaper;
+
     if (forStep === 'personal') {
-      if (!data.firstName.trim()) next.firstName = 'Please enter your first name.';
-      if (!data.lastName.trim())  next.lastName  = 'Please enter your last name.';
-      if (!data.dobMonth)         next.dobMonth  = 'Please choose your birth month.';
-      if (!data.dobDay)           next.dobDay    = 'Please choose the day.';
-      if (!data.dobYear)          next.dobYear   = 'Please choose the year.';
+      if (required) {
+        if (!data.firstName.trim()) next.firstName = 'Please enter your first name.';
+        if (!data.lastName.trim())  next.lastName  = 'Please enter your last name.';
+      } else if (!data.firstName.trim() && !data.lastName.trim()) {
+        next.lastName = 'Enter at least a first or last name from the form.';
+      }
+
+      const dobParts = [data.dobMonth, data.dobDay, data.dobYear].filter(Boolean).length;
+      if (required || dobParts > 0) {
+        if (!data.dobMonth)       next.dobMonth  = 'Please choose your birth month.';
+        if (!data.dobDay)         next.dobDay    = 'Please choose the day.';
+        if (!data.dobYear)        next.dobYear   = 'Please choose the year.';
+        if (dobParts === 3 && !isRealDate(data.dobYear, data.dobMonth, data.dobDay)) {
+          next.dobDay = 'That date does not exist. Please check the day.';
+        }
+      }
     }
 
     if (forStep === 'contact') {
-      const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email.trim());
-      if (!data.email.trim())    next.email = 'Please enter your email address.';
+      const email = data.email.trim();
+      const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+      if (!email)                { if (required) next.email = 'Please enter your email address.'; }
       else if (!emailOk)         next.email = 'That email address doesn\'t look right.';
 
       const digits = data.phone.replace(/\D/g, '');
-      if (!digits)               next.phone = 'Please enter a phone number.';
+      if (!digits)               { if (required) next.phone = 'Please enter a phone number.'; }
       else if (digits.length < 10) next.phone = 'Please enter a 10-digit phone number.';
 
-      if (!data.city.trim())     next.city = 'Please enter your city.';
-      if (!data.zip.trim())      next.zip  = 'Please enter your ZIP code.';
-      else if (!/^\d{5}$/.test(data.zip.trim())) next.zip = 'ZIP code should be 5 digits.';
+      if (required && !data.city.trim()) next.city = 'Please enter your city.';
+      const zip = data.zip.trim();
+      if (!zip)                  { if (required) next.zip = 'Please enter your ZIP code.'; }
+      else if (!/^\d{5}$/.test(zip)) next.zip = 'ZIP code should be 5 digits.';
     }
 
     if (forStep === 'courses') {
@@ -145,18 +174,31 @@ export default function Registration() {
   const expectedAmount = selectedCourseObjs.reduce((s, c) => s + c.fee, 0);
 
   const submitRegistration = () => {
+    const hasDob = data.dobYear && data.dobMonth && data.dobDay;
     const rec = saveRegistration({
       mode: isPaper ? 'paper' : 'online',
-      studentName: `${data.firstName} ${data.lastName}`.trim(),
+      studentName: `${data.firstName.trim()} ${data.lastName.trim()}`.trim(),
       email: data.email.trim(),
       phone: data.phone.trim(),
+      dob: hasDob ? `${data.dobYear}-${data.dobMonth}-${data.dobDay}` : undefined,
+      street: data.street.trim() || undefined,
+      city: data.city.trim() || undefined,
+      state: data.city.trim() || data.zip.trim() || data.street.trim() ? data.state : undefined,
+      zip: data.zip.trim() || undefined,
       courseIds: data.selectedCourses,
       expectedAmount,
-      amountEnclosed: isPaper ? Number(data.amountEnclosed || '0') : 0,
+      amountEnclosed: isPaper ? parseAmount(data.amountEnclosed) : 0,
       paymentMethod: isPaper ? data.paymentMethod : 'none',
       checkNumber: isPaper && data.paymentMethod === 'check' ? (data.checkNumber.trim() || undefined) : undefined,
       confirmationSent: false,
     });
+    if (!rec) {
+      // Never show "You're registered" for a record that was not stored.
+      setSaveFailed(true);
+      window.scrollTo(0, 0);
+      return;
+    }
+    setSaveFailed(false);
     setRegistrationId(rec.id);
     setStep('success');
     window.scrollTo(0, 0);
@@ -180,6 +222,7 @@ export default function Registration() {
     setData(BLANK);
     setErrors({});
     setRegistrationId(null);
+    setSaveFailed(false);
     setStep('welcome');
     window.scrollTo(0, 0);
   };
@@ -205,6 +248,17 @@ export default function Registration() {
         <div className="max-w-3xl mx-auto">
           {step !== 'welcome' && step !== 'success' && (
             <StepIndicator current={step} />
+          )}
+
+          {saveFailed && (
+            <div role="alert" className="mb-6 bg-red-50 border-2 border-red-300 text-red-900 rounded-xl p-4 flex items-start gap-3">
+              <AlertCircle className="w-6 h-6 flex-shrink-0 mt-0.5" />
+              <p className="text-base">
+                <strong>This registration could not be saved.</strong> The device's storage is full or
+                blocked (private browsing can cause this). Nothing was recorded — please call{' '}
+                <strong>{HELP_PHONE}</strong> or try again on another device.
+              </p>
+            </div>
           )}
 
           {step === 'welcome'  && <WelcomeStep onStart={goNext} isPaper={isPaper} />}
@@ -393,10 +447,10 @@ function StepNav({
   );
 }
 
-function FieldError({ message }: { message?: string }) {
+function FieldError({ message, id }: { message?: string; id?: string }) {
   if (!message) return null;
   return (
-    <p className="error-text" role="alert">
+    <p id={id} className="error-text" role="alert">
       <AlertCircle className="w-4 h-4 flex-shrink-0" />
       {message}
     </p>
@@ -423,7 +477,7 @@ function WelcomeStep({ onStart, isPaper }: { onStart: () => void; isPaper: boole
       <ul className="mt-8 text-left max-w-lg mx-auto space-y-3 text-gray-700">
         {isPaper ? (
           <>
-            <ChecklistItem>Use the paper form exactly as submitted — any field may be blank.</ChecklistItem>
+            <ChecklistItem>Use the paper form exactly as submitted — only a name and at least one offering are required.</ChecklistItem>
             <ChecklistItem>On Review, enter the amount enclosed. The system will flag under/overpayments.</ChecklistItem>
             <ChecklistItem>Confirmations can be sent by email or text from the final screen.</ChecklistItem>
           </>
@@ -485,7 +539,7 @@ function PersonalStep({ data, set, errors, onNext, onBack }: StepProps) {
             aria-invalid={!!errors.firstName}
             aria-describedby={errors.firstName ? 'firstName-err' : undefined}
           />
-          <FieldError message={errors.firstName} />
+          <FieldError id="firstName-err" message={errors.firstName} />
         </div>
 
         <div>
@@ -783,9 +837,12 @@ function ReviewStep({
     ? `${MONTHS[Number(data.dobMonth) - 1]} ${Number(data.dobDay)}, ${data.dobYear}`
     : '—';
 
-  const enclosed = Number(data.amountEnclosed || '0');
-  const diff = enclosed - totalFee; // positive = overpay, negative = underpay
+  const enclosed = parseAmount(data.amountEnclosed);
+  // Compare in whole cents so $0.10 + $0.20 style inputs never mis-flag a balance.
+  const diff = (toCents(enclosed) - toCents(totalFee)) / 100; // positive = overpay, negative = underpay
   const paymentMissing = isPaper && data.paymentMethod === 'none';
+  const cityLine = [data.city.trim(), [data.state, data.zip.trim()].filter(Boolean).join(' ')]
+    .filter(Boolean).join(', ');
 
   return (
     <StepCard title="Please review" subtitle={isPaper
@@ -800,7 +857,7 @@ function ReviewStep({
         <ReviewRow label="Email" value={data.email || '—'} />
         <ReviewRow label="Phone" value={data.phone || '—'} />
         {data.street && <ReviewRow label="Street" value={data.street} />}
-        <ReviewRow label="City" value={`${data.city}, ${data.state} ${data.zip}`} />
+        <ReviewRow label="City" value={data.city.trim() || data.zip.trim() ? cityLine : '—'} />
       </ReviewSection>
 
       <ReviewSection title={`Courses (${selectedCourses.length})`} onEdit={() => onEdit('courses')}>
@@ -913,7 +970,7 @@ function ReviewStep({
               )}
             </div>
             <p className="mt-3 text-sm text-amber-900">
-              Any under/overpayment is recorded on the registrant's balance and shown on the Balances report.
+              Any under/overpayment is recorded with this registration and shown on the Balances report.
             </p>
           </div>
         </div>
@@ -984,8 +1041,8 @@ function SuccessStep({
     [registrationId],
   );
 
-  const enclosed = Number(data.amountEnclosed || '0');
-  const diff = enclosed - totalFee;
+  const enclosed = parseAmount(data.amountEnclosed);
+  const diff = (toCents(enclosed) - toCents(totalFee)) / 100;
 
   const confirmationSubject = `Schola Academy registration confirmed (${confirmation})`;
   const confirmationBody = useMemo(() => buildConfirmationText({
@@ -1006,7 +1063,7 @@ function SuccessStep({
     : null;
 
   const smsHref = data.phone
-    ? `sms:${encodeURIComponent(data.phone.replace(/[^\d+]/g, ''))}?body=${encodeURIComponent(smsBody)}`
+    ? `sms:${data.phone.replace(/[^\d+]/g, '')}?&body=${encodeURIComponent(smsBody)}`
     : null;
 
   const markSent = () => {
@@ -1133,7 +1190,7 @@ function buildConfirmationText({
   lines.push(`Total due: $${total.toFixed(2)}`);
   if (isPaper) {
     lines.push(`Amount enclosed: $${enclosed.toFixed(2)}`);
-    const diff = enclosed - total;
+    const diff = (toCents(enclosed) - toCents(total)) / 100;
     if (diff === 0 && enclosed > 0) lines.push('Balance: PAID IN FULL. Thank you!');
     else if (diff < 0) lines.push(`Balance remaining: $${Math.abs(diff).toFixed(2)}. Please remit when you have a chance.`);
     else if (diff > 0) lines.push(`Credit on your account: $${diff.toFixed(2)}.`);

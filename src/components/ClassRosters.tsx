@@ -3,16 +3,21 @@ import {
   CheckSquare, Square, Download, Save, UserCheck, Users, DollarSign,
   Trash2, History, Printer,
 } from 'lucide-react';
-import { students, type AttendanceRecord } from '../data/sampleData';
+import type { AttendanceRecord, RegistrationRecord } from '../data/sampleData';
 import { useOfferings } from '../utils/offerings';
-import { deleteAttendance, listAttendance, saveAttendance } from '../utils/attendance';
+import { deleteAttendance, findAttendance, listAttendance, saveAttendance } from '../utils/attendance';
 import { downloadCSV } from '../utils/csv';
+import { rosterFor } from '../utils/enrollment';
+import { listRegistrations } from '../utils/registrations';
+import { localISODate } from '../utils/storage';
 
 export default function ClassRosters() {
   const courses = useOfferings();
   const [selectedCourse, setSelectedCourse] = useState(courses[0]?.id ?? '');
-  const [attendance, setAttendance] = useState<Record<number, boolean>>({});
-  const [sessionDate, setSessionDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [attendance, setAttendance] = useState<Record<string, boolean>>({});
+  // Local calendar date: an evening session must not roll over to "tomorrow" (UTC).
+  const [sessionDate, setSessionDate] = useState(() => localISODate());
+  const [regs, setRegs] = useState<RegistrationRecord[]>(() => listRegistrations());
   const [doorCount, setDoorCount] = useState('0');
   const [doorRevenue, setDoorRevenue] = useState('0');
   const [donations, setDonations] = useState('0');
@@ -21,9 +26,20 @@ export default function ClassRosters() {
   const [history, setHistory] = useState<AttendanceRecord[]>([]);
 
   const course = courses.find(c => c.id === selectedCourse);
-  const enrolled = students.filter(s => s.enrolledCourses.includes(selectedCourse));
-  const presentCount = enrolled.filter(s => attendance[s.id]).length;
-  const allPresent = enrolled.length > 0 && enrolled.every(s => attendance[s.id]);
+  // Directory members plus everyone who signed up through the registration flow.
+  const enrolled = useMemo(() => rosterFor(selectedCourse, regs), [selectedCourse, regs]);
+  const presentCount = enrolled.filter(s => attendance[s.key]).length;
+  const allPresent = enrolled.length > 0 && enrolled.every(s => attendance[s.key]);
+
+  useEffect(() => {
+    const reload = () => setRegs(listRegistrations());
+    window.addEventListener('schola:registrations-updated', reload);
+    window.addEventListener('storage', reload);
+    return () => {
+      window.removeEventListener('schola:registrations-updated', reload);
+      window.removeEventListener('storage', reload);
+    };
+  }, []);
 
   // Load history for current course, and refresh when attendance storage changes.
   useEffect(() => {
@@ -33,21 +49,29 @@ export default function ClassRosters() {
     return () => window.removeEventListener('schola:attendance-updated', load);
   }, [selectedCourse]);
 
-  // Reset board when course changes.
+  // Load the saved record for this course + date (so it can be corrected), or
+  // start a blank board when that session has not been recorded yet.
+  const savedForDate = useMemo(
+    () => history.find(r => r.sessionDate === sessionDate),
+    [history, sessionDate],
+  );
   useEffect(() => {
-    setAttendance({});
-    setDoorCount('0');
-    setDoorRevenue('0');
-    setDonations('0');
-    setNotes('');
-  }, [selectedCourse]);
+    const rec = findAttendance(selectedCourse, sessionDate);
+    const marks: Record<string, boolean> = {};
+    rec?.presentKeys?.forEach(k => { marks[k] = true; });
+    setAttendance(marks);
+    setDoorCount(String(rec?.doorCount ?? 0));
+    setDoorRevenue(String(rec?.doorRevenue ?? 0));
+    setDonations(String(rec?.donations ?? 0));
+    setNotes(rec?.notes ?? '');
+  }, [selectedCourse, sessionDate]);
 
-  const toggle = (id: number) =>
-    setAttendance(prev => ({ ...prev, [id]: !prev[id] }));
+  const toggle = (key: string) =>
+    setAttendance(prev => ({ ...prev, [key]: !prev[key] }));
 
-  const doorRevenueNum = Number(doorRevenue) || 0;
+  const doorRevenueNum = Math.max(0, Number(doorRevenue) || 0);
   const doorCountNum = Math.max(0, Math.floor(Number(doorCount) || 0));
-  const donationsNum = Number(donations) || 0;
+  const donationsNum = Math.max(0, Number(donations) || 0);
 
   const totalAttendance = presentCount + doorCountNum;
   const sessionRevenue = doorRevenueNum + donationsNum;
@@ -62,6 +86,7 @@ export default function ClassRosters() {
       doorRevenue: doorRevenueNum,
       donations: donationsNum,
       notes: notes.trim() || undefined,
+      presentKeys: enrolled.filter(s => attendance[s.key]).map(s => s.key),
     });
     setSavedFlash(true);
     setTimeout(() => setSavedFlash(false), 2000);
@@ -86,8 +111,8 @@ export default function ClassRosters() {
       ['Name', 'Email', 'Phone', 'Street', 'City', 'State', 'ZIP', 'Present'],
       ...enrolled.map(s => [
         s.name, s.email, s.phone,
-        s.street ?? '', s.city, s.state, s.zip ?? '',
-        attendance[s.id] ? 'Yes' : 'No',
+        s.street ?? '', s.city ?? '', s.state ?? '', s.zip ?? '',
+        attendance[s.key] ? 'Yes' : 'No',
       ]),
     ]);
   };
@@ -168,8 +193,8 @@ export default function ClassRosters() {
                     aria-label="Mark all present"
                     checked={allPresent}
                     onChange={e => {
-                      const next: Record<number, boolean> = {};
-                      enrolled.forEach(s => { next[s.id] = e.target.checked; });
+                      const next: Record<string, boolean> = {};
+                      enrolled.forEach(s => { next[s.key] = e.target.checked; });
                       setAttendance(next);
                     }}
                   />
@@ -181,15 +206,15 @@ export default function ClassRosters() {
             </thead>
             <tbody className="divide-y divide-gray-50">
               {enrolled.map(s => {
-                const present = !!attendance[s.id];
+                const present = !!attendance[s.key];
                 return (
                   <tr
-                    key={s.id}
-                    onClick={() => toggle(s.id)}
+                    key={s.key}
+                    onClick={() => toggle(s.key)}
                     onKeyDown={e => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        toggle(s.id);
+                        toggle(s.key);
                       }
                     }}
                     tabIndex={0}
@@ -271,12 +296,15 @@ export default function ClassRosters() {
 
         <div className="flex items-center justify-between pt-3 border-t border-gray-100">
           <div className="text-sm text-gray-600">
+            {savedForDate && (
+              <span className="badge bg-amber-100 text-amber-800 mr-2">Editing saved record for {sessionDate}</span>
+            )}
             Session total: <strong className="text-gray-900">{totalAttendance}</strong> attendees ·
             <strong className="text-gray-900"> ${sessionRevenue.toFixed(2)}</strong> collected
           </div>
           <button onClick={saveRecord} className="btn-primary inline-flex items-center gap-2 text-sm">
             <Save className="w-4 h-4" />
-            {savedFlash ? 'Saved' : 'Save session record'}
+            {savedFlash ? 'Saved' : savedForDate ? 'Update session record' : 'Save session record'}
           </button>
         </div>
       </div>
@@ -373,7 +401,7 @@ export default function ClassRosters() {
           </thead>
           <tbody>
             {enrolled.map((s, i) => (
-              <tr key={s.id} className="border-b border-gray-400 align-top">
+              <tr key={s.key} className="border-b border-gray-400 align-top">
                 <td className="py-1.5 pr-2">{i + 1}</td>
                 <td className="py-1.5 pr-2">
                   <span className="inline-block w-3.5 h-3.5 border-2 border-black align-middle" aria-hidden />
@@ -382,8 +410,8 @@ export default function ClassRosters() {
                 <td className="py-1.5 pr-2 whitespace-nowrap">{s.phone}</td>
                 <td className="py-1.5 pr-2">{s.email}</td>
                 <td className="py-1.5 pr-2">{s.street ?? ''}</td>
-                <td className="py-1.5 pr-2">{s.city}</td>
-                <td className="py-1.5 pr-2">{s.state}</td>
+                <td className="py-1.5 pr-2">{s.city ?? ''}</td>
+                <td className="py-1.5 pr-2">{s.state ?? ''}</td>
                 <td className="py-1.5 pr-2">{s.zip ?? ''}</td>
               </tr>
             ))}

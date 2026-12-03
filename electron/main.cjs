@@ -1,6 +1,6 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, shell, ipcMain } = require('electron');
+const { app, BrowserWindow, Menu, shell } = require('electron');
 const path = require('path');
 const url = require('url');
 
@@ -40,11 +40,44 @@ function createWindow() {
 
   win.once('ready-to-show', () => win.show());
 
-  // Open external links in default browser
-  win.webContents.setWindowOpenHandler(({ url: href }) => {
-    shell.openExternal(href);
-    return { action: 'deny' };
-  });
+  win.webContents.setWindowOpenHandler(({ url: href }) => openTarget(href));
+}
+
+// Schemes the app is allowed to hand to the operating system.
+const EXTERNAL_SCHEMES = new Set(['http:', 'https:', 'mailto:', 'sms:', 'tel:']);
+
+/**
+ * Decide what a target="_blank" link / window.open does.
+ *  - The app's own pages (e.g. the registration screen) open in a new app
+ *    window. They live inside the packaged archive, so the system browser
+ *    could never load them.
+ *  - Web, mail, text-message and phone links go to the default handler.
+ *  - Anything else is refused.
+ */
+function openTarget(href) {
+  let scheme = '';
+  try { scheme = new URL(href).protocol; } catch { return { action: 'deny' }; }
+
+  const isAppPage = isDev ? href.startsWith('http://localhost:5173') : scheme === 'file:';
+  if (isAppPage) {
+    return {
+      action: 'allow',
+      overrideBrowserWindowOptions: {
+        width: 1100,
+        height: 820,
+        title: 'Schola',
+        backgroundColor: '#f9fafb',
+        webPreferences: {
+          preload: path.join(__dirname, 'preload.cjs'),
+          contextIsolation: true,
+          nodeIntegration: false,
+          sandbox: true,
+        },
+      },
+    };
+  }
+  if (EXTERNAL_SCHEMES.has(scheme)) shell.openExternal(href);
+  return { action: 'deny' };
 }
 
 function buildMenu() {
@@ -123,8 +156,10 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-// Security: restrict navigation
+// Security: restrict navigation, and apply the same link policy to every
+// window (including registration windows opened from the main window).
 app.on('web-contents-created', (_event, contents) => {
+  contents.setWindowOpenHandler(({ url: href }) => openTarget(href));
   contents.on('will-navigate', (event, navigationUrl) => {
     const parsedUrl = new URL(navigationUrl);
     if (parsedUrl.origin !== 'null' && !isDev) {

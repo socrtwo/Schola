@@ -8,6 +8,10 @@ export function listAttendance(courseId?: string): AttendanceRecord[] {
   return courseId ? all.filter(r => r.courseId === courseId) : all;
 }
 
+export function findAttendance(courseId: string, sessionDate: string): AttendanceRecord | undefined {
+  return listAttendance(courseId).find(r => r.sessionDate === sessionDate);
+}
+
 export function saveAttendance(rec: Omit<AttendanceRecord, 'id' | 'recordedAt'>): AttendanceRecord {
   const full: AttendanceRecord = { ...rec, id: genId('att-'), recordedAt: Date.now() };
   const all = loadJSON<AttendanceRecord[]>(KEY, []);

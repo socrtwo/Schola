@@ -72,8 +72,8 @@ export default function PaperForm() {
 
           <p className="text-sm leading-snug">
             Please print clearly. Mark the courses you'd like to take, enclose a check made payable to
-            <strong> Schola Academy</strong> (or exact cash), and mail this form to the address below.
-            You may also drop it off at the registration desk.
+            <strong> Schola Academy</strong>, and mail this form to the address below.
+            You may also drop it off at the registration desk, where exact cash is accepted.
           </p>
 
           {/* Registrant block */}
@@ -131,7 +131,7 @@ export default function PaperForm() {
               <h2 className="text-xs font-bold uppercase tracking-widest mb-1">Payment</h2>
               <div className="border border-black rounded p-2 space-y-1 text-[10.5pt]">
                 <label className="flex items-center gap-2"><span className="inline-block w-3.5 h-3.5 border-2 border-black" /> Check enclosed</label>
-                <label className="flex items-center gap-2"><span className="inline-block w-3.5 h-3.5 border-2 border-black" /> Cash enclosed</label>
+                <label className="flex items-center gap-2"><span className="inline-block w-3.5 h-3.5 border-2 border-black" /> Cash (drop-off at the desk only)</label>
                 <label className="flex items-center gap-2"><span className="inline-block w-3.5 h-3.5 border-2 border-black" /> Please call me to pay by card</label>
                 <div className="pt-1 border-t border-gray-400 mt-1">
                   Annual membership (optional, <strong>${membershipFee}</strong>):

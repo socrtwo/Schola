@@ -7,7 +7,8 @@ import {
 import { students, type Contact, type ReminderLog } from '../data/sampleData';
 import { useOfferings } from '../utils/offerings';
 import { listAttachments } from '../utils/attachments';
-import { genId, loadJSON, saveJSON } from '../utils/storage';
+import { genId, loadJSON, localISODate, saveJSON } from '../utils/storage';
+import { listRegistrations } from '../utils/registrations';
 
 const CONTACTS_KEY  = 'schola:contacts';
 const LOG_KEY       = 'schola:reminder-log';
@@ -84,7 +85,7 @@ interface OfferingRollup {
 
 function Compose() {
   const offerings = useOfferings();
-  const [weekStart, setWeekStart] = useState(() => mondayOf(new Date()).toISOString().slice(0, 10));
+  const [weekStart, setWeekStart] = useState(() => localISODate(mondayOf(new Date())));
   const [channel, setChannel]       = useState<Channel>('email');
   const [includeRegistered, setIncludeRegistered] = useState(true);
   const [includeContacts, setIncludeContacts]     = useState(true);
@@ -138,6 +139,12 @@ function Compose() {
         courses: s.enrolledCourses,
       });
     }
+    // People who signed up through the registration flow get reminders too.
+    for (const r of listRegistrations()) {
+      const key = (r.email || r.phone || r.studentName).toLowerCase();
+      if (!key || bag.has(key)) continue;
+      bag.set(key, { name: r.studentName, email: r.email, phone: r.phone, courses: r.courseIds });
+    }
     return Array.from(bag.values());
   }, []);
 
@@ -167,7 +174,7 @@ function Compose() {
     return Array.from(set);
   }, [includeRegistered, includeContacts, registeredRecipients, doorRecipients]);
 
-  const logSend = () => {
+  const logSend = (sentChannel: Channel) => {
     const log = loadJSON<ReminderLog[]>(LOG_KEY, []);
     log.unshift({
       id: genId('rem-'),
@@ -175,18 +182,23 @@ function Compose() {
       courseIds: weeklyOfferings.map(o => o.courseId),
       recipientCount: totalRecipients,
       sentAt: Date.now(),
-      channel,
+      channel: sentChannel,
     });
     saveJSON(LOG_KEY, log.slice(0, 50));
   };
 
   const flash = () => { setSentFlash(true); setTimeout(() => setSentFlash(false), 2500); };
 
-  const sendEmail = () => {
-    if (!emailList.length) return;
+  const openEmail = (): boolean => {
+    if (!emailList.length) return false;
     const href = `mailto:?bcc=${encodeURIComponent(emailList.join(','))}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     window.open(href, '_blank');
-    logSend();
+    return true;
+  };
+
+  const sendEmail = () => {
+    if (!openEmail()) return;
+    logSend('email');
     flash();
   };
 
@@ -194,21 +206,30 @@ function Compose() {
   // we open one link that bcc's every number via comma-separation (iOS, many
   // Android builds accept this); staff can also copy-paste into their bulk SMS
   // tool. We always copy the body to the clipboard so pasting is one step.
-  const sendSms = async () => {
-    if (!phoneList.length) return;
-    try { await navigator.clipboard.writeText(sms); } catch { /* ignore */ }
+  const openSms = (): boolean => {
+    if (!phoneList.length) return false;
+    // Fire-and-forget: awaiting the clipboard would lose the click gesture and
+    // let the browser block the messaging-app window as a pop-up.
+    navigator.clipboard?.writeText(sms).catch(() => { /* ignore */ });
     const numbers = phoneList.map(p => p.replace(/[^\d+]/g, '')).filter(Boolean).join(',');
     const href = `sms:${numbers}?&body=${encodeURIComponent(sms)}`;
     window.open(href, '_blank');
-    logSend();
+    return true;
+  };
+
+  const sendSms = () => {
+    if (!openSms()) return;
+    logSend('sms');
     flash();
   };
 
+  // "Send both" is one send: one log entry, not one per channel.
   const sendNow = () => {
-    if (channel === 'email' || channel === 'both') sendEmail();
-    if (channel === 'sms'   || channel === 'both') sendSms();
-    if (channel === 'email' && !emailList.length) return;
-    if (channel === 'sms'   && !phoneList.length) return;
+    const emailed = openEmail();
+    const texted = openSms();
+    if (!emailed && !texted) return;
+    logSend(emailed && texted ? 'both' : emailed ? 'email' : 'sms');
+    flash();
   };
 
   const copyTo = async (kind: 'email' | 'phone' | 'body') => {

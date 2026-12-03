@@ -7,11 +7,12 @@ export function listRegistrations(): RegistrationRecord[] {
   return loadJSON<RegistrationRecord[]>(KEY, []);
 }
 
-export function saveRegistration(rec: Omit<RegistrationRecord, 'id' | 'recordedAt'>): RegistrationRecord {
+/** Saves a registration. Returns null if the browser refused to store it. */
+export function saveRegistration(rec: Omit<RegistrationRecord, 'id' | 'recordedAt'>): RegistrationRecord | null {
   const full: RegistrationRecord = { ...rec, id: genId('reg-'), recordedAt: Date.now() };
   const all = listRegistrations();
   all.unshift(full);
-  saveJSON(KEY, all);
+  if (!saveJSON(KEY, all)) return null;
   window.dispatchEvent(new Event('schola:registrations-updated'));
   return full;
 }
