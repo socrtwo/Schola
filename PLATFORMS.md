@@ -166,7 +166,7 @@ Release assets:
 | `Schola.Setup.x.y.z.exe`, `Schola.x.y.z.exe` | Windows installer / portable (signed when the Azure variables are set, see `SIGNING.md`) |
 | `Schola-x.y.z-universal.dmg`, `Schola-x.y.z-universal-mac.zip` | macOS |
 | `Schola-x.y.z.AppImage`, `schola_x.y.z_amd64.deb`, `schola-x.y.z.x86_64.rpm` | Linux |
-| `Schola-x.y.z-android-debug.apk` | Android (debug-signed, sideload) |
+| `Schola-x.y.z-android.apk` | Android, release build signed with the keystore in the `ANDROID_KEYSTORE_*` secrets. Without those secrets the asset is `Schola-x.y.z-android-debug.apk`, signed with a throwaway debug key |
 | `Schola-x.y.z-ios-simulator.zip` | iOS simulator `.app` (unsigned; device builds need Xcode + an Apple Developer account) |
 | `schola-web.zip`, `schola-chromeos.zip`, `schola-ios-pwa.zip` | Static web build + PWA install notes |
 
