@@ -289,15 +289,35 @@ jobs:
       - name: Sync Capacitor
         run: npx cap sync android
 
-      - name: Build Android debug APK
+      # A release build needs the signing keystore. Without it the job falls back
+      # to the debug build it has always produced.
+      - name: Build Android APK
         working-directory: android
-        run: ./gradlew assembleDebug
+        env:
+          HAVE_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        run: |
+          if [ "$HAVE_KEYSTORE" = "true" ] && ./gradlew assembleRelease; then
+            echo "APK_VARIANT=release" >> "$GITHUB_ENV"
+          else
+            if [ "$HAVE_KEYSTORE" = "true" ]; then
+              echo "::warning::assembleRelease failed; shipping the debug variant, signed with the release key."
+            fi
+            ./gradlew assembleDebug
+            echo "APK_VARIANT=debug" >> "$GITHUB_ENV"
+          fi
 
-      - name: Name the APK by version
+      - name: Sign the APK and name it by version
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           v=$(node -p "require('./package.json').version")
-          mkdir -p out
-          cp android/app/build/outputs/apk/debug/app-debug.apk "out/Schola-$v-android-debug.apk"
+          suffix=""
+          if [ "$APK_VARIANT" = "debug" ]; then suffix="-debug"; fi
+          apk="$(find "android/app/build/outputs/apk/$APK_VARIANT" -name '*.apk' | head -n 1)"
+          bash .github/scripts/sign-android-apk.sh "$apk" "out/Schola-$v-android$suffix.apk"
 
       - name: Upload Android APK
         uses: actions/upload-artifact@v4
