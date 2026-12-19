@@ -10,16 +10,50 @@
 
 ## Description
 
-Schola is a comprehensive database and registration system designed for continuing education schools. It streamlines course management, student registration, attendance tracking, and accounting operations.
+Schola is an administration and registration front end for continuing-education
+programs: a large-type registration wizard, paper-form entry for the registrar,
+class rosters with attendance, treasurer check-batch reports, financial reports,
+posters, and reminders. It runs entirely on the device — in a browser, as an
+installable PWA, or as a desktop/mobile app — and works offline.
+
+> **Status: single-device demonstration.** There is no server, sign-in, or
+> online payment yet. See [Current limitations](#current-limitations-) before
+> using it with real registrations.
 
 ## Features ✨
 
-- **📋 Registration Management**: Handle student enrollments and course registrations efficiently
-- **📍 Attendance Tracking**: Automated attendance sheet generation and tracking
-- **💰 Accounting Integration**: Complete financial management and reporting
-- **📚 Course Catalogs**: Organize and display courses with detailed information
-- **👥 Student Database**: Centralized student information management
-- **📊 Reporting**: Generate comprehensive reports for administrative purposes
+- **📋 Registration wizard** – senior-friendly four-step flow (large type, 56 px
+  fields, plain-language errors), running total, full-class blocking, printable
+  receipt, pre-filled email/text confirmation
+- **✉️ Mail-in paper forms** – printable Letter-size form generated from the
+  catalog, plus a registrar entry mode that records check/cash, check number,
+  and flags under- and over-payments to the cent
+- **📍 Rosters & attendance** – per-session attendance (who was present), walk-in
+  door counts, door revenue and donations, session history, printable sign-in
+  roster with contact details, CSV export
+- **💰 Check batches** – group paper registrations into a deposit batch and print
+  a signed hand-off report for the treasurer
+- **📊 Reports** – revenue by offering, attendance, donations, and a balances
+  report (owed / credit) covering directory members and new registrants
+- **📚 Offerings** – catalog list and weekly grid, editable descriptions, cover
+  image, door price, dates; any-type file attachments per offering
+- **🖨️ Posters** – print-ready publicity posters in 7 paper sizes and 7 themes
+- **📣 Reminders** – weekly email/text reminder composer, imported walk-in
+  contact list (CSV), sent log
+- **👥 Directory & transactions** – searchable member directory and payment
+  ledger with CSV export
+
+## Current limitations ⚠️
+
+- **No shared database.** Data lives in the browser storage of the device in
+  use. A registration typed on one device is not visible on any other, so the
+  "online" wizard is suitable for a staffed kiosk or registrar's computer, not
+  for the public to register from home.
+- **No sign-in.** Anyone who can open the app can open the admin screens.
+- **No online payment.** Payments are recorded, not collected.
+- **Sample catalog.** The directory, catalog, and ledger are bundled synthetic
+  data; only some offering fields are editable in the app.
+- **No backup/restore** of the stored data yet (CSV exports only).
 
 ## Supported Platforms 🖥️
 
@@ -33,22 +67,12 @@ One React/TypeScript code base, packaged for every platform (see [PLATFORMS.md](
 - **iOS / iPadOS** – Capacitor project; simulator build in each release, or install the PWA from Safari
 - Responsive design for desktop, tablet and phone
 
-## Key Components 🔧
-
-| Component | Purpose |
-|-----------|---------|
-| **Registration Module** | Student enrollment and course registration |
-| **Attendance System** | Track and generate attendance records |
-| **Accounting Suite** | Financial management and invoicing |
-| **Course Catalog** | Browse and manage course offerings |
-| **Reporting Engine** | Generate administrative and financial reports |
-
 ## Technology Stack 💻
 
 - **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, Recharts
 - **Desktop**: Electron + electron-builder
 - **Mobile**: Capacitor (Android, iOS)
-- **Data**: bundled synthetic sample data (`src/data/sampleData.ts`); CSV import/export via PapaParse
+- **Data**: bundled synthetic sample data (`src/data/sampleData.ts`); browser `localStorage`/IndexedDB for entered data; CSV export throughout and CSV import of the walk-in contact list (PapaParse)
 
 ## Installation 📥
 
@@ -80,11 +104,11 @@ Native desktop and mobile builds are documented in [PLATFORMS.md](PLATFORMS.md).
 
 ## Usage 📖
 
-1. Access the web interface
-2. Create user accounts for administrators and staff
-3. Set up your course catalog
-4. Begin registering students
-5. Generate attendance and financial reports as needed
+1. Open the app (it starts on the admin dashboard with sample data)
+2. *Offerings* – adjust descriptions, door prices, and dates; attach handouts
+3. *Walk-in / online registration* or *Enter mail-in paper form* – record registrations
+4. *Class Rosters* – take attendance each session and record door income
+5. *Check Batches* and *Reports* – hand deposits to the treasurer and review the term
 
 ## Sample Data 🔒
 

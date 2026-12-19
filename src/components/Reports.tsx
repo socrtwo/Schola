@@ -7,6 +7,8 @@ import { students, transactions, type AttendanceRecord, type RegistrationRecord 
 import { useOfferings } from '../utils/offerings';
 import { listAttendance } from '../utils/attendance';
 import { listRegistrations } from '../utils/registrations';
+import { downloadCSV } from '../utils/csv';
+import { normalizeName } from '../utils/enrollment';
 
 type Section = 'overview' | 'revenue' | 'attendance' | 'donations' | 'balances';
 
@@ -40,10 +42,9 @@ export default function Reports() {
       const doorRevenue  = courseAtt.reduce((s, a) => s + a.doorRevenue, 0);
       const donationsAt  = courseAtt.reduce((s, a) => s + a.donations, 0);
 
-      // Registration revenue from transaction log — matches course title in description.
-      const titleTokens = c.title.split(/[—–-]/)[0].trim().toLowerCase();
+      // Registration revenue from the ledger, tied to the offering by id.
       const registrationRevenue = transactions
-        .filter(t => t.category === 'Course Fee' && t.description.toLowerCase().includes(titleTokens.split(' ')[0].toLowerCase()))
+        .filter(t => t.category === 'Course Fee' && t.courseId === c.id)
         .reduce((s, t) => s + t.amount, 0);
 
       // Add paper/online registration actual payments to this course
@@ -94,37 +95,60 @@ export default function Reports() {
 
   const donationsGrandTotal = donationsFromLedger + totals.donationsAtSessions;
 
+  // Ledger income that is neither a course fee nor a donation (memberships,
+  // materials, late fees, and any course fee not tied to a listed offering).
+  const otherLedgerIncome = useMemo(
+    () => transactions
+      .filter(t => t.category !== 'Donation' && !(t.category === 'Course Fee' && courses.some(c => c.id === t.courseId)))
+      .reduce((s, t) => s + t.amount, 0),
+    [courses],
+  );
+
   /* ---- Balances (expected vs paid) per student ---- */
   const balances = useMemo(() => {
-    return students.map(s => {
-      const expected = s.enrolledCourses.reduce(
-        (sum, cid) => sum + (courses.find(c => c.id === cid)?.fee ?? 0),
-        0,
-      );
+    const feeOf = (cid: string) => courses.find(c => c.id === cid)?.fee ?? 0;
+    const cents = (n: number) => Math.round(n * 100) / 100;
+
+    // Registrations grouped by person, so a registrant who is not in the
+    // directory still gets a balance row (walk-ins and mailed-in paper forms).
+    const regsByName = new Map<string, typeof regRecords>();
+    for (const r of regRecords) {
+      const key = normalizeName(r.studentName);
+      if (!key) continue;
+      regsByName.set(key, [...(regsByName.get(key) ?? []), r]);
+    }
+
+    const rows = students.map(s => {
+      const mine = regsByName.get(normalizeName(s.name)) ?? [];
+      regsByName.delete(normalizeName(s.name));
+      const courseIds = new Set([...s.enrolledCourses, ...mine.flatMap(r => r.courseIds)]);
+      const expected = [...courseIds].reduce((sum, cid) => sum + feeOf(cid), 0);
       const paidFromLedger = transactions
         .filter(t => t.studentName === s.name && (t.category === 'Course Fee' || t.category === 'Materials'))
         .reduce((sum, t) => sum + t.amount, 0);
-      const paidFromRegRecords = regRecords
-        .filter(r => r.studentName.toLowerCase() === s.name.toLowerCase())
-        .reduce((sum, r) => sum + r.amountEnclosed, 0);
-      const paid = paidFromLedger + paidFromRegRecords;
-      const balance = expected - paid; // positive = owes; negative = overpaid
-      return { ...s, expected, paid, balance };
-    }).filter(r => r.expected > 0);
+      const paid = paidFromLedger + mine.reduce((sum, r) => sum + r.amountEnclosed, 0);
+      // positive = owes; negative = overpaid
+      return { id: `s-${s.id}`, name: s.name, email: s.email, expected, paid, balance: cents(expected - paid) };
+    });
+
+    for (const [key, list] of regsByName) {
+      const courseIds = new Set(list.flatMap(r => r.courseIds));
+      const expected = [...courseIds].reduce((sum, cid) => sum + feeOf(cid), 0);
+      const paid = list.reduce((sum, r) => sum + r.amountEnclosed, 0);
+      rows.push({
+        id: `r-${key}`, name: list[0].studentName.trim(), email: list.find(r => r.email)?.email ?? '',
+        expected, paid, balance: cents(expected - paid),
+      });
+    }
+
+    return rows.filter(r => r.expected > 0 || r.paid > 0).sort((a, b) => b.balance - a.balance);
   }, [courses, regRecords]);
 
   const underpaymentsTotal = balances.filter(b => b.balance > 0).reduce((s, b) => s + b.balance, 0);
   const overpaymentsTotal  = balances.filter(b => b.balance < 0).reduce((s, b) => s + -b.balance, 0);
 
-  /* ---- CSV export helper ---- */
-  const exportCSV = (filename: string, rows: (string | number)[][]) => {
-    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = filename; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const exportCSV = downloadCSV;
+  const totalReceived = totals.registrationRevenue + totals.doorRevenue + donationsGrandTotal + otherLedgerIncome;
 
   return (
     <div className="space-y-6">
@@ -162,7 +186,7 @@ export default function Reports() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <Stat label="Outstanding balances" value={`$${underpaymentsTotal.toFixed(2)}`} sub="Students who owe" />
             <Stat label="Credits / overpays"   value={`$${overpaymentsTotal.toFixed(2)}`}  sub="Students with credit" />
-            <Stat label="Total received"       value={`$${(totals.registrationRevenue + totals.doorRevenue + donationsGrandTotal).toFixed(2)}`} sub="All channels combined" />
+            <Stat label="Total received"       value={`$${totalReceived.toFixed(2)}`} sub={`All channels, incl. $${otherLedgerIncome.toFixed(2)} memberships, materials & fees`} />
           </div>
         </div>
       )}
@@ -300,8 +324,8 @@ export default function Reports() {
             <div>
               <h2 className="font-semibold text-gray-800">Balances (underpayments &amp; overpayments)</h2>
               <p className="text-sm text-gray-500 mt-0.5">
-                Compares what each student owes (fees × enrolled courses) to what's been received
-                in the ledger and paper-registration records.
+                Compares what each person owes (fees × enrolled courses) to what's been received
+                in the ledger and registration records. Registrants who are not in the directory are included.
               </p>
             </div>
             <button
@@ -330,7 +354,7 @@ export default function Reports() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {balances.sort((a, b) => b.balance - a.balance).map(b => (
+                {balances.map(b => (
                   <tr key={b.id} className={b.balance > 0 ? 'hover:bg-red-50' : b.balance < 0 ? 'hover:bg-emerald-50' : 'hover:bg-gray-50'}>
                     <td className="table-cell font-medium">{b.name}</td>
                     <td className="table-cell text-gray-600">{b.email}</td>

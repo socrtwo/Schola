@@ -46,6 +46,8 @@ export interface Transaction {
   amount: number;
   paymentMethod: string;
   studentName: string;
+  /** Offering this payment belongs to (course fees only). */
+  courseId?: string;
 }
 
 export interface RosterEntry {
@@ -93,6 +95,8 @@ export interface AttendanceRecord {
   doorRevenue: number;          // total collected at the door
   donations: number;            // drop-in donations collected at session
   notes?: string;
+  /** Roster keys of the registered people marked present (see utils/enrollment). */
+  presentKeys?: string[];
   recordedAt: number;
 }
 
@@ -102,6 +106,11 @@ export interface RegistrationRecord {
   studentName: string;
   email: string;
   phone: string;
+  dob?: string;                 // ISO date, when supplied
+  street?: string;
+  city?: string;
+  state?: string;
+  zip?: string;
   courseIds: string[];
   expectedAmount: number;
   amountEnclosed: number;
@@ -274,7 +283,7 @@ export const courses: Course[] = courseCatalog.map(c => ({
   enrolled: enrollmentFor(c.id),
 }));
 
-export const transactions: Transaction[] = [
+const rawTransactions: Transaction[] = [
   { date: '2025-07-02', description: 'Course registration – Great Decisions', category: 'Course Fee', amount: 75.00, paymentMethod: 'Credit Card', studentName: 'Linda Mercer' },
   { date: '2025-07-03', description: 'Course registration – Writing Memoirs', category: 'Course Fee', amount: 85.00, paymentMethod: 'Cash', studentName: 'Margaret Carver' },
   { date: '2025-07-04', description: 'Course registration – Writing Memoirs', category: 'Course Fee', amount: 85.00, paymentMethod: 'Credit Card', studentName: 'Gloria Irving' },
@@ -306,3 +315,17 @@ export const transactions: Transaction[] = [
   { date: '2025-08-20', description: 'Late registration fee', category: 'Fee', amount: 15.00, paymentMethod: 'Credit Card', studentName: 'Ruth Granger' },
   { date: '2025-08-25', description: 'Course registration – Great Decisions', category: 'Course Fee', amount: 75.00, paymentMethod: 'Credit Card', studentName: 'Betty Mercer' },
 ];
+
+// Course-fee payments are tied to their offering by id so revenue reports do
+// not depend on matching words in the free-text description.
+const FEE_COURSE: [string, string][] = [
+  ['Great Decisions', 'GD-01'], ['Writing Memoirs', 'WM-02'], ['Regional History', 'HS-03'],
+  ['Watercolor', 'AR-04'], ['Music Appreciation', 'MU-05'], ['Tech for Life', 'TK-06'],
+  ['Personal Finance', 'FN-07'], ['Health', 'HT-08'],
+];
+
+export const transactions: Transaction[] = rawTransactions.map(t =>
+  t.category === 'Course Fee'
+    ? { ...t, courseId: FEE_COURSE.find(([label]) => t.description.includes(label))?.[1] }
+    : t,
+);
