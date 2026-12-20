@@ -113,7 +113,7 @@ export function registrationFormFields(settings: Pick<Settings, 'customFields'>)
  * Returns field messages; empty when everything is acceptable.
  */
 export function validateRegistrationInput(
-  input: RegistrationInput, settings: Settings, opts: { staff: boolean; today: ISODate },
+  input: RegistrationInput, settings: Pick<Settings, 'registration' | 'customFields'>, opts: { staff: boolean; today: ISODate },
 ): Record<string, string> {
   const errors: Record<string, string> = {};
   const staff = opts.staff;
