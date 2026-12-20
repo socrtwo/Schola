@@ -19,12 +19,12 @@
  */
 import type { SignedInUser } from './auth';
 import { recordAudit } from './audit';
-import { ConflictError, DomainError, NotFoundError } from './errors';
+import { ConflictError, DomainError, NotFoundError, PermissionError } from './errors';
 import type {
-  Attendance, CollectionName, CustomValue, ID, NewRecord, Person, RecordPatch, RecordTypes,
+  Attendance, BaseRecord, CollectionName, CustomValue, ID, NewRecord, Person, RecordPatch, RecordTypes,
 } from './model';
 import { personName, phoneKey, possibleDuplicate, samePerson } from './people';
-import type { DataStore } from './store';
+import type { Collection, DataStore } from './store';
 import { normalizeEmail, normalizeName } from './text';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -34,7 +34,9 @@ import { normalizeEmail, normalizeName } from './text';
 /**
  * Writes made through Ops are undone (in reverse order) if the work fails and
  * the store has no transactions. Undo puts back the exact earlier record
- * (same version) with putMany.
+ * (same version) with putMany. Where the signed-in account may not use
+ * putMany (online, only administrators may), an undone update writes the
+ * earlier values back with an ordinary update instead.
  */
 export interface Ops {
   store: DataStore;
@@ -74,6 +76,26 @@ export async function runAllOrNothing<R>(store: DataStore, work: (ops: Ops) => P
   }
 }
 
+/**
+ * Undo one update. putMany puts back the exact earlier record, but online it
+ * is for administrators only (it is how backups are restored). For anyone
+ * else, the fields the update changed get their earlier values back through
+ * an ordinary update, which their role allows; it stops, and the failure is
+ * reported, if someone else has changed the record in the meantime.
+ */
+async function putBack<T extends BaseRecord>(
+  col: Collection<T>, before: T, after: T, patch: Record<string, unknown>,
+): Promise<void> {
+  try {
+    await col.putMany([before]);
+  } catch (err) {
+    if (!(err instanceof PermissionError)) throw err;
+    const earlier: Record<string, unknown> = {};
+    for (const key of Object.keys(patch)) earlier[key] = (before as unknown as Record<string, unknown>)[key];
+    await col.update(before.id, earlier as RecordPatch<T>, { expectedVersion: after.version });
+  }
+}
+
 function makeOps(store: DataStore, undo: UndoStep[] | null): Ops {
   return {
     store,
@@ -87,7 +109,7 @@ function makeOps(store: DataStore, undo: UndoStep[] | null): Ops {
       const before = undo ? await col.get(id) : null;
       if (undo && !before) throw new NotFoundError(name, id);
       const after = await col.update(id, patch as never, expectedVersion === undefined ? {} : { expectedVersion });
-      if (undo && before) undo.push(() => col.putMany([before as never]));
+      if (undo && before) undo.push(() => putBack(col, before, after, patch as Record<string, unknown>));
       return after as never;
     },
     async remove(name, id) {

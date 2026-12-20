@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { Download, Search, Upload, UserPlus, Users } from 'lucide-react';
 import { recordAudit } from '../../../core/audit';
 import { duplicateCandidates } from '../../../core/merge';
-import { useAuth, usePermission, useQuery, useSettings, useStore } from '../../../core/react';
+import { useAuth, useCanSeeEmail, usePermission, useQuery, useSettings, useStore } from '../../../core/react';
 import { formatDate, formatPhone } from '../../../core/text';
 import { EmptyState, Notice, PageHeader, TextField, useToast } from '../../../ui';
 import { datedFileName, downloadCsv } from './csv';
@@ -26,8 +26,12 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
   const canEdit = usePermission('people.edit');
   const canMerge = usePermission('people.merge');
   const canExport = usePermission('data.export');
-  const canImport = usePermission('data.import') && canEdit;
+  // Adding people from a CSV file (people.import). Restoring a backup, which
+  // replaces everything, is data.import and lives on Data & storage.
+  const canImport = usePermission('people.import') && canEdit;
   const showContact = usePermission('people.viewContact');
+  // Email addresses only, for viewers without people.viewContact (people.viewEmail).
+  const showEmail = useCanSeeEmail();
   const { data: settings } = useSettings();
   const people = useQuery('people');
   const [search, setSearch] = useState('');
@@ -36,18 +40,19 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
   const [importing, setImporting] = useState(false);
 
   const live = useMemo(() => people.data.filter(p => !p.mergedIntoId).sort(byName), [people.data]);
-  const matches = useMemo(() => live.filter(p => matchesPerson(p, search, showContact)), [live, search, showContact]);
+  const matches = useMemo(() => live.filter(p => matchesPerson(p, search, showContact, showEmail)), [live, search, showContact, showEmail]);
   const duplicateCount = useMemo(() => (canMerge ? duplicateCandidates(people.data).length : 0), [people.data, canMerge]);
 
   const exportCsv = async () => {
-    const rows = peopleExportRows(live, settings?.customFields ?? [], showContact);
+    const rows = peopleExportRows(live, settings?.customFields ?? [], showContact, showEmail);
     if (!downloadCsv(datedFileName('schola-people'), rows)) {
       toast.error('This device cannot save files from here. Try Schola in a web browser or the desktop app.');
       return;
     }
     await recordAudit(store, user, {
       action: 'export', collection: 'people',
-      summary: `Exported ${plural(live.length, 'person', 'people')} to CSV${showContact ? ' (with contact details)' : ' (without contact details)'}.`,
+      summary: `Exported ${plural(live.length, 'person', 'people')} to CSV${showContact ? ' (with contact details)'
+        : showEmail ? ' (with email addresses, without other contact details)' : ' (without contact details)'}.`,
     });
     toast.info(`Exported ${plural(live.length, 'person', 'people')}.`);
   };
@@ -94,7 +99,8 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
             label="Search people"
             type="search"
             optional
-            help={showContact ? 'Type part of a name, an email address, or some digits of a phone number.' : 'Type part of a name.'}
+            help={showContact ? 'Type part of a name, an email address, or some digits of a phone number.'
+              : showEmail ? 'Type part of a name or an email address.' : 'Type part of a name.'}
             value={search}
             onChange={e => { setSearch(e.target.value); setShown(PAGE); }}
           />
@@ -120,7 +126,7 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
                 <th scope="col" className="table-header">Name</th>
-                {showContact && <th scope="col" className="table-header">Email</th>}
+                {showEmail && <th scope="col" className="table-header">Email</th>}
                 {showContact && <th scope="col" className="table-header">Phone</th>}
                 <th scope="col" className="table-header">Membership</th>
                 {!showContact && <th scope="col" className="table-header">Added</th>}
@@ -134,7 +140,7 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
                       {p.lastName}, {p.firstName}<span className="sr-only">: open record</span>
                     </button>
                   </th>
-                  {showContact && <td className="table-cell text-base break-all">{p.email}</td>}
+                  {showEmail && <td className="table-cell text-base break-all">{p.email}</td>}
                   {showContact && <td className="table-cell text-base whitespace-nowrap">{p.phone ? formatPhone(p.phone) : ''}</td>}
                   <td className="table-cell text-base">{MEMBER_STATUS_LABELS[p.memberStatus] ?? p.memberStatus}</td>
                   {!showContact && <td className="table-cell text-base">{formatDate(p.createdAt.slice(0, 10))}</td>}

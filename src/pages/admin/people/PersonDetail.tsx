@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { ArrowLeft, Pencil } from 'lucide-react';
 import { personAccount, registrationAccounts, reversedPaymentIds } from '../../../core/ledger';
 import { formatCents } from '../../../core/money';
-import { usePermission, useQuery, useRecord, useSettings } from '../../../core/react';
+import { useCanSeeEmail, usePermission, useQuery, useRecord, useSettings } from '../../../core/react';
 import { formatDate, formatPhone } from '../../../core/text';
 import { EmptyState, Notice, Stat } from '../../../ui';
 import { KIND_LABELS, receiptNumber, tenderLabel } from '../payments/paymentText';
@@ -27,6 +27,8 @@ const ENROLL_STATUS = { enrolled: 'Enrolled', waitlisted: 'Wait list', cancelled
 export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
   const canEdit = usePermission('people.edit');
   const showContact = usePermission('people.viewContact');
+  // Email addresses only, for viewers without people.viewContact (people.viewEmail).
+  const showEmail = useCanSeeEmail();
   const seeRegs = usePermission('registrations.view');
   const seeMoney = usePermission('payments.view');
   const seeAttendance = usePermission('rosters.view');
@@ -71,8 +73,8 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
     ['Membership', MEMBER_STATUS_LABELS[person.memberStatus] ?? person.memberStatus],
     ['Member since', formatDate(person.memberSince ?? '')],
     ['Date of birth', formatDate(person.birthDate ?? '')],
+    ...(showEmail ? [['Email', person.email ?? ''] as [string, string]] : []),
     ...(showContact ? [
-      ['Email', person.email ?? ''],
       ['Phone', person.phone ? formatPhone(person.phone) : ''],
       ['Address', [person.street, [person.city, person.state].filter(Boolean).join(', '), person.zip].filter(Boolean).join(' ')],
       ['Emergency contact', [person.emergencyContactName, person.emergencyContactPhone ? formatPhone(person.emergencyContactPhone) : ''].filter(Boolean).join(', ')],
@@ -135,7 +137,11 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
           ))}
         </dl>
         {!showContact && (
-          <p className="text-base text-gray-700 mt-3">Contact details are hidden: your account is not allowed to see them.</p>
+          <p className="text-base text-gray-700 mt-3">
+            {showEmail
+              ? 'Phone numbers, addresses and emergency contacts are hidden: your account may see only email addresses.'
+              : 'Contact details are hidden: your account is not allowed to see them.'}
+          </p>
         )}
       </section>
 

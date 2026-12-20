@@ -73,6 +73,50 @@ describe('Offerings list', () => {
   });
 });
 
+describe('The catalog editor (catalog text only)', () => {
+  it('corrects the title, text and picture of an offering and cannot change anything else there', async () => {
+    const user = userEvent.setup();
+    const { store, seeded } = await open({ roles: ['catalog-editor'] });
+    expect(screen.queryByRole('button', { name: /Add an offering/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Edit 101/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Edit the catalog text of 101 “Birds of the Valley”' }));
+    const dialog = screen.getByRole('dialog', { name: /Catalog text: 101/ });
+    for (const notHere of ['Fee', 'Member fee', 'Most people who can enroll', 'Number', 'Status', 'Venue', 'Host', 'Term']) {
+      expect(within(dialog).queryByLabelText(notHere), notHere).toBeNull();
+    }
+    const title = within(dialog).getByLabelText('Title') as HTMLInputElement;
+    await user.clear(title);
+    await user.type(title, 'Birds of the Whole Valley');
+    await user.type(within(dialog).getByLabelText(/Picture credit/), 'Photo: A. Example');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const saved = (await store.collection('offerings').get(seeded.birds.id))!;
+    expect(saved).toMatchObject({ title: 'Birds of the Whole Valley', imageCredit: 'Photo: A. Example' });
+    expect({ ...saved, title: seeded.birds.title, imageCredit: seeded.birds.imageCredit, version: 1, updatedAt: '' })
+      .toEqual({ ...seeded.birds, version: 1, updatedAt: '' });
+    const [audit] = await store.collection('audit').list();
+    expect(audit.summary).toBe('Edited the catalog text of offering 101 “Birds of the Whole Valley”.');
+  });
+
+  it('saves only the catalog boxes, so a store that refuses other fields still accepts the change', async () => {
+    const user = userEvent.setup();
+    const { store, seeded } = await open({ roles: ['catalog-editor'] });
+    const update = vi.spyOn(store.collection('offerings'), 'update');
+    await user.click(screen.getByRole('button', { name: 'Edit the catalog text of 150 “Painting for Beginners”' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Description/), ' Bring an apron.');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(Object.keys(update.mock.calls[0][1])).toEqual(['description']);
+    expect(update.mock.calls[0][2]).toEqual({ expectedVersion: seeded.painting.version });
+  });
+
+  it('is not offered to roles without catalog.edit', async () => {
+    await open({ roles: ['executive'] });
+    expect(screen.queryByRole('button', { name: /Edit the catalog text/ })).toBeNull();
+  });
+});
+
 describe('Adding and editing offerings', () => {
   it('adds an offering with a suggested number and records it in the audit trail', async () => {
     const user = userEvent.setup();

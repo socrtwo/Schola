@@ -19,11 +19,12 @@ export function personName(p: Pick<Person, 'firstName' | 'lastName'> | null | un
 
 /**
  * A second detail beside a name, so two people who share a name can be told
- * apart. Contact details only when the viewer may see them.
+ * apart. Contact details only when the viewer may see them; `showEmail` is for
+ * viewers who may see email addresses but no other contact details.
  */
-export function personDetail(p: Person, showContact: boolean): string {
-  if (showContact) {
-    const parts = [p.email, p.phone ? formatPhone(p.phone) : '', p.city].filter(Boolean);
+export function personDetail(p: Person, showContact: boolean, showEmail = showContact): string {
+  if (showContact || showEmail) {
+    const parts = (showContact ? [p.email, p.phone ? formatPhone(p.phone) : '', p.city] : [p.email]).filter(Boolean);
     if (parts.length > 0) return parts.join(' · ');
   }
   if (p.birthDate) return `born ${formatDate(p.birthDate)}`;
@@ -32,12 +33,13 @@ export function personDetail(p: Person, showContact: boolean): string {
 
 /**
  * True when every word typed is found in the person's name, or (for viewers
- * who may see contact details) their email or phone digits.
+ * who may see contact details) their email or phone digits. `withEmail` is for
+ * viewers who may see email addresses but not phone numbers.
  */
-export function matchesPerson(p: Person, query: string, withContact: boolean): boolean {
+export function matchesPerson(p: Person, query: string, withContact: boolean, withEmail = withContact): boolean {
   const words = normalizeName(query).split(' ').filter(Boolean);
   if (words.length === 0) return true;
-  const text = normalizeName([p.firstName, p.lastName, withContact ? p.email ?? '' : ''].join(' '));
+  const text = normalizeName([p.firstName, p.lastName, withContact || withEmail ? p.email ?? '' : ''].join(' '));
   const digits = withContact ? phoneDigits(p.phone ?? '') : '';
   return words.every(word => {
     if (text.includes(word)) return true;

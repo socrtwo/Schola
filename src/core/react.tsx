@@ -14,7 +14,7 @@ import type { PublicRegistrationApi } from './publicRegistration';
 import { describeError } from './errors';
 import type { CollectionName, ID, RecordTypes, Settings } from './model';
 import { SETTINGS_ID } from './model';
-import { can, permissionsFor, type Permission } from './roles';
+import { can, canSeeEmail, permissionsFor, type Permission } from './roles';
 import type { DataStore, Query } from './store';
 
 interface SchoolContextValue {
@@ -65,6 +65,12 @@ export function usePublicApi(): PublicRegistrationApi | null {
 export function usePermission(permission: Permission): boolean {
   const { user } = useSchool();
   return !!user && can(user.roles, permission);
+}
+
+/** Whether the signed-in person may see email addresses (people.viewContact or people.viewEmail). */
+export function useCanSeeEmail(): boolean {
+  const { user } = useSchool();
+  return !!user && canSeeEmail(user.roles);
 }
 
 export function usePermissions(): Set<Permission> {

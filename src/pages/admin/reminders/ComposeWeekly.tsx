@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, Mail } from 'lucide-react';
 import type { Settings } from '../../../core/model';
-import { useAction, useAuth, usePermission, useQuery, useStore } from '../../../core/react';
+import { useAction, useAuth, useCanSeeEmail, useQuery, useStore } from '../../../core/react';
 import { formatTime, weekContaining } from '../../../core/schedule';
 import { isISODate, localISODate } from '../../../core/text';
 import {
@@ -31,7 +31,8 @@ export function ComposeWeekly({ settings }: { settings: Settings }) {
   const run = useAction();
   const toast = useToast();
   const exportCsv = useCsvExport();
-  const canViewContact = usePermission('people.viewContact');
+  // Email addresses only (people.viewContact or people.viewEmail): nothing else about people is needed here.
+  const canSeeEmail = useCanSeeEmail();
   const today = localISODate();
   const coming = defaultEmailWeek(today, settings.communications.weeklyEmailDay, settings.weekStartsOn);
 
@@ -66,7 +67,7 @@ export function ComposeWeekly({ settings }: { settings: Settings }) {
   const subject = subjectDraft ?? email.subject;
   const { recipients, skipped } = useMemo(() => weeklyRecipients(peopleQ.data), [peopleQ.data]);
   const addresses = recipients.map(r => r.email);
-  const href = canViewContact && recipients.length <= MAILTO_MAX_PEOPLE ? mailtoHref(addresses, subject, email.text) : null;
+  const href = canSeeEmail && recipients.length <= MAILTO_MAX_PEOPLE ? mailtoHref(addresses, subject, email.text) : null;
   const alreadyRecorded = messages.data.filter(m => m.subject === subject).sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 
   const loadError = offerings.error ?? presenters.error ?? venues.error ?? peopleQ.error ?? sessions.error;
@@ -151,7 +152,7 @@ export function ComposeWeekly({ settings }: { settings: Settings }) {
           ].filter(Boolean).join(', ')}.`}
           {recipients.some(r => r.sharedWith.length > 0) && ' People who share an address get one copy.'}
         </p>
-        {!canViewContact ? (
+        {!canSeeEmail ? (
           <Notice tone="info">
             Your account is not allowed to see email addresses, so the list is not shown. Ask the registrar or an
             administrator to send the email, or to copy the addresses for you.

@@ -1,7 +1,8 @@
 /**
  * Offerings (#/admin/offerings): every lecture, workshop, course, performance
  * and trip in a term, with search and filters, and the forms to add, edit,
- * publish, cancel, copy and export them.
+ * publish, cancel, copy and export them. Catalog editors, who may not change
+ * offerings otherwise, get a form for the catalog text and pictures only.
  */
 import { useMemo, useState } from 'react';
 import { BookOpen, Plus, Search } from 'lucide-react';
@@ -12,6 +13,7 @@ import { useAuth, usePermission, useQuery, useSettings, useStore } from '../../c
 import { normalizeName } from '../../core/text';
 import { ConfirmDialog, EmptyState, Notice, PageHeader, SelectField, useSave } from '../../ui';
 import { deleteOffering, offeringLabel } from './offerings/actions';
+import { CatalogTextForm } from './offerings/CatalogTextForm';
 import { CopyDialog } from './offerings/CopyDialog';
 import { GridExportButton } from './offerings/GridExport';
 import { OfferingDetails } from './offerings/OfferingDetails';
@@ -27,6 +29,7 @@ type Dialog =
   | { kind: 'status'; offering: Offering }
   | { kind: 'copy'; offering: Offering }
   | { kind: 'details'; offering: Offering }
+  | { kind: 'catalog'; offering: Offering }
   | { kind: 'delete'; offering: Offering };
 
 export default function Offerings() {
@@ -34,6 +37,8 @@ export default function Offerings() {
   const { user } = useAuth();
   const save = useSave();
   const canEdit = usePermission('offerings.edit');
+  // The catalog editor: the catalog text and pictures of an offering only (CatalogTextForm).
+  const canEditCatalog = usePermission('catalog.edit');
   const canExport = usePermission('reports.export');
 
   const settingsQ = useSettings();
@@ -223,8 +228,14 @@ export default function Offerings() {
                               )}
                             </>
                           ) : (
-                            <button type="button" className="btn-ghost" onClick={() => setDialog({ kind: 'details', offering: o })}
-                              aria-label={`Details of ${offeringLabel(o)}`}>Details</button>
+                            <>
+                              {canEditCatalog && (
+                                <button type="button" className="btn-ghost" onClick={() => setDialog({ kind: 'catalog', offering: o })}
+                                  aria-label={`Edit the catalog text of ${offeringLabel(o)}`}>Catalog text</button>
+                              )}
+                              <button type="button" className="btn-ghost" onClick={() => setDialog({ kind: 'details', offering: o })}
+                                aria-label={`Details of ${offeringLabel(o)}`}>Details</button>
+                            </>
                           )}
                         </div>
                       </td>
@@ -248,6 +259,9 @@ export default function Offerings() {
         <OfferingDetails offering={dialog.offering} settings={settings} terms={terms} presenters={presentersQ.data}
           hosts={hostsQ.data} venues={venuesQ.data} enrolled={enrolledKnown ? enrolledBy.get(dialog.offering.id) ?? 0 : null}
           onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'catalog' && (
+        <CatalogTextForm offering={dialog.offering} settings={settings} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === 'delete' && (
         <ConfirmDialog

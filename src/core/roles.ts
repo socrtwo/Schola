@@ -31,7 +31,7 @@ export const PERMISSIONS = [
   // programme
   'terms.edit', 'offerings.view', 'offerings.edit', 'presenters.edit', 'hosts.edit', 'venues.edit',
   // people
-  'people.view', 'people.viewContact', 'people.edit', 'people.merge',
+  'people.view', 'people.viewContact', 'people.viewEmail', 'people.edit', 'people.merge', 'people.import',
   // registration
   'registrations.view', 'registrations.enter', 'registrations.edit',
   // money
@@ -66,9 +66,9 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
   },
   registrar: {
     label: 'Registrar',
-    description: 'People, registrations (online and paper), confirmations, rosters and attendance.',
+    description: 'People (including importing them from a CSV file), registrations (online and paper), confirmations, rosters and attendance.',
     permissions: [
-      'offerings.view', 'people.view', 'people.viewContact', 'people.edit', 'people.merge',
+      'offerings.view', 'people.view', 'people.viewContact', 'people.edit', 'people.merge', 'people.import',
       'registrations.view', 'registrations.enter', 'registrations.edit',
       'payments.view', 'payments.record', 'rosters.view', 'attendance.record',
       'communications.send', 'reports.view', 'reports.export', 'data.export',
@@ -101,7 +101,7 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
   },
   'catalog-editor': {
     label: 'Catalog editor',
-    description: 'Catalog text, policy pages, offering descriptions and pictures, and the catalog layout.',
+    description: 'Catalog text, policy pages, offering titles, descriptions and pictures, and the catalog layout.',
     permissions: ['offerings.view', 'catalog.edit', 'presenters.edit'],
   },
   'cover-editor': {
@@ -111,8 +111,8 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
   },
   publicity: {
     label: 'Publicity',
-    description: 'Posters, the weekly email and announcements.',
-    permissions: ['offerings.view', 'publicity.edit', 'communications.send', 'people.view'],
+    description: 'Posters, the weekly email and announcements. Sees people\'s email addresses, but not their other contact details.',
+    permissions: ['offerings.view', 'publicity.edit', 'communications.send', 'people.view', 'people.viewEmail'],
   },
   reports: {
     label: 'Reports',
@@ -140,6 +140,23 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
   },
 };
 
+/**
+ * The parts of an offering that catalog.edit may change without
+ * offerings.edit, so that a catalog editor can fix typos in everything the
+ * catalog prints about it. The database allows exactly these (the trigger
+ * schola_guard_offerings in supabase/migrations; tests/supabase/schema.test.ts
+ * checks that the two lists agree).
+ *
+ * PENDING: whether a catalog editor may also change prices, fees, presenter
+ * pay, places, dates and times, the meeting schedule, numbering, status, the
+ * venue or the host is still being asked of the school. Until then they are
+ * left to offerings.edit (the program chair).
+ */
+export const CATALOG_OFFERING_FIELDS = [
+  'title', 'subtitle', 'description', 'catalogBlurb', 'imageUrl', 'imageAttachmentId', 'imageCredit', 'catalogOrder', 'featured',
+] as const;
+export type CatalogOfferingField = typeof CATALOG_OFFERING_FIELDS[number];
+
 export function permissionsFor(roles: readonly Role[]): Set<Permission> {
   const out = new Set<Permission>();
   for (const r of roles) for (const p of ROLE_INFO[r]?.permissions ?? []) out.add(p);
@@ -148,6 +165,16 @@ export function permissionsFor(roles: readonly Role[]): Set<Permission> {
 
 export function can(roles: readonly Role[], permission: Permission): boolean {
   return permissionsFor(roles).has(permission);
+}
+
+/**
+ * May these roles see people's email addresses? people.viewContact includes
+ * them; people.viewEmail (publicity) is email addresses only, without phone
+ * numbers, addresses or anything else private.
+ */
+export function canSeeEmail(roles: readonly Role[]): boolean {
+  const p = permissionsFor(roles);
+  return p.has('people.viewContact') || p.has('people.viewEmail');
 }
 
 export function isRole(value: unknown): value is Role {

@@ -3,7 +3,9 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DataStore } from '../../src/core/store';
+import { defaultSettings } from '../../src/core/defaults';
 import Reminders from '../../src/pages/admin/Reminders';
+import { ComposeWeekly } from '../../src/pages/admin/reminders/ComposeWeekly';
 import { offering, person, presenter } from '../helpers/factories';
 import { captureDownloads, FailingStore, renderPage } from './helpers';
 
@@ -114,12 +116,21 @@ describe('Weekly email: recipients and hand-off', () => {
     }
   });
 
-  it('does not show addresses to an account without contact access', async () => {
-    await renderPage(<Reminders />, { roles: ['publicity'], seed });
+  it('never shows the addresses to an account that may not see email addresses', async () => {
+    // No role that can open this screen lacks email access now; the composer still checks for itself.
+    const settings = { ...defaultSettings(), org: { name: 'Example Lifelong Learning' } };
+    await renderPage(<ComposeWeekly settings={settings} />, { roles: ['treasurer'], seed });
     expect(await screen.findByText(/not allowed to see email addresses/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText(/have an email address and allow email/).closest('p')).toHaveTextContent('3 people'));
     expect(screen.queryByLabelText('Email addresses')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Open in my email program' })).not.toBeInTheDocument();
+  });
+
+  it('shows publicity the email addresses (people.viewEmail), so they can send it themselves', async () => {
+    await renderPage(<Reminders />, { roles: ['publicity'], seed });
+    await waitFor(() => expect(screen.getByLabelText('Email addresses')).toHaveValue('ann@example.org, ben@example.org, cy@example.org'));
+    expect(screen.queryByText(/not allowed to see email addresses/)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open in my email program' }).getAttribute('href')).toMatch(/^mailto:\?bcc=ann@example\.org,ben@example\.org,cy@example\.org&/);
     expect(textBox().value).not.toContain('ann@example.org');
   });
 

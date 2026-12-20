@@ -9,7 +9,7 @@ import { ArrowLeft, Printer } from 'lucide-react';
 import type { AppUser, Enrollment, ID, Offering, Payment, Person, Registration, Settings, Term } from '../../../core/model';
 import { formatCents, sumCents } from '../../../core/money';
 import { personName } from '../../../core/people';
-import { useAuth, usePermission, useStore } from '../../../core/react';
+import { useAuth, useCanSeeEmail, usePermission, useStore } from '../../../core/react';
 import {
   cancelEnrollment, cancelRegistration, promoteFromWaitlist, spotsLeft, updateRegistration, type ConfirmationChannel,
 } from '../../../core/registration';
@@ -49,6 +49,8 @@ export function RegistrationDetail({ registration: reg, person, allEnrollments, 
   const toast = useToast();
   const canEdit = usePermission('registrations.edit');
   const canSeeContact = usePermission('people.viewContact');
+  // Email addresses only, for people.viewEmail without people.viewContact.
+  const canSeeEmail = useCanSeeEmail();
   const [notes, setNotes] = useState(reg.notes ?? '');
   const [notesError, setNotesError] = useState<string | null>(null);
   const [toCancel, setToCancel] = useState<Enrollment | null>(null);
@@ -155,10 +157,12 @@ export function RegistrationDetail({ registration: reg, person, allEnrollments, 
           {person ? (
             <>
               <p className="text-base font-semibold">{personName(person)}{person.mergedIntoId ? ' (record merged into another)' : ''}</p>
-              {canSeeContact && (
+              {canSeeContact ? (
                 <p className="text-base text-gray-800">
                   {[person.email, person.phone && formatPhone(person.phone), [person.street, person.city, [person.state, person.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || 'No contact details on file.'}
                 </p>
+              ) : canSeeEmail && (
+                <p className="text-base text-gray-800">{person.email || 'No email address on file.'}</p>
               )}
               <p className="text-base text-gray-700">Member status: {person.memberStatus.replace('-', ' ')}</p>
             </>

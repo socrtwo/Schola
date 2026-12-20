@@ -57,6 +57,17 @@ describe('planPeopleImport', () => {
     expect(plan.problems[0].message).toMatch(/matches 2 people/);
   });
 
+  it('exports email addresses, and no other contact details, for viewers who may see only email', () => {
+    const rows = peopleExportRows(existing, [shirt, { ...shirt, key: 'med', label: 'Medical', sensitive: true, order: 2 }], false, true);
+    expect(rows[0].slice(0, 3)).toEqual(['First Name', 'Last Name', 'Email']);
+    expect(rows[0]).not.toContain('Phone');
+    expect(rows[0]).not.toContain('Street');
+    expect(rows[0]).not.toContain('Medical');
+    expect(rows.slice(1).map(r => r[2])).toEqual(['ann@example.org', 'bo@example.org']);
+    expect(rows.flat().join(' ')).not.toContain('555-0102');
+    expect(peopleExportRows(existing, [], false)[0]).not.toContain('Email');
+  });
+
   it('reads back its own export', () => {
     const rows = peopleExportRows(existing, [shirt], true);
     const plan = planPeopleImport(toCsv(rows), [], [shirt]);
