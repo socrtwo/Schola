@@ -156,7 +156,8 @@ The workflow in `.github/workflows/build.yml` automatically:
 
 | Trigger | Builds |
 |---------|--------|
-| Push to `main` or `claude/**`, pull request to `main` | All platforms (Web, Windows, macOS, Linux, Android, iOS) as workflow artifacts |
+| Push to a `claude/**` branch, pull request to `main` | Web build + type-check only |
+| Push to `main` | All platforms (Web, Windows, macOS, Linux, Android, iOS) as workflow artifacts |
 | Tag `v*.*.*`, or *Run workflow* with a `version` input | All platforms + creates the GitHub Release with the installers attached, then redeploys GitHub Pages |
 
 Release assets:

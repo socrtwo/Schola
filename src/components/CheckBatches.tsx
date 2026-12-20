@@ -8,6 +8,7 @@ import { useOfferings } from '../utils/offerings';
 import { unbatchedPaperRegistrations } from '../utils/registrations';
 import { createBatch, deleteBatch, listBatches, batchRegistrations } from '../utils/batches';
 import { loadJSON, saveJSON } from '../utils/storage';
+import { downloadCSV } from '../utils/csv';
 
 const PREPARER_KEY = 'schola:preparer-name';
 
@@ -155,7 +156,8 @@ function BatchBuilder({
     const finalLabel = label.trim() || `Batch ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
     saveJSON(PREPARER_KEY, preparedBy.trim());
     const b = createBatch({ label: finalLabel, preparedBy: preparedBy.trim(), notes, registrationIds: chosen.map(r => r.id) });
-    onCreated(b);
+    // A refused write is reported by the storage banner; keep the form open with what was chosen.
+    if (b) onCreated(b);
   };
 
   const titleOf = (courseId: string) => offerings.find(c => c.id === courseId)?.title ?? courseId;
@@ -305,12 +307,9 @@ function BatchReport({ batchId, onBack }: { batchId: string; onBack: () => void 
         (r.amountEnclosed - r.expectedAmount).toFixed(2),
       ]),
     ];
-    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = `${batch.label.replace(/\s+/g, '-')}.csv`; a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    // Strip characters that are not legal in file names on Windows/macOS.
+    const safeLabel = batch.label.replace(/[\\/:*?"<>|]+/g, '').trim().replace(/\s+/g, '-') || 'check-batch';
+    downloadCSV(`${safeLabel}.csv`, rows);
   };
 
   return (

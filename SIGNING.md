@@ -10,8 +10,19 @@ This repo reuses a **shared signing identity** (one Azure App Registration and
 one Trusted Signing certificate profile) that is used across socrtwo's
 projects, so there is no new certificate to buy or manage here.
 
-macOS and mobile artifacts in releases remain **unsigned** (Apple signing
-requires an Apple Developer Program membership; see the org-level notes).
+The Android APK is signed with a separate release keystore when its secrets
+are configured (see [Android](#android) below). macOS and iOS artifacts remain
+**unsigned** (Apple signing requires an Apple Developer Program membership;
+see the org-level notes).
+
+| Download | Signed? |
+|---|---|
+| Windows installer and portable `.exe` | Yes, when the Azure variables below are set; otherwise unsigned |
+| Android `.apk` | Yes (release key), when the `ANDROID_KEYSTORE_*` secrets are set; otherwise a `-debug.apk` signed with a throwaway key |
+| macOS `.dmg` / `.zip` | No (not signed with a Developer ID, not notarized) |
+| iOS simulator `.zip` | No (simulator only; cannot be installed on a device) |
+| Linux `.AppImage` / `.deb` / `.rpm` | No (check against `SHA256SUMS.txt`) |
+| Web / ChromeOS / iOS web-app `.zip` | Not applicable |
 
 ## One-time setup
 
@@ -78,3 +89,34 @@ Get-AuthenticodeSignature .\YourApp-Setup.exe | Format-List
 Expect `Status: Valid`, an issuer including `Microsoft ID Verified CS EOC CA`,
 and a timestamp from `timestamp.acs.microsoft.com`. On macOS/Linux you can use
 `osslsigncode verify -in YourApp-Setup.exe`.
+
+## Android
+
+`.github/scripts/sign-android-apk.sh` signs the release APK with the keystore
+held in these repository **secrets** (Settings → Secrets and variables →
+Actions → Secrets):
+
+| Secret | Value |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | the keystore file (`.jks` or `.p12`), base64-encoded |
+| `ANDROID_KEYSTORE_PASSWORD` | keystore password |
+| `ANDROID_KEY_ALIAS` | key alias (optional when the keystore holds one key) |
+| `ANDROID_KEY_PASSWORD` | key password (optional; defaults to the keystore password) |
+
+Keep a copy of the keystore and its passwords somewhere safe outside GitHub.
+Android installs an update only if it is signed with the same key as the
+installed app: a lost or replaced keystore means every user must uninstall
+(losing the records stored in the app) before installing the next release.
+
+Without the secrets, the workflow still builds, but the APK is the debug
+variant, named `Schola-x.y.z-android-debug.apk`, signed with a throwaway key,
+and the release notes say so. It cannot update an earlier install and cannot
+be updated later. If the release build itself fails, the workflow fails; it
+never substitutes a debug build.
+
+All Android APKs released up to v1.3.5 were debug builds. Moving to the
+release key therefore needs one uninstall and reinstall; export what you need
+(the CSV buttons) first.
+
+Check a downloaded APK's signer with
+`apksigner verify --print-certs Schola-x.y.z-android.apk`.

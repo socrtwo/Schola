@@ -41,7 +41,7 @@ jobs:
         shell: bash
         run: |
           v="${{ github.event.inputs.version || github.ref_name }}"
-          npm version --no-git-tag-version "${v#v}"
+          npm version --no-git-tag-version --allow-same-version "${v#v}"
 
       - name: Install dependencies
         run: npm ci
@@ -69,6 +69,7 @@ jobs:
           name: schola-pwa-bundles
           path: bundles/*.zip
           retention-days: 7
+          if-no-files-found: error
 
       - name: Upload web artifact
         uses: actions/upload-artifact@v4
@@ -102,7 +103,7 @@ jobs:
         shell: bash
         run: |
           v="${{ github.event.inputs.version || github.ref_name }}"
-          npm version --no-git-tag-version "${v#v}"
+          npm version --no-git-tag-version --allow-same-version "${v#v}"
 
       - name: Install dependencies
         run: npm ci
@@ -112,8 +113,6 @@ jobs:
 
       - name: Build Windows installer
         run: npm run electron:build:win
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Azure login (OIDC, no stored secret)
         if: vars.AZURE_TENANT_ID != ''
@@ -144,6 +143,7 @@ jobs:
             release/*.exe
             release/*.msi
           retention-days: 7
+          if-no-files-found: error
 
   # ─────────────────────────────────────────────
   # 3. Electron – macOS
@@ -166,7 +166,7 @@ jobs:
         shell: bash
         run: |
           v="${{ github.event.inputs.version || github.ref_name }}"
-          npm version --no-git-tag-version "${v#v}"
+          npm version --no-git-tag-version --allow-same-version "${v#v}"
 
       - name: Install dependencies
         run: npm ci
@@ -176,9 +176,7 @@ jobs:
 
       - name: Build macOS app
         run: npm run electron:build:mac
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Uncomment for signed releases:
+        # For signed releases, add an env: block with:
           # CSC_LINK: ${{ secrets.MAC_CERTS }}
           # CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTS_PASSWORD }}
           # APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -193,6 +191,7 @@ jobs:
             release/*.dmg
             release/*.zip
           retention-days: 7
+          if-no-files-found: error
 
   # ─────────────────────────────────────────────
   # 4. Electron – Linux
@@ -200,7 +199,11 @@ jobs:
   build-linux:
     name: Build Linux (Electron)
     if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    # Pinned: on ubuntu-latest (26.04, rpm 6) the RPM build fails with "File not
+    # found" for every file, because rpm 6 ignores the buildroot that the FPM
+    # bundled with electron-builder 24 passes. electron-builder 26 (FPM 1.17)
+    # builds on both; upgrade it before moving this job off ubuntu-24.04.
+    runs-on: ubuntu-24.04
     needs: build-web
     steps:
       - uses: actions/checkout@v4
@@ -215,7 +218,7 @@ jobs:
         shell: bash
         run: |
           v="${{ github.event.inputs.version || github.ref_name }}"
-          npm version --no-git-tag-version "${v#v}"
+          npm version --no-git-tag-version --allow-same-version "${v#v}"
 
       - name: Install dependencies
         run: npm ci
@@ -225,8 +228,6 @@ jobs:
 
       - name: Build Linux packages
         run: npm run electron:build:linux
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Upload Linux artifacts
         uses: actions/upload-artifact@v4
@@ -237,6 +238,7 @@ jobs:
             release/*.deb
             release/*.rpm
           retention-days: 7
+          if-no-files-found: error
 
   # ─────────────────────────────────────────────
   # 5. Android (Capacitor)
@@ -272,7 +274,7 @@ jobs:
         shell: bash
         run: |
           v="${{ github.event.inputs.version || github.ref_name }}"
-          npm version --no-git-tag-version "${v#v}"
+          npm version --no-git-tag-version --allow-same-version "${v#v}"
 
       - name: Install dependencies
         run: npm ci
@@ -286,22 +288,34 @@ jobs:
             npx cap add android
           fi
 
+      # android/ is generated, so it always starts at versionCode 1 / versionName "1.0".
+      - name: Give the Android project this version
+        run: |
+          v=$(node -p "require('./package.json').version")
+          IFS=. read -r major minor patch <<< "${v%%[-+]*}"
+          code=$((major * 1000000 + minor * 1000 + patch))
+          sed -i -E "s/^([[:space:]]*versionCode[[:space:]]+)[0-9]+/\1$code/; s/^([[:space:]]*versionName[[:space:]]+)\"[^\"]*\"/\1\"$v\"/" android/app/build.gradle
+          grep -qE "^[[:space:]]*versionCode[[:space:]]+${code}[[:space:]]*\$" android/app/build.gradle
+          grep -qE "^[[:space:]]*versionName[[:space:]]+\"${v}\"[[:space:]]*\$" android/app/build.gradle
+          echo "Android versionName $v, versionCode $code"
+
       - name: Sync Capacitor
         run: npx cap sync android
 
-      # A release build needs the signing keystore. Without it the job falls back
-      # to the debug build it has always produced.
+      # A release build needs the signing keystore. Without it the job builds the
+      # debug variant and names it "-debug" (it cannot update an earlier install).
+      # If the release build itself fails, the job fails: a debug build is never
+      # substituted for a failed release build.
       - name: Build Android APK
         working-directory: android
         env:
           HAVE_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         run: |
-          if [ "$HAVE_KEYSTORE" = "true" ] && ./gradlew assembleRelease; then
+          if [ "$HAVE_KEYSTORE" = "true" ]; then
+            ./gradlew assembleRelease
             echo "APK_VARIANT=release" >> "$GITHUB_ENV"
           else
-            if [ "$HAVE_KEYSTORE" = "true" ]; then
-              echo "::warning::assembleRelease failed; shipping the debug variant, signed with the release key."
-            fi
+            echo "::warning::No Android release keystore is available (secret ANDROID_KEYSTORE_BASE64). Building the DEBUG variant; it cannot update an earlier install. See SIGNING.md."
             ./gradlew assembleDebug
             echo "APK_VARIANT=debug" >> "$GITHUB_ENV"
           fi
@@ -325,6 +339,7 @@ jobs:
           name: schola-android
           path: out/*.apk
           retention-days: 7
+          if-no-files-found: error
 
   # ─────────────────────────────────────────────
   # 6. iOS (Capacitor) – requires macOS runner
@@ -347,7 +362,7 @@ jobs:
         shell: bash
         run: |
           v="${{ github.event.inputs.version || github.ref_name }}"
-          npm version --no-git-tag-version "${v#v}"
+          npm version --no-git-tag-version --allow-same-version "${v#v}"
 
       - name: Install dependencies
         run: npm ci
@@ -407,18 +422,18 @@ jobs:
           name: schola-ios
           path: out/*.zip
           retention-days: 7
+          if-no-files-found: error
 
   # ─────────────────────────────────────────────
   # 7. Create GitHub Release (on version tags)
   # ─────────────────────────────────────────────
   release:
-    name: Create Release
+    name: Create draft release
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.version != ''
     needs: [build-web, build-windows, build-macos, build-linux, build-android, build-ios]
     permissions:
       contents: write
-      actions: write
     steps:
       - uses: actions/checkout@v4
 
@@ -427,10 +442,47 @@ jobs:
         with:
           path: artifacts/
 
-      - name: Create GitHub Release
+      - name: Write SHA-256 checksums and release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          v="${{ github.event.inputs.version || github.ref_name }}"
+          v="${v#v}"
+          mkdir -p extra
+          find artifacts/schola-pwa-bundles artifacts/schola-windows artifacts/schola-macos \
+               artifacts/schola-linux artifacts/schola-android artifacts/schola-ios -type f -print0 \
+            | sort -z | xargs -0 sha256sum \
+            | awk '{ hash = substr($0, 1, 64); name = substr($0, 67); sub(/.*\//, "", name); gsub(/ /, ".", name); print hash "  " name }' \
+            > extra/SHA256SUMS.txt
+          # (GitHub replaces spaces in asset names with dots, so the list uses the names people download.)
+          cat extra/SHA256SUMS.txt
+
+          # The CHANGELOG.md section for this version, then download notes.
+          awk -v ver="$v" '
+            $0 ~ "^## \\[?v?" ver "\\]?( |$)" { on = 1; next }
+            /^## / { on = 0 }
+            on' CHANGELOG.md > notes.md || true
+          [ -s notes.md ] || echo "_No CHANGELOG.md entry for $v._" > notes.md
+          if ls artifacts/schola-android/*-debug.apk >/dev/null 2>&1; then
+            printf '\n> **Android:** this APK is a DEBUG build signed with a throwaway key, because the release signing key was not available to the build. It cannot update an earlier install, and later releases cannot update it.\n' >> notes.md
+          fi
+          # shellcheck disable=SC2016  # the backticks are Markdown, not command substitution
+          printf '\n**Check a download:** `sha256sum -c SHA256SUMS.txt --ignore-missing` (Linux/macOS), or `Get-FileHash <file>` in PowerShell and compare with the line in SHA256SUMS.txt.\n' >> notes.md
+          cat notes.md
+
+      # A draft is visible only to people who can push to the repository. It is
+      # published by pressing "Publish release" on GitHub, which also redeploys
+      # GitHub Pages (pages.yml runs on "release: published").
+      - name: Create the draft release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.version || github.ref_name }}
+          # For a manual run the tag is created only when the draft is
+          # published; pin it to the commit that was built, not whatever the
+          # default branch points to by then. (Ignored when the tag exists.)
+          target_commitish: ${{ github.sha }}
+          draft: true
+          body_path: notes.md
           # Only packaged installers/bundles — NOT artifacts/**/*: the
           # schola-web artifact is the raw dist/ tree (hundreds of loose
           # files, duplicate names) and globbing it broke asset metadata
@@ -442,10 +494,6 @@ jobs:
             artifacts/schola-linux/*
             artifacts/schola-android/*
             artifacts/schola-ios/*
+            extra/SHA256SUMS.txt
           generate_release_notes: true
-          fail_on_unmatched_files: false
-
-      - name: Redeploy GitHub Pages with the new release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run pages.yml --ref main
+          fail_on_unmatched_files: true
