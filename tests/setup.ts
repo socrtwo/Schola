@@ -6,6 +6,15 @@ import { cleanup } from '@testing-library/react';
 import { resetStoreForTests } from '../src/store/db';
 import { setStorageForTests } from '../src/store/kv';
 
+// jsdom has no layout engine; charts only need the observer to exist.
+if (!('ResizeObserver' in globalThis)) {
+  (globalThis as { ResizeObserver?: unknown }).ResizeObserver = class {
+    observe(): void { /* no layout in tests */ }
+    unobserve(): void { /* no layout in tests */ }
+    disconnect(): void { /* no layout in tests */ }
+  };
+}
+
 beforeEach(() => {
   setStorageForTests(null);
   localStorage.clear();

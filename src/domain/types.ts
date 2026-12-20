@@ -254,6 +254,8 @@ export interface Meta {
   migratedFromLegacyAt?: number;
   /** How many records of each kind the upgrade converted (and how many it had to skip). */
   migrationSummary?: Record<string, number>;
+  /** Set when staff dismiss the "your records were brought forward" notice. */
+  migrationAcknowledgedAt?: number;
   lastBackupAt?: number;
   /** Time of the most recent change to any record. */
   lastChangeAt?: number;

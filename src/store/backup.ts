@@ -304,19 +304,62 @@ export interface RestoreResult {
 }
 
 /**
- * Load a validated backup. Records are written as one all-or-nothing step; if
- * the device refuses, the existing data is untouched and StorageError is thrown.
+ * What to do about the undo copy when replacing the data on the device.
+ *  - 'require': refuse (code `no-undo-copy`) unless the current records were copied aside first.
+ *  - 'try': copy them aside if there is room; carry on either way.
+ *  - 'skip': keep no undo copy (and drop an older one, to make room).
  */
-export async function restoreBackup(backup: BackupFile, mode: 'replace' | 'merge', now = Date.now()): Promise<RestoreResult> {
-  const undoAvailable = saveSafetySnapshot(mode === 'replace' ? 'before restoring a backup' : 'before merging a backup', now);
+export type UndoPolicy = 'require' | 'try' | 'skip';
+
+export function hasRecords(db: Db): boolean {
+  return COLLECTIONS.some(name => db[name].length > 0);
+}
+
+const NO_UNDO_MESSAGE = 'There is not enough free space on this device to keep an undo copy of the records that are here now.';
+
+/**
+ * Swap in a whole new database, keeping an undo copy of the old one according
+ * to `undo`. Either the swap happens completely or the old data is untouched.
+ */
+function replaceWithUndo(next: Db, reason: string, undo: UndoPolicy, now: number): boolean {
+  const worthKeeping = getStatus() === 'ready' && hasRecords(getDb());
+  let saved = false;
+  if (undo === 'skip') {
+    clearSafetySnapshot();
+  } else if (worthKeeping) {
+    saved = saveSafetySnapshot(reason, now);
+    if (!saved && undo === 'require') throw new DomainError('no-undo-copy', NO_UNDO_MESSAGE);
+  }
+  try {
+    replaceDb(next);
+  } catch (err) {
+    if (saved && err instanceof StorageError) {
+      // The undo copy itself may be what filled the device. Remove it (the
+      // current records are untouched) and say so, so the person can choose.
+      clearSafetySnapshot();
+      if (undo === 'require') throw new DomainError('no-undo-copy', NO_UNDO_MESSAGE);
+    }
+    throw err;
+  }
+  return saved;
+}
+
+/**
+ * Load a validated backup. Records are written as one all-or-nothing step; if
+ * the device refuses, the existing data is untouched and an error is thrown.
+ */
+export async function restoreBackup(
+  backup: BackupFile, mode: 'replace' | 'merge', now = Date.now(), undo: UndoPolicy = 'try',
+): Promise<RestoreResult> {
   let merge: RestoreResult['merge'];
+  let undoAvailable: boolean;
   if (mode === 'merge') {
     if (getStatus() !== 'ready') throw new StorageError('not-ready', 'Set up the database before merging a backup into it.');
     const result = mergeDb(getDb(), backup.data);
-    replaceDb(result.db);
+    undoAvailable = replaceWithUndo(result.db, 'before merging a backup', undo, now);
     merge = { added: result.added, skipped: result.skipped, warnings: result.warnings };
   } else {
-    replaceDb(backup.data);
+    undoAvailable = replaceWithUndo(backup.data, 'before restoring a backup', undo, now);
   }
   let attachmentsRestored = 0;
   let attachmentsFailed = 0;
@@ -333,10 +376,10 @@ export async function restoreBackup(backup: BackupFile, mode: 'replace' | 'merge
 }
 
 /** Replace everything with an empty database (or the demonstration data), keeping an undo copy. */
-export function startOver(dataset: 'demo' | 'own', now = Date.now()): { undoAvailable: boolean } {
-  const undoAvailable = saveSafetySnapshot(dataset === 'demo' ? 'before loading demonstration data' : 'before starting with an empty database', now);
-  replaceDb(dataset === 'demo' ? buildDemoDb(APP_VERSION, now) : emptyDb('own', APP_VERSION, now));
-  return { undoAvailable };
+export function startOver(dataset: 'demo' | 'own', now = Date.now(), undo: UndoPolicy = 'try'): { undoAvailable: boolean } {
+  const next = dataset === 'demo' ? buildDemoDb(APP_VERSION, now) : emptyDb('own', APP_VERSION, now);
+  const reason = dataset === 'demo' ? 'before loading demonstration data' : 'before starting with an empty database';
+  return { undoAvailable: replaceWithUndo(next, reason, undo, now) };
 }
 
 /**

@@ -47,7 +47,9 @@
   "dependencies": {
     "@capacitor/android": "^6.2.4",
     "@capacitor/core": "^6.2.4",
+    "@capacitor/filesystem": "^6.0.4",
     "@capacitor/ios": "^6.2.4",
+    "@capacitor/share": "^6.0.4",
     "@fontsource-variable/inter": "^5.2.8",
     "lucide-react": "^0.378.0",
     "papaparse": "^5.7.2",

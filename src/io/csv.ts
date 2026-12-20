@@ -1,4 +1,5 @@
 import Papa from 'papaparse';
+import { startSavingTextFile } from './save-file';
 
 export type Cell = string | number | boolean | null | undefined;
 
@@ -67,23 +68,13 @@ export function pick(row: Record<string, string>, ...names: string[]): string {
   return '';
 }
 
-/** Offer a text file for download. Returns false if the browser would not start it. */
+/**
+ * Offer a text file to the person: a download in a browser or the desktop app,
+ * the share sheet in the Android/iOS app. Returns false if it could not be
+ * started. See `save-file.ts` for what "started" does and does not promise.
+ */
 export function downloadText(fileName: string, text: string, mime: string): boolean {
-  try {
-    const blob = new Blob([text], { type: mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = fileName;
-    a.rel = 'noopener';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    return true;
-  } catch {
-    return false;
-  }
+  return startSavingTextFile(fileName, text, mime);
 }
 
 /** Download rows as a CSV file that Excel opens correctly (UTF-8 with a byte-order mark). */
