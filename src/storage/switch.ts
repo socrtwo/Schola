@@ -7,7 +7,7 @@
  */
 import { recordAudit } from '../core/audit';
 import type { SignedInUser } from '../core/auth';
-import { DomainError, StorageError } from '../core/errors';
+import { DomainError } from '../core/errors';
 import { COLLECTIONS } from '../core/model';
 import type { DataStore, StorageConfig } from '../core/store';
 import {
@@ -106,8 +106,9 @@ export async function switchStorage(current: DataStore, target: StorageConfig, o
     const saved = saveStorageConfig({ ...target, chosenAt: new Date().toISOString() });
     if (!saved) {
       if (existing === 0) await emptyQuietly(store);
-      throw new StorageError('write-failed',
-        'Your data was copied and checked, but this device refused to remember the new choice, so Schola will keep using the current storage.');
+      throw new DomainError('choice-not-saved',
+        'Your data was copied and checked, but this device refused to remember the new choice, so Schola will keep using the current storage. ' +
+        'Free up some space on this device (or allow this site to store data), then try again.');
     }
     onProgress?.('Done. Everything was copied and checked.');
     return report;

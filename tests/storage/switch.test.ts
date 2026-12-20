@@ -175,7 +175,7 @@ describe('switchStorage', () => {
       throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
     });
     const err = await switchStorage(source, browserConfig).catch(e => e);
-    expect(err).toBeInstanceOf(StorageError);
+    expect(err).toBeInstanceOf(DomainError);
     expect((err as Error).message).toMatch(/refused to remember the new choice/);
     vi.restoreAllMocks();
     expect(loadStorageConfig()).toBeNull();
