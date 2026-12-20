@@ -12,13 +12,14 @@ export function findAttendance(courseId: string, sessionDate: string): Attendanc
   return listAttendance(courseId).find(r => r.sessionDate === sessionDate);
 }
 
-export function saveAttendance(rec: Omit<AttendanceRecord, 'id' | 'recordedAt'>): AttendanceRecord {
+/** Saves (or corrects) the record for one course and date. Returns null if the browser refused to store it. */
+export function saveAttendance(rec: Omit<AttendanceRecord, 'id' | 'recordedAt'>): AttendanceRecord | null {
   const full: AttendanceRecord = { ...rec, id: genId('att-'), recordedAt: Date.now() };
   const all = loadJSON<AttendanceRecord[]>(KEY, []);
   // Replace any existing record for same course/date
   const filtered = all.filter(r => !(r.courseId === rec.courseId && r.sessionDate === rec.sessionDate));
   filtered.push(full);
-  saveJSON(KEY, filtered);
+  if (!saveJSON(KEY, filtered)) return null;
   window.dispatchEvent(new Event('schola:attendance-updated'));
   return full;
 }

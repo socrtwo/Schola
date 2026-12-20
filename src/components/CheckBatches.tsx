@@ -156,7 +156,8 @@ function BatchBuilder({
     const finalLabel = label.trim() || `Batch ${new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
     saveJSON(PREPARER_KEY, preparedBy.trim());
     const b = createBatch({ label: finalLabel, preparedBy: preparedBy.trim(), notes, registrationIds: chosen.map(r => r.id) });
-    onCreated(b);
+    // A refused write is reported by the storage banner; keep the form open with what was chosen.
+    if (b) onCreated(b);
   };
 
   const titleOf = (courseId: string) => offerings.find(c => c.id === courseId)?.title ?? courseId;

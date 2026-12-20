@@ -8,7 +8,7 @@ import { useOfferings } from '../utils/offerings';
 import { listAttendance } from '../utils/attendance';
 import { listRegistrations } from '../utils/registrations';
 import { downloadCSV } from '../utils/csv';
-import { normalizeName } from '../utils/enrollment';
+import { groupRegistrationsByPerson, samePerson } from '../utils/enrollment';
 
 type Section = 'overview' | 'revenue' | 'attendance' | 'donations' | 'balances';
 
@@ -109,18 +109,18 @@ export default function Reports() {
     const feeOf = (cid: string) => courses.find(c => c.id === cid)?.fee ?? 0;
     const cents = (n: number) => Math.round(n * 100) / 100;
 
-    // Registrations grouped by person, so a registrant who is not in the
-    // directory still gets a balance row (walk-ins and mailed-in paper forms).
-    const regsByName = new Map<string, typeof regRecords>();
-    for (const r of regRecords) {
-      const key = normalizeName(r.studentName);
-      if (!key) continue;
-      regsByName.set(key, [...(regsByName.get(key) ?? []), r]);
-    }
+    // Registrations grouped by person (same name AND same email or phone), so a
+    // registrant who is not in the directory still gets a balance row (walk-ins
+    // and mailed-in paper forms), and two people who share a name do not share one.
+    const unmatched = [...regRecords];
+    const takeFor = (s: { name: string; email: string; phone: string }) => {
+      const mine = unmatched.filter(r => samePerson(s, { name: r.studentName, email: r.email, phone: r.phone }));
+      for (const r of mine) unmatched.splice(unmatched.indexOf(r), 1);
+      return mine;
+    };
 
     const rows = students.map(s => {
-      const mine = regsByName.get(normalizeName(s.name)) ?? [];
-      regsByName.delete(normalizeName(s.name));
+      const mine = takeFor(s);
       const courseIds = new Set([...s.enrolledCourses, ...mine.flatMap(r => r.courseIds)]);
       const expected = [...courseIds].reduce((sum, cid) => sum + feeOf(cid), 0);
       const paidFromLedger = transactions
@@ -131,12 +131,12 @@ export default function Reports() {
       return { id: `s-${s.id}`, name: s.name, email: s.email, expected, paid, balance: cents(expected - paid) };
     });
 
-    for (const [key, list] of regsByName) {
+    for (const list of groupRegistrationsByPerson(unmatched)) {
       const courseIds = new Set(list.flatMap(r => r.courseIds));
       const expected = [...courseIds].reduce((sum, cid) => sum + feeOf(cid), 0);
       const paid = list.reduce((sum, r) => sum + r.amountEnclosed, 0);
       rows.push({
-        id: `r-${key}`, name: list[0].studentName.trim(), email: list.find(r => r.email)?.email ?? '',
+        id: `r-${list[0].id}`, name: list[0].studentName.trim(), email: list.find(r => r.email)?.email ?? '',
         expected, paid, balance: cents(expected - paid),
       });
     }

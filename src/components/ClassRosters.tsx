@@ -77,7 +77,7 @@ export default function ClassRosters() {
   const sessionRevenue = doorRevenueNum + donationsNum;
 
   const saveRecord = () => {
-    saveAttendance({
+    const saved = saveAttendance({
       courseId: selectedCourse,
       sessionDate,
       registeredPresent: presentCount,
@@ -88,6 +88,8 @@ export default function ClassRosters() {
       notes: notes.trim() || undefined,
       presentKeys: enrolled.filter(s => attendance[s.key]).map(s => s.key),
     });
+    // A refused write is reported by the storage banner; never also say "Saved".
+    if (!saved) return;
     setSavedFlash(true);
     setTimeout(() => setSavedFlash(false), 2000);
   };
@@ -220,7 +222,7 @@ export default function ClassRosters() {
                     tabIndex={0}
                     role="button"
                     aria-pressed={present}
-                    aria-label={`Toggle attendance for ${s.name}`}
+                    aria-label={`Toggle attendance for ${s.name}${s.email ? ` (${s.email})` : s.phone ? ` (${s.phone})` : ''}`}
                     className={`cursor-pointer transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${present ? 'bg-green-50' : 'hover:bg-gray-50'}`}
                   >
                     <td className="table-cell">

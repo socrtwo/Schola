@@ -12,12 +12,13 @@ export function getBatch(id: string): CheckBatch | undefined {
   return listBatches().find(b => b.id === id);
 }
 
+/** Creates a deposit batch. Returns null (and changes nothing) if the browser refused to store it. */
 export function createBatch(input: {
   label: string;
   preparedBy: string;
   notes?: string;
   registrationIds: string[];
-}): CheckBatch {
+}): CheckBatch | null {
   const batch: CheckBatch = {
     id: genId('batch-'),
     label: input.label.trim() || defaultLabel(),
@@ -28,7 +29,9 @@ export function createBatch(input: {
   };
   const all = listBatches();
   all.unshift(batch);
-  saveJSON(KEY, all);
+  // If the batch itself was not stored, do not mark its checks as batched:
+  // they would vanish from the "not yet deposited" list with no batch to show them.
+  if (!saveJSON(KEY, all)) return null;
   setBatchOnRegistrations(input.registrationIds, batch.id);
   window.dispatchEvent(new Event('schola:batches-updated'));
   return batch;
