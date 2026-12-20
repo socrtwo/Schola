@@ -27,7 +27,12 @@ export const NO_POSTGREST_MESSAGE =
 
 /** Runs SQL as the database owner and returns psql's unaligned output. */
 export function sql(text: string): string {
-  return execFileSync(PSQL, [DB_URL, '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-c', text], { encoding: 'utf8' }).trim();
+  // The statement goes in on standard input: long case lists are too big for a command-line argument.
+  return execFileSync(PSQL, [DB_URL, '-X', '-q', '-t', '-A', '-v', 'ON_ERROR_STOP=1', '-f', '-'], {
+    input: text,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  }).trim();
 }
 
 /** Runs a query returning one JSON value per row (use `select to_jsonb(...)`). */

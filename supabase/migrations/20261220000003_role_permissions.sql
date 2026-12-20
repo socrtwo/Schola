@@ -2,7 +2,7 @@
 --
 -- GENERATED from src/core/roles.ts by src/storage/supabase/permissionsSql.ts
 -- (run: node scripts/gen-supabase-permissions.mjs). Do not edit by hand;
--- tests/supabase/permissions.test.ts fails if this file differs from the generated text.
+-- tests/supabase/schema.test.ts fails if this file differs from the generated text.
 -- When roles.ts changes, generate a new migration file with a later date.
 
 delete from public.schola_role_permissions;

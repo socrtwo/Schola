@@ -14,8 +14,10 @@
 #      that is rolled back) and the concurrency test (parallel connections);
 #   4. if a PostgREST binary is available (POSTGREST_BIN, or "postgrest" on
 #      PATH), starts it and runs the vitest suites that need a database:
-#      the JavaScript-vs-SQL cross-checks and the DataStore conformance
-#      suite against SupabaseStore. Without PostgREST, only the cross-checks run.
+#      the JavaScript-vs-SQL cross-checks, the DataStore conformance suite
+#      against SupabaseStore and the public form's calls with the anon key.
+#      Without PostgREST, only the cross-checks run. PostgREST is limited to
+#      1000 rows per request, as Supabase is by default.
 #
 # Needs: PostgreSQL 15+ server binaries (initdb, pg_ctl, postgres) and psql.
 # Nothing here touches a real Supabase project.
@@ -105,7 +107,7 @@ if [ -n "$POSTGREST" ] && [ -x "$POSTGREST" ]; then
   SECRET="$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')"
   AUTH_URL="$(echo "$DB_URL" | sed -E 's#postgresql://[^@]*@#postgresql://authenticator:schola-local-test-only@#')"
   PGRST_DB_URI="$AUTH_URL" PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon PGRST_JWT_SECRET="$SECRET" \
-    PGRST_SERVER_PORT="$PGRST_PORT" PGRST_SERVER_HOST=127.0.0.1 PGRST_DB_POOL=10 \
+    PGRST_SERVER_PORT="$PGRST_PORT" PGRST_SERVER_HOST=127.0.0.1 PGRST_DB_POOL=10 PGRST_DB_MAX_ROWS=1000 \
     "$POSTGREST" >"${WORK:-/tmp}/postgrest.log" 2>&1 &
   PGRST_PID=$!
   for _ in $(seq 1 50); do
@@ -120,7 +122,8 @@ else
 fi
 
 echo "Running the vitest suites that need the database..."
-(cd "$ROOT" && npx vitest run tests/supabase)
+# One file at a time: several of them empty and refill the same tables.
+(cd "$ROOT" && npx vitest run tests/supabase --no-file-parallelism)
 
 if [ "$KEEP" = "1" ]; then
   echo "Left running: $DB_URL"
