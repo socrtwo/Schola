@@ -245,7 +245,7 @@ export default function Terms() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className="btn-secondary" onClick={() => setTermEdit({ mode: 'edit', term: t })}>
-                      <Pencil className="w-5 h-5" aria-hidden="true" /> Edit<span className="sr-only"> {t.name}</span>
+                      <Pencil className="w-5 h-5" aria-hidden="true" /> Edit{' '}<span className="sr-only">{t.name}</span>
                     </button>
                     {!isCurrent && t.status !== 'archived' && settings && (
                       <button type="button" className="btn-secondary" onClick={() => void makeCurrent(t)}>
@@ -254,11 +254,11 @@ export default function Terms() {
                     )}
                     {t.status === 'archived' ? (
                       <button type="button" className="btn-secondary" onClick={() => void setStatus(t, 'closed')}>
-                        <RotateCcw className="w-5 h-5" aria-hidden="true" /> Bring back<span className="sr-only"> {t.name}</span>
+                        <RotateCcw className="w-5 h-5" aria-hidden="true" /> Bring back{' '}<span className="sr-only">{t.name}</span>
                       </button>
                     ) : (
                       <button type="button" className="btn-secondary" onClick={() => setArchiving(t)}>
-                        <Archive className="w-5 h-5" aria-hidden="true" /> Archive<span className="sr-only"> {t.name}</span>
+                        <Archive className="w-5 h-5" aria-hidden="true" /> Archive{' '}<span className="sr-only">{t.name}</span>
                       </button>
                     )}
                   </div>
@@ -308,10 +308,10 @@ export default function Terms() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className="btn-secondary" onClick={() => setSeriesEdit({ mode: 'edit', series: s })}>
-                      <Pencil className="w-5 h-5" aria-hidden="true" /> Edit<span className="sr-only"> {s.name}</span>
+                      <Pencil className="w-5 h-5" aria-hidden="true" /> Edit{' '}<span className="sr-only">{s.name}</span>
                     </button>
                     <button type="button" className="btn-secondary" onClick={() => setRemovingSeries(s)}>
-                      <Trash2 className="w-5 h-5" aria-hidden="true" /> Remove<span className="sr-only"> {s.name}</span>
+                      <Trash2 className="w-5 h-5" aria-hidden="true" /> Remove{' '}<span className="sr-only">{s.name}</span>
                     </button>
                   </div>
                 </div>

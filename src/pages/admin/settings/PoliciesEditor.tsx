@@ -56,10 +56,10 @@ export function PoliciesEditor({ policies, onSave }: { policies: PolicyPage[]; o
                   <ArrowDown className="w-5 h-5" aria-hidden="true" /> Down<span className="sr-only">: {p.title}</span>
                 </button>
                 <button type="button" className="btn-secondary" onClick={() => setEditing({ ...p })}>
-                  <Pencil className="w-5 h-5" aria-hidden="true" /> Edit<span className="sr-only"> {p.title}</span>
+                  <Pencil className="w-5 h-5" aria-hidden="true" /> Edit{' '}<span className="sr-only">{p.title}</span>
                 </button>
                 <button type="button" className="btn-secondary" onClick={() => setRemoving(p)}>
-                  <Trash2 className="w-5 h-5" aria-hidden="true" /> Remove<span className="sr-only"> {p.title}</span>
+                  <Trash2 className="w-5 h-5" aria-hidden="true" /> Remove{' '}<span className="sr-only">{p.title}</span>
                 </button>
               </div>
             </li>

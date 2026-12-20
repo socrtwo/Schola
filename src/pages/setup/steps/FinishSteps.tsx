@@ -304,7 +304,7 @@ export function SummaryStep({ draft, ctx, problems, backup, adminText }: Pick<St
             <dd className="text-gray-800 text-base">{row.value}</dd>
             <dd>
               <button type="button" className="btn-ghost" onClick={() => ctx.goTo(row.step)}>
-                Change<span className="sr-only"> {row.label.toLowerCase()}</span>
+                Change{' '}<span className="sr-only">{row.label.toLowerCase()}</span>
               </button>
             </dd>
           </div>

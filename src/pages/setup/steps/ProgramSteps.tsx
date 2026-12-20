@@ -137,7 +137,7 @@ export function TermsStep({ draft, update, errors, ctx }: StepProps) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h4 className="text-lg font-semibold text-gray-900">Term {i + 1}{t.name ? `: ${t.name}` : ''}</h4>
                   <button type="button" className="btn-secondary" onClick={() => removeRow(t.id)}>
-                    <Trash2 className="w-5 h-5" aria-hidden="true" /> Remove<span className="sr-only"> term {i + 1}</span>
+                    <Trash2 className="w-5 h-5" aria-hidden="true" /> Remove{' '}<span className="sr-only">term {i + 1}</span>
                   </button>
                 </div>
                 <TermFields
@@ -236,7 +236,7 @@ export function NumberingStep({ draft, update, errors, ctx }: StepProps) {
                     <h4 className="text-lg font-semibold text-gray-900">Series {i + 1}{s.name ? `: ${s.name}` : ''}</h4>
                     {draft.series.length > 1 && (
                       <button type="button" className="btn-secondary" onClick={() => removeRow(s.id)}>
-                        <Trash2 className="w-5 h-5" aria-hidden="true" /> Remove<span className="sr-only"> series {i + 1}</span>
+                        <Trash2 className="w-5 h-5" aria-hidden="true" /> Remove{' '}<span className="sr-only">series {i + 1}</span>
                       </button>
                     )}
                   </div>

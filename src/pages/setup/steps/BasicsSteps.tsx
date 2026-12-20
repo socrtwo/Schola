@@ -89,7 +89,7 @@ export function StorageStep({ draft, update, errors, ctx }: StepProps) {
         Records are kept in your own Supabase project on the internet. Several staff can work at once, and the public can
         register online from home. You need a Supabase project first:{' '}
         <a href={SUPABASE_GUIDE_URL} target="_blank" rel="noreferrer" className="underline text-blue-800 inline-flex items-center gap-1">
-          how to set up Supabase for Schola<ExternalLink className="w-4 h-4" aria-hidden="true" /><span className="sr-only"> (opens in a new window)</span>
+          how to set up Supabase for Schola<ExternalLink className="w-4 h-4" aria-hidden="true" />{' '}<span className="sr-only">(opens in a new window)</span>
         </a>
       </>
     ),

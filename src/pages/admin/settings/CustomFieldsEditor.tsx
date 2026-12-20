@@ -63,10 +63,10 @@ export function CustomFieldsEditor({ fields, onSave }: { fields: CustomFieldDef[
               </div>
               <div className="flex gap-2">
                 <button type="button" className="btn-secondary" onClick={() => setEditing({ index: fields.indexOf(f), def: { ...f } })}>
-                  <Pencil className="w-5 h-5" aria-hidden="true" /> Edit<span className="sr-only"> {f.label}</span>
+                  <Pencil className="w-5 h-5" aria-hidden="true" /> Edit{' '}<span className="sr-only">{f.label}</span>
                 </button>
                 <button type="button" className="btn-secondary" onClick={() => setRemoving(f)}>
-                  <Trash2 className="w-5 h-5" aria-hidden="true" /> Remove<span className="sr-only"> {f.label}</span>
+                  <Trash2 className="w-5 h-5" aria-hidden="true" /> Remove{' '}<span className="sr-only">{f.label}</span>
                 </button>
               </div>
             </li>
