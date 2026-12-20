@@ -16,7 +16,7 @@
  * Schola 1.x had a fixed catalog of eight sample offerings (with local edits
  * kept under schola:offering-overrides) and a built-in sample directory. The
  * catalog is copied below so this importer keeps working after the 1.x code
- * is removed; tests check that the copy matches src/data/sampleData.ts.
+ * is removed; tests check that the copy matches tests/fixtures/v1SampleData.ts (the 1.x file, kept as a fixture).
  */
 import { recordAudit } from '../core/audit';
 import type { SignedInUser } from '../core/auth';
@@ -64,7 +64,7 @@ type ReadableStorage = Pick<Storage, 'getItem'>;
 const NS = 'schola-v1-import';
 const sid = (key: string): ID => stableId(NS, key);
 
-// ── The Schola 1.x catalog and sample directory (copied from src/data/sampleData.ts) ──
+// ── The Schola 1.x catalog and sample directory (copied from Schola 1.x; fixture: tests/fixtures/v1SampleData.ts) ──
 
 export interface LegacyCourse {
   id: string; title: string; instructor: string; day: string; time: string; location: string; capacity: number;
@@ -438,7 +438,7 @@ export async function importLegacyV1(store: DataStore, opts: LegacyImportOptions
   });
 
   // ── Attendance ──
-  // Roster keys as Schola 1.x made them (src/utils/enrollment.ts rosterFor): directory
+  // Roster keys as Schola 1.x made them (rosterFor in 1.x's src/utils/enrollment.ts): directory
   // members "s-<id>"; registrants "r-<name>", or "r-<name>~<registration id>" for a
   // second, different person with the same name.
   const rosterKeys = (courseId: string): Map<string, ID | null> => {

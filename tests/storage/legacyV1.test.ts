@@ -4,7 +4,7 @@ import { MemoryStore } from '../../src/core/memoryStore';
 import { SETTINGS_ID } from '../../src/core/model';
 import { samePerson } from '../../src/core/people';
 import type { DataStore } from '../../src/core/store';
-import { courses as v1Courses, students as v1Students } from '../../src/data/sampleData';
+import { courses as v1Courses, students as v1Students } from '../fixtures/v1SampleData';
 import { IndexedDbStore } from '../../src/storage/browser/IndexedDbStore';
 import {
   LEGACY_COURSES, LEGACY_DIRECTORY, LEGACY_KEYS, hasLegacyV1Data, importLegacyV1, parseTimeRange,
@@ -71,7 +71,7 @@ const peopleNamed = async (store: DataStore, first: string, last: string) =>
 beforeEach(() => localStorage.clear());
 
 describe('the copied 1.x catalog', () => {
-  it('matches src/data/sampleData.ts exactly', () => {
+  it('matches the Schola 1.x sample data exactly', () => {
     expect(LEGACY_COURSES.map(c => ({ ...c }))).toEqual(v1Courses.map(({ enrolled: _e, ...c }) => c));
     expect(LEGACY_DIRECTORY).toEqual(v1Students.map(s => ({ id: s.id, name: s.name, email: s.email, phone: s.phone, courses: s.enrolledCourses })));
   });

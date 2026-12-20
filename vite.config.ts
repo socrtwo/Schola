@@ -24,9 +24,10 @@ export default defineConfig({
         categories: ['education', 'productivity'],
         lang: 'en-US',
         shortcuts: [
-          { name: 'Dashboard', url: './#/dashboard', description: 'Overview and statistics' },
-          { name: 'Students', url: './#/students', description: 'View student directory' },
-          { name: 'Schedule', url: './#/schedule', description: 'View course schedule' },
+          { name: 'Register', url: './#/register', description: 'Register for classes and events' },
+          { name: 'Dashboard', url: './#/admin/dashboard', description: 'Staff overview (sign-in may be needed)' },
+          { name: 'People', url: './#/admin/people', description: 'Students and contacts' },
+          { name: 'Schedule', url: './#/admin/schedule', description: 'Every meeting by week or month' },
         ],
         icons: [
           {
