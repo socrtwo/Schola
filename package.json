@@ -22,9 +22,9 @@
     "build:android": "npm run build && cap sync android",
     "build:ios": "npm run build && cap sync ios",
     "electron:dev": "npm run build && electron electron/main.cjs",
-    "electron:build:win": "npm run build && electron-builder --win",
-    "electron:build:mac": "npm run build && electron-builder --mac",
-    "electron:build:linux": "npm run build && electron-builder --linux"
+    "electron:build:win": "npm run build && electron-builder --win --publish never",
+    "electron:build:mac": "npm run build && electron-builder --mac --publish never",
+    "electron:build:linux": "npm run build && electron-builder --linux --publish never"
   },
   "dependencies": {
     "@capacitor/android": "^6.0.0",
