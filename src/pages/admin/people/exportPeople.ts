@@ -1,0 +1,37 @@
+/**
+ * The people export (data.export). Contact details and sensitive custom
+ * fields are included only for viewers with people.viewContact. Merged
+ * records are left out. The column names are ones the importer reads back.
+ */
+import type { CustomFieldDef, CustomValue, Person } from '../../../core/model';
+import { MEMBER_STATUS_LABELS, byName } from './shared';
+
+type Cell = string | number | boolean | null | undefined;
+
+function customText(v: CustomValue | undefined): Cell {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'boolean') return v ? 'Yes' : 'No';
+  return v;
+}
+
+export function peopleExportRows(people: readonly Person[], customFields: readonly CustomFieldDef[], withContact: boolean): Cell[][] {
+  const fields = customFields
+    .filter(f => f.entity === 'person' && (withContact || !f.sensitive))
+    .sort((a, b) => a.order - b.order);
+  const header: Cell[] = [
+    'First Name', 'Last Name',
+    ...(withContact ? ['Email', 'Phone', 'Street', 'City', 'State', 'ZIP', 'Emergency Contact', 'Emergency Contact Phone'] : []),
+    'Birth Date', 'Member Status', 'Member Since', 'Accessibility Needs',
+    'Contact by Email', 'Contact by Text', 'Contact by Mail', 'How Heard', 'Notes',
+    ...fields.map(f => f.label),
+  ];
+  const yes = (b: boolean) => (b ? 'Yes' : 'No');
+  const rows = [...people].filter(p => !p.mergedIntoId).sort(byName).map(p => [
+    p.firstName, p.lastName,
+    ...(withContact ? [p.email, p.phone, p.street, p.city, p.state, p.zip, p.emergencyContactName, p.emergencyContactPhone] : []),
+    p.birthDate ?? '', MEMBER_STATUS_LABELS[p.memberStatus] ?? p.memberStatus, p.memberSince ?? '', p.accessibilityNeeds,
+    yes(p.contactPrefs?.email), yes(p.contactPrefs?.sms), yes(p.contactPrefs?.mail), p.howHeard, p.notes,
+    ...fields.map(f => customText(p.custom?.[f.key])),
+  ]);
+  return [header, ...rows];
+}
