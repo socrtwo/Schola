@@ -182,7 +182,7 @@ export default function Offerings() {
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
                   {['Number', 'Title', 'Kind', 'Dates', 'Presenters', 'Enrolled', 'Fee', 'Status'].map(h => (
-                    <th key={h} scope="col" className="text-left text-sm font-semibold text-gray-800 px-4 py-3">{h}</th>
+                    <th key={h} scope="col" className="text-left text-base font-semibold text-gray-800 px-4 py-3">{h}</th>
                   ))}
                   <th scope="col" className="px-4 py-3"><span className="sr-only">Actions</span></th>
                 </tr>
@@ -196,17 +196,17 @@ export default function Offerings() {
                       <td className="px-4 py-3 font-semibold tabular-nums whitespace-nowrap">{o.number || '—'}</td>
                       <td className="px-4 py-3 min-w-[14rem]">
                         <span className="font-semibold text-gray-900">{o.title}</span>
-                        {o.category && <span className="block text-sm text-gray-700">{o.category}</span>}
+                        {o.category && <span className="block text-base text-gray-700">{o.category}</span>}
                       </td>
                       <td className="px-4 py-3">{kindLabel(o.kind, settings?.offeringKinds)}</td>
                       <td className="px-4 py-3 whitespace-nowrap">{datesText(o)}</td>
                       <td className="px-4 py-3">{o.presenterIds.map(id => presenterById.get(id)?.name).filter(Boolean).join(', ') || '—'}</td>
                       <td className="px-4 py-3 tabular-nums whitespace-nowrap">
                         {enrolledKnown ? (o.capacity === null ? `${n} (no limit)` : `${n} of ${o.capacity}`) : '—'}
-                        {enrolledKnown && full && <span className="block text-sm font-semibold text-amber-900">Full</span>}
+                        {enrolledKnown && full && <span className="block text-base font-semibold text-amber-900">Full</span>}
                       </td>
                       <td className="px-4 py-3 tabular-nums whitespace-nowrap">{o.feeCents === 0 ? 'Free' : formatCents(o.feeCents)}</td>
-                      <td className="px-4 py-3"><span className={`badge text-sm ${STATUS_BADGE[o.status]}`}>{STATUS_SHORT[o.status]}</span></td>
+                      <td className="px-4 py-3"><span className={`badge text-base ${STATUS_BADGE[o.status]}`}>{STATUS_SHORT[o.status]}</span></td>
                       <td className="px-2 py-1">
                         <div className="flex flex-wrap gap-1 justify-end">
                           {canEdit ? (

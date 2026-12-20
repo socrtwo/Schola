@@ -50,8 +50,10 @@ export async function seedProgram(store: DataStore): Promise<ProgramSeed> {
     termId: spring.id, number: '201', title: 'Spring Garden Talk', kind: 'lecture', schedule: { kind: 'tba' },
   }));
   const people: Person[] = [];
-  for (const [first, last] of [['Pat', 'Sample'], ['Chris', 'Example'], ['Jo', 'Testcase']]) {
-    people.push(await store.collection('people').insert(person({ firstName: first, lastName: last, email: `${first.toLowerCase()}@example.org` })));
+  for (const [i, [first, last]] of [['Pat', 'Sample'], ['Chris', 'Example'], ['Jo', 'Testcase']].entries()) {
+    people.push(await store.collection('people').insert(person({
+      firstName: first, lastName: last, email: `${first.toLowerCase()}@example.org`, phone: `555-014${i}`,
+    })));
   }
   await store.collection('enrollments').insert(enrollment(painting.id, people[0].id));
   await store.collection('enrollments').insert(enrollment(painting.id, people[1].id));
