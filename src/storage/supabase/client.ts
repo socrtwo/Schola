@@ -7,6 +7,9 @@
  * and must never be put into Schola: checkSettings() refuses it.
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { captureAuthLink } from './authLink';
+
+export { captureAuthLink, takePendingLink, type PendingLink } from './authLink';
 
 export interface SupabaseSettings {
   url: string;
@@ -74,78 +77,6 @@ export function checkSettings(s: Partial<SupabaseSettings> | null | undefined): 
 export function webBaseUrl(loc: Pick<Location, 'protocol' | 'origin' | 'pathname'> | undefined = globalThis.location): string | undefined {
   if (!loc || (loc.protocol !== 'https:' && loc.protocol !== 'http:')) return undefined;
   return `${loc.origin}${loc.pathname}`;
-}
-
-// ── Links from Supabase emails ───────────────────────────────────────────────
-// Schola's pages use addresses like ".../Schola/#/admin". Supabase's own links
-// can arrive as "#access_token=...&type=invite" (invitations), which would
-// replace the page address, or as "#/reset-password?token_hash=...&type=recovery"
-// (custom email templates). These are read and taken off the address before
-// the Supabase client starts, and SupabaseAuth finishes signing in with them.
-
-export type PendingLink =
-  | { kind: 'tokens'; accessToken: string; refreshToken: string; type: string }
-  | { kind: 'token-hash'; tokenHash: string; type: string }
-  | { kind: 'code'; code: string }
-  | { kind: 'error'; message: string };
-
-let pendingLink: PendingLink | null = null;
-let linkCaptured = false;
-
-function replaceHash(hash: string): void {
-  try {
-    const url = new URL(globalThis.location.href);
-    url.hash = hash;
-    globalThis.history?.replaceState(globalThis.history.state, '', url.toString());
-  } catch { /* not in a browser */ }
-}
-
-/** Reads a Supabase email link from the page address (once per page load). */
-export function captureAuthLink(): void {
-  if (linkCaptured) return;
-  linkCaptured = true;
-  const loc = globalThis.location;
-  if (!loc || typeof loc.hash !== 'string') return;
-  const hash = loc.hash.replace(/^#/, '');
-  if (!hash) return;
-  if (/^(access_token|error|error_code|error_description)=/.test(hash) || /&(access_token|error_description)=/.test(hash)) {
-    const p = new URLSearchParams(hash);
-    if (p.get('error') || p.get('error_description') || p.get('error_code')) {
-      const expired = p.get('error_code') === 'otp_expired';
-      pendingLink = {
-        kind: 'error',
-        message: expired
-          ? 'That link has expired or was already used. Ask for a new one (on the sign-in screen, choose "Forgot password").'
-          : `The link from the email did not work: ${p.get('error_description') ?? 'unknown error'}.`,
-      };
-      replaceHash('#/signin');
-      return;
-    }
-    const accessToken = p.get('access_token');
-    const refreshToken = p.get('refresh_token');
-    if (accessToken && refreshToken) {
-      const type = p.get('type') ?? '';
-      pendingLink = { kind: 'tokens', accessToken, refreshToken, type };
-      replaceHash(type === 'invite' || type === 'recovery' ? '#/reset-password' : '#/admin');
-    }
-    return;
-  }
-  const q = hash.indexOf('?');
-  if (q >= 0 && hash.slice(0, q) === '/reset-password') {
-    const p = new URLSearchParams(hash.slice(q + 1));
-    const tokenHash = p.get('token_hash');
-    const code = p.get('code');
-    if (tokenHash) pendingLink = { kind: 'token-hash', tokenHash, type: p.get('type') ?? 'recovery' };
-    else if (code) pendingLink = { kind: 'code', code };
-    if (tokenHash || code) replaceHash('#/reset-password');
-  }
-}
-
-/** The captured link, once (SupabaseAuth uses it to sign in). */
-export function takePendingLink(): PendingLink | null {
-  const link = pendingLink;
-  pendingLink = null;
-  return link;
 }
 
 // ── Clients ──────────────────────────────────────────────────────────────────

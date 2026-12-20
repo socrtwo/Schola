@@ -84,7 +84,7 @@ describe('Links from Supabase emails', () => {
   function stubPage(href: string) {
     const url = new URL(href);
     const replaced: string[] = [];
-    vi.stubGlobal('location', { href, hash: url.hash, protocol: url.protocol, origin: url.origin, pathname: url.pathname });
+    vi.stubGlobal('location', { href, hash: url.hash, search: url.search, protocol: url.protocol, origin: url.origin, pathname: url.pathname });
     vi.stubGlobal('history', { state: null, replaceState: (_s: unknown, _t: string, u: string) => { replaced.push(u); } });
     return replaced;
   }
@@ -113,6 +113,15 @@ describe('Links from Supabase emails', () => {
     mod.captureAuthLink();
     expect(mod.takePendingLink()).toMatchObject({ kind: 'error', message: expect.stringContaining('expired') });
     expect(replaced[0]).toMatch(/#\/signin$/);
+  });
+
+  it('explains a failed link that comes back with the error in the query (PKCE links)', async () => {
+    vi.resetModules();
+    const mod = await import('../../src/storage/supabase/client');
+    const replaced = stubPage('https://school.example.org/Schola/?error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid&keep=1#/reset-password');
+    mod.captureAuthLink();
+    expect(mod.takePendingLink()).toMatchObject({ kind: 'error', message: expect.stringContaining('expired') });
+    expect(replaced).toEqual(['https://school.example.org/Schola/?keep=1#/signin']);
   });
 
   it('leaves ordinary page addresses alone', () => {
