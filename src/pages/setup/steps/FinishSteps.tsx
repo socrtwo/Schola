@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { CheckCircle2, Upload } from 'lucide-react';
 import { recordAudit } from '../../../core/audit';
 import type { AuthProvider, SignedInUser } from '../../../core/auth';
@@ -16,6 +17,9 @@ import { numberingLabel, STEPS, type StartData, type StepId } from '../wizardDra
 import type { StepProps } from './types';
 
 // ── Step 8: first administrator ──────────────────────────────────────────────
+
+/** The sign-in page, coming back to the setup afterwards. */
+export const SIGN_IN_FOR_SETUP = `/signin?next=${encodeURIComponent('/setup')}`;
 
 export type AdminSituation = 'can-create' | 'no-sign-in' | 'already';
 
@@ -95,7 +99,16 @@ export function AdminStep({ draft, update, ctx, auth, user, situation, errors: s
       )}
       {draft.admin === 'skipped' && <Notice>You chose to skip this. You can still create the account here, or press Next.</Notice>}
       {stepErrors.admin && <p role="alert" className="field-error">{stepErrors.admin}</p>}
-      {failure && <Notice tone="danger" title="The account was not created">{failure}</Notice>}
+      {failure && (
+        <Notice
+          tone="danger"
+          title="The account was not created"
+          action={auth.enforced && !user && <Link to={SIGN_IN_FOR_SETUP} className="btn-secondary">Sign in instead</Link>}
+        >
+          {failure}
+          {auth.enforced && !user && ' If you already have an administrator account here (or have just confirmed its email address), sign in with it; the setup carries on afterwards.'}
+        </Notice>
+      )}
       <form noValidate className="space-y-4" onSubmit={e => { e.preventDefault(); void create(); }}>
         <ErrorSummary errors={Object.values(errors)} />
         <TextField label="Your name" autoComplete="name" value={form.displayName} onChange={e => set('displayName', e.target.value)} error={errors.displayName} />
@@ -198,8 +211,19 @@ export function DataStep({ draft, update, ctx, errors, backup, onBackup }: StepP
                 {counts.registrations ?? 0} registrations, {counts.payments ?? 0} payments and {counts.terms ?? 0} terms.
               </p>
               <Notice tone="warning" title="Restoring replaces everything">
-                When you finish, everything in {ctx.store.label} is replaced by the backup, including settings, terms and
-                staff accounts. The answers you gave in this wizard are then not used.
+                {ctx.store.capabilities.enforcesPermissions ? (
+                  <>
+                    When you finish, everything in {ctx.store.label} is replaced by the backup, including settings and terms.
+                    Staff accounts are not restored: here each person signs in with their own online account. Add the other
+                    staff on the Users &amp; roles page afterwards.
+                  </>
+                ) : (
+                  <>
+                    When you finish, everything in {ctx.store.label} is replaced by the backup, including settings, terms and
+                    staff accounts.
+                  </>
+                )}
+                {' '}The answers you gave in this wizard are then not used.
               </Notice>
             </div>
           )}

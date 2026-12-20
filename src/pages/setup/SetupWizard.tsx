@@ -10,10 +10,17 @@
  *
  * Who may run it: anyone with settings.manage, or anyone at all before setup
  * has finished while no administrator account exists (first run).
+ *
+ * In a mode where a server checks who is signed in (Supabase), nobody is
+ * signed in on the first run, so the server refuses to show the settings and
+ * records. The wizard then asks the public school information whether the
+ * school is set up yet, and the administrator step (before anything about the
+ * school is written) creates the account that everything after it is saved as.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, GraduationCap, RotateCcw } from 'lucide-react';
+import { usePublicSchool } from '../../app/schoolStatus';
 import { recordAudit } from '../../core/audit';
 import { ConflictError, describeError } from '../../core/errors';
 import type { NumberingSeries, Settings, Term } from '../../core/model';
@@ -27,7 +34,7 @@ import { ErrorSummary } from '../admin/settings/fields';
 import { now, reloadApp, today } from './appEnv';
 import { finishSetup, writeManualSetup, type FinishResult } from './commit';
 import { ProfileStep, StartStep, StorageStep } from './steps/BasicsSteps';
-import { AdminStep, adminSituation, DataStep, SummaryStep, type ChosenBackup } from './steps/FinishSteps';
+import { AdminStep, adminSituation, DataStep, SIGN_IN_FOR_SETUP, SummaryStep, type ChosenBackup } from './steps/FinishSteps';
 import { KindsStep, NumberingStep, RegistrationStep, TermsStep } from './steps/ProgramSteps';
 import type { DraftUpdate, WizardContext } from './steps/types';
 import {
@@ -52,30 +59,56 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-/** Whether the store holds the school's records yet (null while counting). */
-function useHasSchoolData(store: DataStore): boolean | null {
+/**
+ * Whether the store holds the school's records yet (null while counting).
+ * Counted again when someone signs in. When the count is refused because
+ * nobody is signed in to an online mode yet, the answer is null (not known)
+ * rather than "yes".
+ */
+function useHasSchoolData(store: DataStore, userId: string | null, anonymousOnline: boolean): boolean | null {
   const [has, setHas] = useState<boolean | null>(null);
   useEffect(() => {
     let live = true;
+    setHas(null);
     Promise.all((['offerings', 'people', 'registrations', 'payments'] as const).map(c => store.collection(c).count()))
       .then(counts => { if (live) setHas(counts.some(n => n > 0)); })
-      .catch(() => { if (live) setHas(true); });
+      .catch(() => { if (live) setHas(anonymousOnline ? null : true); });
     return () => { live = false; };
-  }, [store]);
+  }, [store, userId, anonymousOnline]);
   return has;
 }
 
+function SignInToSetUp({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <Frame>
+      <Notice tone="warning" title={title}>{children}</Notice>
+      <div className="flex flex-wrap gap-3">
+        <Link to={SIGN_IN_FOR_SETUP} className="btn-xl-primary">Sign in</Link>
+        <Link to="/" className="btn-xl-secondary">Back to the catalog</Link>
+      </div>
+    </Frame>
+  );
+}
+
 export default function SetupWizard() {
+  const { auth, user } = useAuth();
   const canManage = usePermission('settings.manage');
   const settingsQ = useSettings();
   const termsQ = useQuery('terms', { orderBy: [{ field: 'sequence' }] });
   const seriesQ = useQuery('series');
   const usersQ = useQuery('users');
+  const school = usePublicSchool();
+  // Nobody signed in yet where a server checks who is signed in: the server refuses every read.
+  const anonymousOnline = auth.enforced && !user;
+  const wizardShown = useRef(false);
 
   if (settingsQ.loading || termsQ.loading || seriesQ.loading || usersQ.loading) {
     return <Frame><p role="status">Loading…</p></Frame>;
   }
-  if (settingsQ.error && !settingsQ.data) {
+  // Right after the administrator account is created (and signed in) on the administrator step, the
+  // reads refused a moment before are being repeated: keep the wizard, and its answers, on screen.
+  const settingsUnreadable = !!settingsQ.error && !settingsQ.data && !wizardShown.current;
+  if (settingsUnreadable && !anonymousOnline) {
     return (
       <Frame>
         <Notice tone="danger" title="Schola cannot read its settings">{settingsQ.error}</Notice>
@@ -83,23 +116,39 @@ export default function SetupWizard() {
       </Frame>
     );
   }
+  if (settingsUnreadable) {
+    // The public school information says whether the school is set up yet.
+    if (school.state === 'loading') return <Frame><p role="status">Loading…</p></Frame>;
+    if (school.state === 'error') {
+      return (
+        <Frame>
+          <Notice tone="danger" title="Schola cannot tell whether the school is set up">
+            {school.message} Check this device's internet connection, then try again.
+          </Notice>
+          <button type="button" className="btn-xl-secondary" onClick={school.retry}>Try again</button>
+        </Frame>
+      );
+    }
+    if (school.state === 'ready') {
+      return (
+        <SignInToSetUp title="Only an administrator can run the setup">
+          {school.name} is already set up. Sign in with an administrator account to change its setup.
+        </SignInToSetUp>
+      );
+    }
+  }
   const firstRun = !settingsQ.data?.setupCompletedAt;
   // A failed read of the accounts (e.g. not signed in to an online mode) counts as "none visible";
   // the server still refuses a second first administrator.
   const adminExists = usersQ.data.some(u => u.active && u.roles.includes('admin'));
   if (!canManage && !(firstRun && !adminExists)) {
     return (
-      <Frame>
-        <Notice tone="warning" title="Only an administrator can run the setup">
-          Sign in with an administrator account, or ask your administrator to make the change.
-        </Notice>
-        <div className="flex flex-wrap gap-3">
-          <Link to="/signin" className="btn-xl-primary">Sign in</Link>
-          <Link to="/" className="btn-xl-secondary">Back to the catalog</Link>
-        </div>
-      </Frame>
+      <SignInToSetUp title="Only an administrator can run the setup">
+        Sign in with an administrator account, or ask your administrator to make the change.
+      </SignInToSetUp>
     );
   }
+  wizardShown.current = true;
   return (
     <Wizard
       settings={settingsQ.data}
@@ -124,7 +173,8 @@ function Wizard({ settings, existingTerms, existingSeries, adminExists, firstRun
   const toast = useToast();
   const save = useSave();
   const todayStr = useMemo(() => today(), []);
-  const hasData = useHasSchoolData(store);
+  const anonymousOnline = auth.enforced && !user;
+  const hasData = useHasSchoolData(store, user?.userId ?? null, anonymousOnline);
   const fresh = useCallback(() => initialDraft({ settings, existingTerms, existingSeries, storeKind: store.kind, today: todayStr }),
     [settings, existingTerms, existingSeries, store.kind, todayStr]);
   const [draft, setDraft] = useState<WizardDraft>(() => {
@@ -160,7 +210,10 @@ function Wizard({ settings, existingTerms, existingSeries, adminExists, firstRun
     setDraft(d => ({ ...d, step }));
   }, []);
 
-  const canSwitchStorage = firstRun && hasData === false && existingTerms.length === 0 && existingSeries.length === 0;
+  // Before anyone signs in online the records cannot be counted; the school is not set up there, and
+  // choosing another place only changes this device's choice, so switching is allowed.
+  const canSwitchStorage = firstRun && existingTerms.length === 0 && existingSeries.length === 0
+    && (hasData === false || (anonymousOnline && hasData === null));
   const ctx: WizardContext = {
     store, settings, existingTerms, existingSeries, today: todayStr, hasData, canSwitchStorage, goTo,
   };

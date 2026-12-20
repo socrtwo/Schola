@@ -5,7 +5,7 @@
  * ask the public registration API.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { describeError } from '../core/errors';
+import { DomainError, describeError } from '../core/errors';
 import { usePublicApi, useSettings, useStore } from '../core/react';
 
 export type SchoolStatus =
@@ -46,7 +46,12 @@ export function usePublicSchool(): SchoolStatus {
         const name = info.org?.name?.trim();
         setFromApi(name ? { state: 'ready', name } : { state: 'not-set-up' });
       },
-      err => { if (live) setFromApi({ state: 'error', message: describeError(err) }); },
+      err => {
+        if (!live) return;
+        // The server answers "not set up yet" (no settings) with this code: that is not a failure.
+        if (err instanceof DomainError && err.code === 'not-set-up') setFromApi({ state: 'not-set-up' });
+        else setFromApi({ state: 'error', message: describeError(err) });
+      },
     );
     return () => { live = false; };
   }, [askApi, api, attempt]);

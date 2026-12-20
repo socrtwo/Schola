@@ -107,7 +107,8 @@ export async function finishSetup(input: FinishInput): Promise<FinishResult> {
     if (!input.backup) throw new DomainError('no-backup-file', 'Choose the backup file again on the "What to start with" step. Nothing was saved.');
     const report = await restoreBackup(store, input.backup);
     const total = Object.values(report.counts).reduce((a, b) => a + (b ?? 0), 0);
-    notes.push(`The backup was restored: ${total} records${report.attachments ? ` and ${report.attachments} files` : ''}. Its settings, terms and numbering were kept.`);
+    notes.push(`The backup was restored: ${total} records${report.attachments ? ` and ${report.attachments} files` : ''}. Its settings, terms and numbering were kept.`
+      + (report.skipped?.includes('users') ? ' Staff accounts were not restored: add the other staff on the Users & roles page.' : ''));
     await recordAudit(store, user, { action: 'restore', summary: `Restored a backup made ${input.backup.createdAt} during setup (${total} records)` });
     try {
       const restored = await store.collection('settings').get(SETTINGS_ID);
