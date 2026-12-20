@@ -13,6 +13,8 @@ import type {
   BlobStore, Collection, DataStore, Query, StoreCapabilities, StoreHealth, WriteOptions,
 } from './store';
 
+const PROTECTED_KEYS = new Set(['id', 'createdAt', 'updatedAt', 'version']);
+
 const clone = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T));
 
 /** Strictly later than `prev`, even if the clock has not moved. */
@@ -60,6 +62,10 @@ class MemoryCollection<T extends BaseRecord> implements Collection<T> {
     const next = {
       ...cur, ...p, id, createdAt: cur.createdAt, updatedAt: nextTimestamp(cur.updatedAt), version: cur.version + 1,
     } as T;
+    // A key given as undefined removes the field (how an optional field is cleared).
+    for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
+      if (v === undefined && !PROTECTED_KEYS.has(k)) delete (next as Record<string, unknown>)[k];
+    }
     this.rows.set(id, next);
     this.notify(this.name);
     return clone(next);

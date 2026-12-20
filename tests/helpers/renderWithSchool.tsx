@@ -33,6 +33,8 @@ export class TestAuth implements AuthProvider {
 
 export interface RenderOptions {
   roles?: Role[] | null;
+  /** For the presenter role: the presenter record linked to the signed-in user. */
+  presenterId?: string | null;
   route?: string;
   store?: DataStore;
   /** Write settings (defaults with setup completed) before rendering. Default true. */
@@ -55,7 +57,7 @@ export async function renderWithSchool(ui: ReactElement, opts: RenderOptions = {
   if (opts.seed) await opts.seed(store);
   const roles = opts.roles === undefined ? ['admin' as Role] : opts.roles;
   const auth = new TestAuth(roles === null ? null : {
-    userId: 'test-user', email: 'staff@example.org', displayName: 'Test User', roles, presenterId: null,
+    userId: 'test-user', email: 'staff@example.org', displayName: 'Test User', roles, presenterId: opts.presenterId ?? null,
   });
   const result = render(
     <SchoolProvider store={store} auth={auth} publicApi={opts.publicApi ? opts.publicApi(store) : null}>

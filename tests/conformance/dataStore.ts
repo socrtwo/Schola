@@ -69,6 +69,16 @@ export function runDataStoreConformance(name: string, makeStore: () => Promise<D
       expect(u.updatedAt > p.updatedAt).toBe(true);
     });
 
+    it('update with a key set to undefined removes that field', async () => {
+      const people = store.collection('people');
+      const p = await people.insert(samplePerson({ notes: 'Prefers the front row' }));
+      const u = await people.update(p.id, { notes: undefined });
+      expect('notes' in u).toBe(false);
+      const again = await people.get(p.id);
+      expect(again && 'notes' in again).toBe(false);
+      expect(again?.email).toBe('ada@example.org');
+    });
+
     it('update ignores attempts to change id, createdAt or version', async () => {
       const people = store.collection('people');
       const p = await people.insert(samplePerson());
