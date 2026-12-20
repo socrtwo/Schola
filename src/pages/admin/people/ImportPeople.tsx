@@ -140,7 +140,7 @@ export function ImportPeople({ onClose, onShowDuplicates }: Props) {
                     <Row label="Rows skipped" value={plan.problems.length} />
                   </dl>
                   {plan.ignoredColumns.length > 0 && (
-                    <p className="text-sm text-gray-700 mt-2">Columns not used: {plan.ignoredColumns.join(', ')}.</p>
+                    <p className="text-base text-gray-700 mt-2">Columns not used: {plan.ignoredColumns.join(', ')}.</p>
                   )}
                   <Problems problems={plan.problems} />
                   {!canApply && (

@@ -168,18 +168,18 @@ function PaymentList({ onReceipt }: { onReceipt: (id: string) => void }) {
                     <th scope="row" className="table-cell text-base text-left font-normal">{who ? personName(who) : 'Not recorded'}</th>
                     <td className="table-cell text-base">
                       {KIND_LABELS[p.kind] ?? p.kind}
-                      {reg && <span className="block text-sm text-gray-700">Registration {reg.confirmationCode}</span>}
-                      {p.reversesPaymentId && <span className="block text-sm font-semibold text-gray-800">Correcting entry</span>}
-                      {isReversed && <span className="block text-sm font-semibold text-gray-800">Cancelled out by a correction</span>}
+                      {reg && <span className="block text-base text-gray-700">Registration {reg.confirmationCode}</span>}
+                      {p.reversesPaymentId && <span className="block text-base font-semibold text-gray-800">Correcting entry</span>}
+                      {isReversed && <span className="block text-base font-semibold text-gray-800">Cancelled out by a correction</span>}
                     </td>
                     <td className="table-cell text-base">{tenderLabel(p)}</td>
                     <td className="table-cell text-base text-right tabular-nums">{formatCents(p.amountCents)}</td>
                     <td className="table-cell text-base">{depositText(p)}</td>
-                    <td className="table-cell">
+                    <td className="table-cell text-base">
                       <div className="flex flex-wrap gap-1">
                         <button
                           type="button"
-                          className="btn-ghost"
+                          className="btn-ghost min-h-[44px] text-base"
                           onClick={() => onReceipt(p.id)}
                           aria-label={`Receipt for ${formatCents(p.amountCents)} on ${formatDate(p.receivedOn)}`}
                         >
@@ -188,7 +188,7 @@ function PaymentList({ onReceipt }: { onReceipt: (id: string) => void }) {
                         {canRecord && !p.reversesPaymentId && !isReversed && (
                           <button
                             type="button"
-                            className="btn-ghost"
+                            className="btn-ghost min-h-[44px] text-base"
                             onClick={() => setCorrecting(p)}
                             aria-label={`Correct the ${formatCents(p.amountCents)} entry of ${formatDate(p.receivedOn)}`}
                           >

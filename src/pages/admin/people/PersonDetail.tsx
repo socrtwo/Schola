@@ -135,7 +135,7 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
           ))}
         </dl>
         {!showContact && (
-          <p className="text-sm text-gray-700 mt-3">Contact details are hidden: your account is not allowed to see them.</p>
+          <p className="text-base text-gray-700 mt-3">Contact details are hidden: your account is not allowed to see them.</p>
         )}
       </section>
 
@@ -164,14 +164,14 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
                     const a = regAcc.get(r.id);
                     return (
                       <tr key={r.id}>
-                        <th scope="row" className="table-cell text-left font-mono font-semibold">{r.confirmationCode}</th>
-                        <td className="table-cell">{formatDateTime(r.submittedAt)}</td>
-                        <td className="table-cell">{termName(r.termId)}</td>
-                        <td className="table-cell">{SOURCE_LABELS[r.source] ?? r.source}</td>
-                        <td className="table-cell">{REG_STATUS[r.status] ?? r.status}</td>
-                        <td className="table-cell text-right tabular-nums">{formatCents(r.totalCents)}</td>
+                        <th scope="row" className="table-cell text-base text-left font-mono font-semibold">{r.confirmationCode}</th>
+                        <td className="table-cell text-base">{formatDateTime(r.submittedAt)}</td>
+                        <td className="table-cell text-base">{termName(r.termId)}</td>
+                        <td className="table-cell text-base">{SOURCE_LABELS[r.source] ?? r.source}</td>
+                        <td className="table-cell text-base">{REG_STATUS[r.status] ?? r.status}</td>
+                        <td className="table-cell text-base text-right tabular-nums">{formatCents(r.totalCents)}</td>
                         {seeMoney && (
-                          <td className="table-cell text-right tabular-nums">
+                          <td className="table-cell text-base text-right tabular-nums">
                             {a ? (a.balanceCents > 0 ? `Owes ${formatCents(a.balanceCents)}` : a.balanceCents < 0 ? `Credit ${formatCents(-a.balanceCents)}` : 'Paid') : ''}
                           </td>
                         )}
@@ -203,13 +203,13 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
                     const o = offeringById.get(e.offeringId);
                     return (
                       <tr key={e.id}>
-                        <th scope="row" className="table-cell text-left font-normal">{o ? `${o.number} ${o.title}` : 'An offering that no longer exists'}</th>
-                        <td className="table-cell">{termName(o?.termId ?? null)}</td>
-                        <td className="table-cell">
+                        <th scope="row" className="table-cell text-base text-left font-normal">{o ? `${o.number} ${o.title}` : 'An offering that no longer exists'}</th>
+                        <td className="table-cell text-base">{termName(o?.termId ?? null)}</td>
+                        <td className="table-cell text-base">
                           {ENROLL_STATUS[e.status] ?? e.status}
                           {e.status === 'waitlisted' && e.waitlistPosition ? ` (number ${e.waitlistPosition})` : ''}
                         </td>
-                        <td className="table-cell text-right tabular-nums">{formatCents(e.priceCents)}</td>
+                        <td className="table-cell text-base text-right tabular-nums">{formatCents(e.priceCents)}</td>
                       </tr>
                     );
                   })}
@@ -244,16 +244,16 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
                     const b = p.batchId ? batches.data.find(x => x.id === p.batchId) : undefined;
                     return (
                       <tr key={p.id}>
-                        <td className="table-cell whitespace-nowrap">{formatDate(p.receivedOn)}</td>
-                        <td className="table-cell font-mono">{receiptNumber(p)}</td>
-                        <td className="table-cell">
+                        <td className="table-cell text-base whitespace-nowrap">{formatDate(p.receivedOn)}</td>
+                        <td className="table-cell text-base font-mono">{receiptNumber(p)}</td>
+                        <td className="table-cell text-base">
                           {KIND_LABELS[p.kind] ?? p.kind}
-                          {p.reversesPaymentId && <span className="block text-sm text-gray-700">Correcting entry</span>}
-                          {reversed.has(p.id) && <span className="block text-sm text-gray-700">Corrected later</span>}
+                          {p.reversesPaymentId && <span className="block text-base text-gray-700">Correcting entry</span>}
+                          {reversed.has(p.id) && <span className="block text-base text-gray-700">Corrected later</span>}
                         </td>
-                        <td className="table-cell">{tenderLabel(p)}</td>
-                        <td className="table-cell text-right tabular-nums">{formatCents(p.amountCents)}</td>
-                        <td className="table-cell">{b ? b.label : p.batchId ? 'In a deposit' : ''}</td>
+                        <td className="table-cell text-base">{tenderLabel(p)}</td>
+                        <td className="table-cell text-base text-right tabular-nums">{formatCents(p.amountCents)}</td>
+                        <td className="table-cell text-base">{b ? b.label : p.batchId ? 'In a deposit' : ''}</td>
                       </tr>
                     );
                   })}
@@ -279,7 +279,7 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
                     <span className="font-semibold">{o ? o.title : 'An offering that no longer exists'}:</span>{' '}
                     present at {plural(present.length, 'meeting')} of {list.length} marked
                     {present.length > 0 && (
-                      <span className="block text-sm text-gray-700">Present on {present.map(m => formatDate(m.date)).join(', ')}</span>
+                      <span className="block text-base text-gray-700">Present on {present.map(m => formatDate(m.date)).join(', ')}</span>
                     )}
                   </li>
                 );
@@ -312,7 +312,7 @@ function groupMarks<T extends { offeringId: string; date: string }>(marks: T[]):
 
 function BackButton({ onBack }: { onBack: () => void }) {
   return (
-    <button type="button" className="btn-ghost -ml-3 print:hidden" onClick={onBack}>
+    <button type="button" className="btn-ghost min-h-[44px] text-base -ml-3 print:hidden" onClick={onBack}>
       <ArrowLeft className="w-5 h-5" aria-hidden="true" />All people
     </button>
   );

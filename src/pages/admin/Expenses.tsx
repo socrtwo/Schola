@@ -135,7 +135,7 @@ export default function Expenses() {
                         <tr key={e.id}>
                           <th scope="row" className="table-cell text-base text-left font-normal">
                             {e.payee}
-                            {p && p.name !== e.payee && <span className="block text-sm text-gray-700">Presenter: {p.name}</span>}
+                            {p && p.name !== e.payee && <span className="block text-base text-gray-700">Presenter: {p.name}</span>}
                           </th>
                           <td className="table-cell text-base">{EXPENSE_KIND_LABELS[e.kind]}</td>
                           <td className="table-cell text-base">{o ? `${o.number} ${o.title}` : ''}</td>
@@ -143,17 +143,17 @@ export default function Expenses() {
                           <td className="table-cell text-base">
                             {e.paidOn ? formatDate(e.paidOn) : <span className="font-semibold">Not paid yet</span>}
                             {e.paidOn && e.method && (
-                              <span className="block text-sm text-gray-700">
+                              <span className="block text-base text-gray-700">
                                 {e.method === 'check' && e.checkNumber ? `Check ${e.checkNumber}` : METHOD_LABELS[e.method]}
                               </span>
                             )}
                           </td>
                           {canEdit && (
-                            <td className="table-cell">
+                            <td className="table-cell text-base">
                               <div className="flex flex-wrap gap-1">
-                                <button type="button" className="btn-ghost" onClick={() => setEditing(e)} aria-label={`Change the ${formatCents(e.amountCents)} expense to ${e.payee}`}>Change</button>
+                                <button type="button" className="btn-ghost min-h-[44px] text-base" onClick={() => setEditing(e)} aria-label={`Change the ${formatCents(e.amountCents)} expense to ${e.payee}`}>Change</button>
                                 {!e.paidOn && (
-                                  <button type="button" className="btn-ghost" onClick={() => setRemoving(e)} aria-label={`Remove the unpaid ${formatCents(e.amountCents)} expense to ${e.payee}`}>Remove</button>
+                                  <button type="button" className="btn-ghost min-h-[44px] text-base" onClick={() => setRemoving(e)} aria-label={`Remove the unpaid ${formatCents(e.amountCents)} expense to ${e.payee}`}>Remove</button>
                                 )}
                               </div>
                             </td>

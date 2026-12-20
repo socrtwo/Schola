@@ -30,7 +30,7 @@ export function PersonPicker({ people, value, onChange, error, label = 'Person' 
           <span className="text-base text-gray-900">
             <span className="font-semibold">{personName(value)}</span> <span className="text-gray-700">({personDetail(value, showContact)})</span>
           </span>
-          <button type="button" className="btn-ghost" onClick={() => { onChange(null); setQuery(''); }}>Choose someone else</button>
+          <button type="button" className="btn-ghost min-h-[44px] text-base" onClick={() => { onChange(null); setQuery(''); }}>Choose someone else</button>
         </div>
       </div>
     );

@@ -54,7 +54,7 @@ export function DuplicateReview({ onBack, onOpenPerson }: Props) {
   const open = openKey ? pairs.find(p => pairKey(p.a, p.b) === openKey) : undefined;
 
   const back = (
-    <button type="button" className="btn-ghost -ml-3" onClick={onBack}>
+    <button type="button" className="btn-ghost min-h-[44px] text-base -ml-3" onClick={onBack}>
       <ArrowLeft className="w-5 h-5" aria-hidden="true" />All people
     </button>
   );
@@ -96,7 +96,7 @@ export function DuplicateReview({ onBack, onOpenPerson }: Props) {
                     </span>
                     <button
                       type="button"
-                      className="btn-ghost"
+                      className="btn-ghost min-h-[44px] text-base"
                       onClick={() => onOpenPerson(p.id)}
                       aria-label={`Open record ${i === 0 ? 'A' : 'B'} for ${personName(p)}`}
                     >
@@ -228,7 +228,7 @@ function CompareDialog({ a, b, usage, enrollments, offeringTitle, onClose }: {
   const radio = 'h-6 w-6 shrink-0 cursor-pointer accent-blue-700';
   // A row offers a choice only where the two values differ.
   const valueCell = (key: string, p: Person, text: string, same: boolean) => (
-    <td className="table-cell align-top">
+    <td className="table-cell text-base align-top">
       {same ? (
         <span>{text || <span className="text-gray-700">Blank</span>}</span>
       ) : (
@@ -277,7 +277,7 @@ function CompareDialog({ a, b, usage, enrollments, offeringTitle, onClose }: {
                   const same = ta.trim().toLowerCase() === tb.trim().toLowerCase();
                   return (
                     <tr key={f.key}>
-                      <th scope="row" className="table-cell text-left font-semibold align-top">{f.label}</th>
+                      <th scope="row" className="table-cell text-base text-left font-semibold align-top">{f.label}</th>
                       {valueCell(f.key, a, ta, same)}
                       {valueCell(f.key, b, tb, same)}
                     </tr>
@@ -289,7 +289,7 @@ function CompareDialog({ a, b, usage, enrollments, offeringTitle, onClose }: {
                   const same = ta === tb;
                   return (
                     <tr key={def.key}>
-                      <th scope="row" className="table-cell text-left font-semibold align-top">{def.label}</th>
+                      <th scope="row" className="table-cell text-base text-left font-semibold align-top">{def.label}</th>
                       {valueCell(`custom.${def.key}`, a, ta, same)}
                       {valueCell(`custom.${def.key}`, b, tb, same)}
                     </tr>
@@ -297,11 +297,11 @@ function CompareDialog({ a, b, usage, enrollments, offeringTitle, onClose }: {
                 })}
                 {(['registrations', 'enrollments', 'payments', 'attendance'] as const).map(k => (
                   <tr key={k}>
-                    <th scope="row" className="table-cell text-left font-semibold">
+                    <th scope="row" className="table-cell text-base text-left font-semibold">
                       {{ registrations: 'Registrations', enrollments: 'Places in offerings', payments: 'Payments', attendance: 'Attendance marks' }[k]}
                     </th>
-                    <td className="table-cell tabular-nums">{usage.get(a.id)?.[k] ?? 0}</td>
-                    <td className="table-cell tabular-nums">{usage.get(b.id)?.[k] ?? 0}</td>
+                    <td className="table-cell text-base tabular-nums">{usage.get(a.id)?.[k] ?? 0}</td>
+                    <td className="table-cell text-base tabular-nums">{usage.get(b.id)?.[k] ?? 0}</td>
                   </tr>
                 ))}
               </tbody>

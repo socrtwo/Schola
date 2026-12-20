@@ -18,7 +18,7 @@ export function Receipt({ paymentId, onBack }: { paymentId: string; onBack: () =
   const offerings = useQuery('offerings');
 
   const back = (
-    <button type="button" className="btn-ghost -ml-3" onClick={onBack}>
+    <button type="button" className="btn-ghost min-h-[44px] text-base -ml-3" onClick={onBack}>
       <ArrowLeft className="w-5 h-5" aria-hidden="true" />Back to payments
     </button>
   );
@@ -77,7 +77,7 @@ export function Receipt({ paymentId, onBack }: { paymentId: string; onBack: () =
             </>
           )}
         </dl>
-        <p className="mt-6 text-sm">Recorded {formatDateTime(payment.createdAt)}. Printed {formatDate(localISODate())}. Thank you.</p>
+        <p className="mt-6 text-base">Recorded {formatDateTime(payment.createdAt)}. Printed {formatDate(localISODate())}. Thank you.</p>
       </article>
     </div>
   );

@@ -129,8 +129,8 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
             <tbody className="divide-y divide-gray-200">
               {matches.slice(0, shown).map(p => (
                 <tr key={p.id} className="hover:bg-gray-50">
-                  <th scope="row" className="table-cell text-left">
-                    <button type="button" className="btn-ghost -ml-3 text-base text-left" onClick={() => onOpenPerson(p.id)}>
+                  <th scope="row" className="table-cell text-base text-left">
+                    <button type="button" className="btn-ghost min-h-[44px] -ml-3 text-base text-left" onClick={() => onOpenPerson(p.id)}>
                       {p.lastName}, {p.firstName}<span className="sr-only">: open record</span>
                     </button>
                   </th>

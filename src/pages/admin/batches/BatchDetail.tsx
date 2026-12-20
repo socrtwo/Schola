@@ -35,7 +35,7 @@ export function BatchDetail({ batchId, onBack }: { batchId: string; onBack: () =
   const who = (p: Payment) => (p.personId ? personName(personById.get(p.personId)) : 'Not recorded');
 
   const back = (
-    <button type="button" className="btn-ghost -ml-3 print:hidden" onClick={onBack}>
+    <button type="button" className="btn-ghost min-h-[44px] text-base -ml-3 print:hidden" onClick={onBack}>
       <ArrowLeft className="w-5 h-5" aria-hidden="true" />All deposit batches
     </button>
   );
@@ -124,10 +124,10 @@ export function BatchDetail({ batchId, onBack }: { batchId: string; onBack: () =
                     <td className="table-cell text-base whitespace-nowrap">{formatDate(p.receivedOn)}</td>
                     <td className="table-cell text-base text-right tabular-nums">{formatCents(p.amountCents)}</td>
                     {!closed && (
-                      <td className="table-cell print:hidden">
+                      <td className="table-cell text-base print:hidden">
                         <button
                           type="button"
-                          className="btn-ghost"
+                          className="btn-ghost min-h-[44px] text-base"
                           disabled={busy}
                           onClick={() => { void remove(p); }}
                           aria-label={`Take line ${i + 1}, ${who(p)}, ${formatCents(p.amountCents)}, out of this batch`}

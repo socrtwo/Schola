@@ -172,7 +172,7 @@ export function ExpenseForm({ expense, offerings, presenters, terms, onClose, on
           <div>
             <MoneyField label="Amount" value={amount} onChange={e => { setAmount(e.target.value); clear('amount'); }} error={errors.amount} />
             {plannedFee > 0 && !amount && (
-              <button type="button" className="btn-ghost mt-1" onClick={() => setAmount(centsToDecimal(plannedFee))}>
+              <button type="button" className="btn-ghost min-h-[44px] text-base mt-1" onClick={() => setAmount(centsToDecimal(plannedFee))}>
                 Use the planned fee ({formatCents(plannedFee)})
               </button>
             )}

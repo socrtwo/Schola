@@ -69,8 +69,8 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
             <tbody className="divide-y divide-gray-200">
               {rows.map(({ b, t }) => (
                 <tr key={b.id}>
-                  <th scope="row" className="table-cell text-left">
-                    <button type="button" className="btn-ghost -ml-3 text-base" onClick={() => onOpen(b.id)}>{b.label}</button>
+                  <th scope="row" className="table-cell text-base text-left">
+                    <button type="button" className="btn-ghost min-h-[44px] -ml-3 text-base" onClick={() => onOpen(b.id)}>{b.label}</button>
                   </th>
                   <td className="table-cell text-base">{b.preparedByName}, {formatDateTime(b.preparedAt)}</td>
                   <td className="table-cell text-base">{batchClosed(b) ? `Closed, deposit on ${formatDate(b.depositedOn ?? '')}` : 'Open'}</td>

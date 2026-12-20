@@ -64,7 +64,7 @@ export function OfferingSummary({ offerings, enrollments, payments, expenses, te
             <tfoot className="border-t-2 border-gray-400">
               <tr>
                 <th scope="row" className="table-cell text-base text-left">Total</th>
-                <td className="table-cell" />
+                <td className="table-cell text-base" />
                 <td className="table-cell text-base text-right tabular-nums font-semibold">{formatCents(sum('enrollmentFeesCents'))}</td>
                 <td className="table-cell text-base text-right tabular-nums font-semibold">{formatCents(sum('directPaymentsCents'))}</td>
                 <td className="table-cell text-base text-right tabular-nums font-semibold">{formatCents(sum('expensesCents'))}</td>
@@ -134,7 +134,7 @@ export function PresenterTotals({ expenses, presenters }: { expenses: readonly E
           </table>
         </div>
       )}
-      <p className="text-sm text-gray-700">“W-9 on file” is kept on each presenter's record (Presenters screen).</p>
+      <p className="text-base text-gray-700">“W-9 on file” is kept on each presenter's record (Presenters screen).</p>
     </div>
   );
 }
