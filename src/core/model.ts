@@ -363,6 +363,7 @@ export interface Person extends BaseRecord {
   notes?: string;
   /** Set when a staff member merged this record into another; the record is then hidden. */
   mergedIntoId: ID | null;
+  notDuplicateOfIds?: ID[];
   custom: CustomValues;
 }
 
@@ -426,6 +427,7 @@ export interface Payment extends BaseRecord {
   batchId: ID | null;
   recordedByUserId: ID | null;
   notes?: string;
+  reversesPaymentId?: ID | null;
 }
 
 export type ExpenseKind =
@@ -442,6 +444,7 @@ export interface Expense extends BaseRecord {
   paidOn: ISODate | null;
   checkNumber?: string;
   notes?: string;
+  method?: PaymentMethod | null;
 }
 
 /** A bank deposit of checks and cash; payments point to it with batchId. */
@@ -451,6 +454,7 @@ export interface DepositBatch extends BaseRecord {
   preparedAt: Timestamp;
   depositedOn: ISODate | null;
   notes?: string;
+  countedCents?: Cents | null;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
