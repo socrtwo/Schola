@@ -5,8 +5,9 @@ import type { ConnectorModule } from '../registry';
 
 export const connector: ConnectorModule = {
   kind: 'supabase',
-  title: 'supabase (not built yet)',
+  title: 'Supabase (not built yet)',
   available: () => false,
   createStore: () => new MemoryStore(),
   createAuth: () => new OpenAccessAuth(),
+  createPublicApi: () => null,
 };

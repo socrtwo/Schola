@@ -102,3 +102,17 @@ UI says so (`AuthProvider.enforced === false`).
 - Pure logic gets unit tests; screens get component tests with
   `tests/helpers/renderWithSchool.tsx` (in-memory store, chosen roles).
 - `npm run typecheck` and `npm run build` must pass.
+
+## Shared entry points (keep these names and signatures)
+
+| Module | Exports | Used by |
+|---|---|---|
+| `src/core/registration.ts` | `createLocalPublicApi(store)` (plus the staff registration service) | memory/browser connectors, staff entry screens |
+| `src/core/publicRegistration.ts` | `PublicRegistrationApi` and its types | public pages (`usePublicApi()`), Supabase connector |
+| `src/core/audit.ts` | `recordAudit(store, user, entry)` | every screen that changes audited records |
+| `src/storage/registry.ts` | `ConnectorModule` (`createStore`, `createAuth`, `createPublicApi`, `testConnection?`), `loadConnector`, `loadStorageConfig`, `saveStorageConfig` | app bootstrap, setup wizard, Data & storage |
+| `src/storage/localAuth.ts` | `createLocalAuth(store)` | browser (and later file) connectors |
+| `src/storage/backup.ts` | `createBackup`, `parseBackup`, `restoreBackup`, `backupFileName` | Data & storage, setup wizard |
+| `src/storage/switch.ts` | `copyAll`, `switchStorage` | Data & storage, setup wizard |
+| `src/storage/demo.ts` | `buildDemoData`, `loadDemoData` | setup wizard, Data & storage, tests |
+| `src/storage/legacyV1.ts` | `hasLegacyV1Data`, `importLegacyV1` | setup wizard, Data & storage |

@@ -10,6 +10,7 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react';
 import type { AuthProvider, SignedInUser } from './auth';
+import type { PublicRegistrationApi } from './publicRegistration';
 import { describeError } from './errors';
 import type { CollectionName, ID, RecordTypes, Settings } from './model';
 import { SETTINGS_ID } from './model';
@@ -20,17 +21,24 @@ interface SchoolContextValue {
   store: DataStore;
   auth: AuthProvider;
   user: SignedInUser | null;
+  publicApi: PublicRegistrationApi | null;
 }
 
 const SchoolContext = createContext<SchoolContextValue | null>(null);
 
-export function SchoolProvider({ store, auth, children }: { store: DataStore; auth: AuthProvider; children: ReactNode }) {
+export function SchoolProvider({ store, auth, publicApi = null, children }: {
+  store: DataStore;
+  auth: AuthProvider;
+  /** What the public pages use; null where this mode offers no public registration. */
+  publicApi?: PublicRegistrationApi | null;
+  children: ReactNode;
+}) {
   const [user, setUser] = useState<SignedInUser | null>(() => auth.current());
   useEffect(() => {
     setUser(auth.current());
     return auth.onChange(setUser);
   }, [auth]);
-  const value = useMemo(() => ({ store, auth, user }), [store, auth, user]);
+  const value = useMemo(() => ({ store, auth, user, publicApi }), [store, auth, user, publicApi]);
   return <SchoolContext.Provider value={value}>{children}</SchoolContext.Provider>;
 }
 
@@ -47,6 +55,11 @@ export function useStore(): DataStore {
 export function useAuth(): { auth: AuthProvider; user: SignedInUser | null } {
   const { auth, user } = useSchool();
   return { auth, user };
+}
+
+/** The public catalog/registration API, or null where this mode has none. */
+export function usePublicApi(): PublicRegistrationApi | null {
+  return useSchool().publicApi;
 }
 
 export function usePermission(permission: Permission): boolean {

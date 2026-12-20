@@ -8,6 +8,7 @@ import { render, type RenderResult } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import type { AuthProvider, SignedInUser } from '../../src/core/auth';
+import type { PublicRegistrationApi } from '../../src/core/publicRegistration';
 import { defaultSettings } from '../../src/core/defaults';
 import { MemoryStore } from '../../src/core/memoryStore';
 import { SchoolProvider } from '../../src/core/react';
@@ -37,6 +38,8 @@ export interface RenderOptions {
   /** Write settings (defaults with setup completed) before rendering. Default true. */
   withSettings?: boolean;
   seed?: (store: DataStore) => Promise<void>;
+  /** For public pages: the API they call (e.g. createLocalPublicApi(store) or a fake). */
+  publicApi?: (store: DataStore) => PublicRegistrationApi | null;
 }
 
 export async function renderWithSchool(ui: ReactElement, opts: RenderOptions = {}): Promise<RenderResult & { store: DataStore; auth: TestAuth }> {
@@ -55,7 +58,7 @@ export async function renderWithSchool(ui: ReactElement, opts: RenderOptions = {
     userId: 'test-user', email: 'staff@example.org', displayName: 'Test User', roles, presenterId: null,
   });
   const result = render(
-    <SchoolProvider store={store} auth={auth}>
+    <SchoolProvider store={store} auth={auth} publicApi={opts.publicApi ? opts.publicApi(store) : null}>
       <ToastProvider>
         <MemoryRouter initialEntries={[opts.route ?? '/']}>{ui}</MemoryRouter>
       </ToastProvider>

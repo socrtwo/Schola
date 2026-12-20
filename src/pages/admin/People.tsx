@@ -1,4 +1,4 @@
-// Placeholder. Owner: screens-registration. Replace this file with the real screen.
+// Placeholder. Owner: screens-people-money. Replace this file with the real screen.
 import { PageHeader } from '../../ui';
 
 export default function People() {

@@ -1,6 +1,7 @@
 // Placeholder. Owner: storage-browser agent. Replace with the real connector.
-import { OpenAccessAuth } from '../../core/auth';
 import { MemoryStore } from '../../core/memoryStore';
+import { createLocalPublicApi } from '../../core/registration';
+import { createLocalAuth } from '../localAuth';
 import type { ConnectorModule } from '../registry';
 
 export const connector: ConnectorModule = {
@@ -8,5 +9,6 @@ export const connector: ConnectorModule = {
   title: 'browser (not built yet)',
   available: () => false,
   createStore: () => new MemoryStore(),
-  createAuth: () => new OpenAccessAuth(),
+  createAuth: (_config, store) => createLocalAuth(store),
+  createPublicApi: (_config, store) => createLocalPublicApi(store),
 };
