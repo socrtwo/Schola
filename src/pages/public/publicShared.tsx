@@ -5,8 +5,7 @@
  * not available.
  */
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
-import { GraduationCap, Phone, Printer } from 'lucide-react';
+import { Phone, Printer } from 'lucide-react';
 import type { OrgProfile } from '../../core/model';
 import type { PublicOffering, PublicSchoolInfo } from '../../core/publicRegistration';
 import { usePublicApi, useSettings } from '../../core/react';
@@ -104,39 +103,21 @@ export function HelpPhone({ phone }: { phone?: string }) {
   return href ? <a href={href} className={`${look} hover:bg-blue-100`}>{inner}</a> : <p className={look}>{inner}</p>;
 }
 
+/**
+ * Content frame for the public pages. The shell (src/app/PublicLayout.tsx)
+ * already draws the header with the school name, the skip link, the staff
+ * sign-in link and the footer, so this only sets the width and offers the
+ * school's help line.
+ */
 export function PublicLayout({ org, children, wide = false }: { org: OrgProfile | null; children: ReactNode; wide?: boolean }) {
-  const name = org?.name?.trim();
-  const width = wide ? 'max-w-6xl' : 'max-w-3xl';
   return (
-    <div className="min-h-full flex flex-col bg-gray-50 text-lg">
-      <a href="#public-main" className="skip-link" onClick={e => { e.preventDefault(); document.getElementById('public-main')?.focus(); }}>
-        Skip to the main content
-      </a>
-      <header className="bg-white border-b-2 border-gray-200 print:hidden">
-        <div className={`${width} mx-auto flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-4`}>
-          <Link to="/" className="flex items-center gap-3 min-w-0 min-h-[44px] rounded-lg">
-            <span className="w-11 h-11 bg-schola-navy rounded-xl flex items-center justify-center shrink-0" aria-hidden="true">
-              <GraduationCap className="w-6 h-6 text-white" />
-            </span>
-            <span className="min-w-0">
-              <span className="block text-xl font-bold text-gray-900 leading-tight break-words">{name || 'Classes and events'}</span>
-              {org?.tagline && <span className="block text-base text-gray-700 leading-tight">{org.tagline}</span>}
-            </span>
-          </Link>
-          <HelpPhone phone={org?.phone} />
+    <div className={`${wide ? '' : 'max-w-3xl mx-auto'} text-lg`}>
+      {org?.phone && (
+        <div className="mb-4 flex justify-end print:hidden">
+          <HelpPhone phone={org.phone} />
         </div>
-      </header>
-      <main id="public-main" tabIndex={-1} className={`flex-1 w-full ${width} mx-auto px-4 sm:px-6 py-6 outline-none`}>
-        {children}
-      </main>
-      <footer className="border-t-2 border-gray-200 bg-white print:hidden">
-        <div className={`${width} mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-1 text-base text-gray-700`}>
-          <p>{[name, org?.website].filter(Boolean).join(' · ')}</p>
-          <Link to="/signin" className="inline-flex items-center min-h-[44px] font-semibold text-blue-800 underline underline-offset-2">
-            Staff sign-in
-          </Link>
-        </div>
-      </footer>
+      )}
+      {children}
     </div>
   );
 }

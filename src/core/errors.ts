@@ -31,6 +31,8 @@ export class StorageError extends Error {
 export function describeError(err: unknown): string {
   if (err instanceof DomainError) return err.message;
   if (err instanceof StorageError) {
+    // Undo failed: something may have been saved, so the message must not say otherwise.
+    if (err.rollbackFailed) return err.message;
     if (err.code === 'unavailable' || err.code === 'not-ready') {
       return 'This device is not letting Schola store data (private browsing or blocked storage). Nothing was saved.';
     }
