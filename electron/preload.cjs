@@ -1,26 +1,13 @@
 'use strict';
 
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge } = require('electron');
 
-// Expose a minimal, safe API to the renderer
-contextBridge.exposeInMainWorld('scholaElectron', {
+// The page gets read-only facts about where it is running and nothing else:
+// no file access, no process access and no message channel to the main process.
+contextBridge.exposeInMainWorld('scholaElectron', Object.freeze({
   platform: process.platform,
-  versions: {
-    node: process.versions.node,
+  versions: Object.freeze({
     electron: process.versions.electron,
     chrome: process.versions.chrome,
-  },
-  // Example IPC bridge (extend as needed)
-  send: (channel, data) => {
-    const allowedChannels = ['export-data', 'print-roster'];
-    if (allowedChannels.includes(channel)) {
-      ipcRenderer.send(channel, data);
-    }
-  },
-  receive: (channel, func) => {
-    const allowedChannels = ['export-done', 'print-done'];
-    if (allowedChannels.includes(channel)) {
-      ipcRenderer.on(channel, (_event, ...args) => func(...args));
-    }
-  },
-});
+  }),
+}));
