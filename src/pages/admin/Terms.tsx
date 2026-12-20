@@ -3,7 +3,7 @@
  * with their registration dates, the current term, and the numbering series
  * that suggest offering numbers.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Archive, CalendarPlus, Hash, Pencil, Plus, RotateCcw, Star, Trash2 } from 'lucide-react';
 import { recordAudit } from '../../core/audit';
@@ -64,6 +64,13 @@ export default function Terms() {
   const [removingSeries, setRemovingSeries] = useState<NumberingSeries | null>(null);
   const [previewTermId, setPreviewTermId] = useState<string | null>(null);
   const [settingsConflict, setSettingsConflict] = useState(false);
+  // One quick change at a time, so a double click does not send the same change twice.
+  const busy = useRef(false);
+  const once = async <T,>(work: () => Promise<T>): Promise<T | undefined> => {
+    if (busy.current) return undefined;
+    busy.current = true;
+    try { return await work(); } finally { busy.current = false; }
+  };
 
   const settings = settingsQ.data;
   const terms = termsQ.data;
@@ -111,7 +118,7 @@ export default function Terms() {
     return r;
   };
 
-  const setStatus = async (t: Term, status: Term['status']) => {
+  const setStatus = async (t: Term, status: Term['status']) => (await once(async () => {
     const r = await saveWith(
       () => store.collection('terms').update(t.id, { status }, { expectedVersion: t.version }),
       status === 'archived' ? `${t.name} archived.` : `${t.name} brought back.`,
@@ -123,9 +130,12 @@ export default function Terms() {
       });
     }
     return r.ok;
-  };
+  })) ?? false;
 
-  const makeCurrent = async (t: Term) => {
+  // A term that is brought back returns as "planning" unless it has already ended.
+  const statusWhenBroughtBack = (t: Term): Term['status'] => (t.endDate && t.endDate < today ? 'closed' : 'planning');
+
+  const makeCurrent = (t: Term) => once(async () => {
     if (!settings) return;
     const r = await saveWith(
       () => store.collection('settings').update(SETTINGS_ID, { currentTermId: t.id }, { expectedVersion: settings.version }),
@@ -135,7 +145,7 @@ export default function Terms() {
     if (r.ok) {
       await recordAudit(store, user, { action: 'settings', collection: 'settings', recordId: SETTINGS_ID, summary: `Made ${t.name} the current term` });
     }
-  };
+  });
 
   // ── Series ───────────────────────────────────────────────────────────────
   const saveSeries = async (values: SeriesDraft) => {
@@ -156,13 +166,13 @@ export default function Terms() {
     return r;
   };
 
-  const removeSeries = async (s: NumberingSeries) => {
+  const removeSeries = (s: NumberingSeries) => once(async () => {
     const r = await saveWith(() => store.collection('series').remove(s.id, { expectedVersion: s.version }), `Series "${s.name}" removed.`);
     if (r.ok) {
       await recordAudit(store, user, { action: 'delete', collection: 'series', recordId: s.id, summary: `Removed the numbering series "${s.name}"` });
       setRemovingSeries(null);
     }
-  };
+  });
 
   const kindLabels = (keys: string[]) => (keys.length === 0
     ? 'every kind of offering'
@@ -253,7 +263,7 @@ export default function Terms() {
                       </button>
                     )}
                     {t.status === 'archived' ? (
-                      <button type="button" className="btn-secondary" onClick={() => void setStatus(t, 'closed')}>
+                      <button type="button" className="btn-secondary" onClick={() => void setStatus(t, statusWhenBroughtBack(t))}>
                         <RotateCcw className="w-5 h-5" aria-hidden="true" /> Bring back{' '}<span className="sr-only">{t.name}</span>
                       </button>
                     ) : (

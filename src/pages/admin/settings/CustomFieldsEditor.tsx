@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import type { CustomFieldDef, CustomFieldEntity, CustomFieldType } from '../../../core/model';
 import { hasErrors, keyFromLabel, validateCustomField, type FieldErrors } from '../../../core/settingsRules';
@@ -33,6 +33,7 @@ export type SaveList<T> = (next: T[], summary: string) => Promise<boolean>;
 export function CustomFieldsEditor({ fields, onSave }: { fields: CustomFieldDef[]; onSave: SaveList<CustomFieldDef> }) {
   const [editing, setEditing] = useState<{ index: number | null; def: CustomFieldDef } | null>(null);
   const [removing, setRemoving] = useState<CustomFieldDef | null>(null);
+  const removeBusy = useRef(false);
   const sorted = [...fields].sort((a, b) => a.entity.localeCompare(b.entity) || a.order - b.order || a.label.localeCompare(b.label));
 
   const startNew = () => setEditing({
@@ -97,9 +98,15 @@ export function CustomFieldsEditor({ fields, onSave }: { fields: CustomFieldDef[
           destructive
           onCancel={() => setRemoving(null)}
           onConfirm={async () => {
+            if (removeBusy.current) return;
+            removeBusy.current = true;
             const target = removing;
-            const ok = await onSave(fields.filter(f => f !== target), `Removed the extra field "${target.label}"`);
-            if (ok) setRemoving(null);
+            try {
+              const ok = await onSave(fields.filter(f => f !== target), `Removed the extra field "${target.label}"`);
+              if (ok) setRemoving(null);
+            } finally {
+              removeBusy.current = false;
+            }
           }}
         >
           <p>The field will no longer appear on screens, forms or sheets.</p>

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SETTINGS_ID } from '../../src/core/model';
 import type { DataStore } from '../../src/core/store';
+import { localISODate } from '../../src/core/text';
 import Terms from '../../src/pages/admin/Terms';
 import { offering, term } from '../helpers/factories';
 import { renderWithSchool } from '../helpers/renderWithSchool';
@@ -98,7 +99,9 @@ describe('Terms & numbering page', () => {
     expect((await store.collection('terms').list()).find(t => t.name === 'Fall 2026')!.status).toBe('archived');
     await user.click(screen.getByRole('button', { name: 'Show archived terms (1)' }));
     await user.click(screen.getByRole('button', { name: 'Bring back Fall 2026' }));
-    await waitFor(async () => expect((await store.collection('terms').list()).find(t => t.name === 'Fall 2026')!.status).toBe('closed'));
+    // A term that has already ended comes back as closed; one still ahead comes back as planning.
+    const expected = '2026-12-18' < localISODate() ? 'closed' : 'planning';
+    await waitFor(async () => expect((await store.collection('terms').list()).find(t => t.name === 'Fall 2026')!.status).toBe(expected));
     const audit = (await store.collection('audit').list()).map(a => a.summary);
     expect(audit).toEqual(['Made Spring 2027 the current term', 'Archived the term Fall 2026', 'Brought back the term Fall 2026']);
   });
@@ -162,8 +165,15 @@ describe('Terms & numbering page', () => {
     expect(screen.getByText('Not in use')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Remove All offerings' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove the series' }));
+    // A double click removes the series once and shows no error.
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove the series' });
+    fireEvent.click(confirm);
+    fireEvent.click(confirm);
     await waitFor(async () => expect(await store.collection('series').count()).toBe(0));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryAllByRole('alert').map(el => el.textContent).join('')).toBe('');
+    const removed = (await store.collection('audit').list()).filter(a => a.summary === 'Removed the numbering series "All offerings"');
+    expect(removed).toHaveLength(1);
   });
 
   it('a school without terms is not offered "Add next term"', async () => {
