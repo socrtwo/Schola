@@ -4,14 +4,20 @@
  * The current store is only read, never changed. The new store is filled,
  * read back and checked (record counts, checksum, attached files); only then
  * is the new choice saved. The caller reloads the app afterwards.
+ *
+ * Where the new place checks every request against the signed-in person
+ * (Supabase), an administrator signs in there first (SwitchOptions.prepareTarget),
+ * and the staff accounts are not copied: that place keeps its own
+ * (see collectionsLeftAlone in ./backup).
  */
 import { recordAudit } from '../core/audit';
-import type { SignedInUser } from '../core/auth';
+import type { AuthProvider, SignedInUser } from '../core/auth';
 import { DomainError } from '../core/errors';
-import { COLLECTIONS } from '../core/model';
+import { COLLECTIONS, type CollectionName } from '../core/model';
+import { can } from '../core/roles';
 import type { DataStore, StorageConfig } from '../core/store';
 import {
-  createBackup, replaceAndVerify, type ProgressFn, type TransferReport,
+  collectionsLeftAlone, createBackup, replaceAndVerify, type ProgressFn, type TransferReport,
 } from './backup';
 import { loadConnector, loadStorageConfig, saveStorageConfig, type ConnectorModule } from './registry';
 
@@ -29,10 +35,10 @@ export async function copyAll(from: DataStore, to: DataStore, opts: { onProgress
   return replaceAndVerify(to, { collections: snapshot.collections, attachments }, null, onProgress);
 }
 
-/** Number of records of any kind in a store. */
-export async function countAllRecords(store: DataStore): Promise<number> {
+/** Number of records of any kind in a store (leaving out the collections in `skip`). */
+export async function countAllRecords(store: DataStore, skip: readonly CollectionName[] = []): Promise<number> {
   let total = 0;
-  for (const name of COLLECTIONS) total += await store.collection(name).count();
+  for (const name of COLLECTIONS) if (!skip.includes(name)) total += await store.collection(name).count();
   if (store.blobs) total += (await store.blobs.keys()).length;
   return total;
 }
@@ -45,7 +51,18 @@ export interface SwitchOptions {
   user?: SignedInUser | null;
   /** For tests: use this connector instead of loading one for the target kind. */
   connector?: ConnectorModule;
+  /**
+   * Where the new place checks every request against the signed-in person
+   * (its sign-in provider is `enforced`): called after it is opened and before
+   * anything is read or written there, to sign in as an administrator (or create
+   * the first administrator). Nothing here keeps the password. Without it, or if
+   * nobody who may manage storage is signed in afterwards, nothing is copied.
+   */
+  prepareTarget?: (store: DataStore, auth: AuthProvider) => Promise<void>;
 }
+
+export const TARGET_SIGN_IN_MESSAGE =
+  'The new place checks who is signed in. Sign in there with an administrator account, then try again. Nothing was changed.';
 
 function sameDestination(current: DataStore, target: StorageConfig): boolean {
   if (current.kind !== target.kind) return false;
@@ -79,8 +96,22 @@ export async function switchStorage(current: DataStore, target: StorageConfig, o
   onProgress?.('Opening the new storage…');
   const store = connector.createStore(target);
   await store.open();
+  let targetAuth: AuthProvider | null = null;
+  let keepSignIn = false;
   try {
-    const existing = await countAllRecords(store);
+    let auditUser = opts.user ?? null;
+    const auth = connector.createAuth(target, store);
+    if (auth.enforced) {
+      targetAuth = auth;
+      onProgress?.('Signing in to the new storage…');
+      if (opts.prepareTarget) await opts.prepareTarget(store, auth);
+      const there = auth.current();
+      if (!there || !can(there.roles, 'storage.manage')) throw new DomainError('target-sign-in', TARGET_SIGN_IN_MESSAGE);
+      // The audit entry is written there by the person signed in there.
+      auditUser = there;
+    }
+    const skip = collectionsLeftAlone(store);
+    const existing = await countAllRecords(store, skip);
     if (existing > 0 && !opts.replaceExisting) {
       throw new DomainError('target-has-data',
         `The storage you chose already holds Schola data (${existing} record${existing === 1 ? '' : 's'}). ` +
@@ -97,9 +128,12 @@ export async function switchStorage(current: DataStore, target: StorageConfig, o
       throw err;
     }
 
-    await recordAudit(store, opts.user ?? null, {
+    const notCopied = report.skipped?.length
+      ? ` Not copied (this place keeps its own): ${report.skipped.join(', ')}.`
+      : '';
+    await recordAudit(store, auditUser, {
       action: 'switch-storage',
-      summary: `Data moved here from "${current.label}" to "${store.label}" and checked: ${totalOf(report)} records, ${report.attachments} attached files.`,
+      summary: `Data moved here from "${current.label}" to "${store.label}" and checked: ${totalOf(report)} records, ${report.attachments} attached files.${notCopied}`,
     });
 
     onProgress?.('Saving the new choice on this device…');
@@ -111,8 +145,14 @@ export async function switchStorage(current: DataStore, target: StorageConfig, o
         'Free up some space on this device (or allow this site to store data), then try again.');
     }
     onProgress?.('Done. Everything was copied and checked.');
+    keepSignIn = true; // Schola restarts there, signed in
     return report;
   } finally {
+    // After a failure (even one part way through signing in), do not leave this
+    // device signed in to a place it is not using.
+    if (targetAuth && !keepSignIn && targetAuth.current()) {
+      try { await targetAuth.signOut(); } catch { /* best effort */ }
+    }
     try { await store.close(); } catch { /* closing is best effort */ }
   }
 }
@@ -122,9 +162,10 @@ function totalOf(report: TransferReport): number {
 }
 
 async function emptyQuietly(store: DataStore): Promise<void> {
+  const skip = collectionsLeftAlone(store);
   try {
     const work = async (s: DataStore) => {
-      for (const name of [...COLLECTIONS].reverse()) await s.collection(name).clear();
+      for (const name of [...COLLECTIONS].reverse()) if (!skip.includes(name)) await s.collection(name).clear();
       if (s.blobs) for (const key of await s.blobs.keys()) await s.blobs.remove(key);
     };
     if (store.transaction) await store.transaction(work);

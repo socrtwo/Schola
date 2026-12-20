@@ -1,14 +1,24 @@
-/** Moving the data to another storage mode: copy, check, remember the choice, reload. */
+/**
+ * Moving the data to another storage mode: copy, check, remember the choice, reload.
+ *
+ * Supabase checks every request against the signed-in person, so moving there
+ * needs an administrator account in that project: the person signs in with it
+ * here (or creates the project's first administrator). The password is used
+ * for that sign-in only; it is never saved. Staff accounts are not copied.
+ */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRightLeft, RefreshCw } from 'lucide-react';
+import type { AuthProvider } from '../../../core/auth';
 import { DomainError } from '../../../core/errors';
+import { hasErrors, validateNewAdmin } from '../../../core/settingsRules';
 import type { StorageConfig, StorageKind } from '../../../core/store';
+import { isValidEmail } from '../../../core/text';
 import { useAuth, useStore } from '../../../core/react';
 import { loadConnector, type ConnectorModule } from '../../../storage/registry';
 import { switchStorage } from '../../../storage/switch';
 import type { TransferReport } from '../../../storage/backup';
 import { ConfirmDialog, Notice, TextField } from '../../../ui';
-import { ProgressList, Section, explainFailure, totalRecords } from './shared';
+import { ProgressList, STAFF_ACCOUNTS_NOT_COPIED, Section, explainFailure, totalRecords } from './shared';
 
 /** The storage modes this version offers to move to. The in-memory mode is for tests and is never offered. */
 const SWITCH_KINDS: StorageKind[] = ['browser', 'supabase'];
@@ -31,7 +41,42 @@ export async function loadSwitchChoices(kinds: StorageKind[] = SWITCH_KINDS): Pr
   return found;
 }
 
-interface Pending { connector: ConnectorModule; config: StorageConfig; replaceExisting: boolean }
+/** Modes where a server checks who is signed in: moving there needs an administrator's sign-in. */
+const SIGN_IN_KINDS: StorageKind[] = ['supabase'];
+
+type AccountMode = 'existing' | 'first';
+
+/** The administrator account in the new place. Kept in memory for this move only. */
+interface TargetAccount { mode: AccountMode; email: string; password: string; displayName: string }
+
+interface Pending { connector: ConnectorModule; config: StorageConfig; replaceExisting: boolean; account?: TargetAccount }
+
+/** Signs in to the new place before anything is copied (or creates its first administrator). */
+export function signInToTarget(account: TargetAccount): (store: unknown, auth: AuthProvider) => Promise<void> {
+  return async (_store, auth) => {
+    if (account.mode === 'first' && auth.createFirstAdmin) {
+      try {
+        await auth.createFirstAdmin({ email: account.email, displayName: account.displayName, password: account.password });
+        return;
+      } catch (err) {
+        // Already created (for example on an earlier try): signing in with the same details decides.
+        if (!(err instanceof DomainError && err.code === 'admin-exists')) throw err;
+        try {
+          await auth.signIn(account.email, account.password);
+          return;
+        } catch {
+          throw err;
+        }
+      }
+    }
+    await auth.signIn(account.email, account.password);
+  };
+}
+
+type FieldErrorMap = {
+  url?: string; anonKey?: string; kind?: string;
+  displayName?: string; email?: string; password?: string; confirm?: string;
+};
 
 export function SwitchSection({ reload, reloadDelayMs, loadChoices = loadSwitchChoices }: {
   reload: () => void;
@@ -45,7 +90,9 @@ export function SwitchSection({ reload, reloadDelayMs, loadChoices = loadSwitchC
   const [kind, setKind] = useState<StorageKind | ''>('');
   const [url, setUrl] = useState('');
   const [anonKey, setAnonKey] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<{ url?: string; anonKey?: string; kind?: string }>({});
+  const [accountMode, setAccountMode] = useState<AccountMode>('existing');
+  const [account, setAccount] = useState({ displayName: '', email: '', password: '', confirm: '' });
+  const [fieldErrors, setFieldErrors] = useState<FieldErrorMap>({});
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [testing, setTesting] = useState(false);
   const [confirm, setConfirm] = useState<Pending | null>(null);
@@ -72,9 +119,27 @@ export function SwitchSection({ reload, reloadDelayMs, loadChoices = loadSwitchC
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   const chosen = choices?.find(c => c.kind === kind) ?? null;
+  const needsSignIn = !!chosen && SIGN_IN_KINDS.includes(chosen.kind);
+  const setAccountField = (k: keyof typeof account, v: string) => setAccount(a => ({ ...a, [k]: v }));
+  const forgetPasswords = () => setAccount(a => ({ ...a, password: '', confirm: '' }));
+
+  /** The administrator account fields, checked; null (with messages) when something is missing. */
+  const buildAccount = (errors: FieldErrorMap): TargetAccount | undefined => {
+    if (!needsSignIn) return undefined;
+    const email = account.email.trim();
+    if (accountMode === 'first') {
+      const e = validateNewAdmin(account);
+      if (hasErrors(e)) Object.assign(errors, e);
+      return { mode: 'first', email, password: account.password, displayName: account.displayName.trim() };
+    }
+    if (!email) errors.email = 'Enter the email address of your administrator account in that project.';
+    else if (!isValidEmail(email)) errors.email = 'Enter a whole email address, like name@example.org.';
+    if (!account.password) errors.password = 'Enter the password of that account.';
+    return { mode: 'existing', email, password: account.password, displayName: '' };
+  };
 
   const buildConfig = (): StorageConfig | null => {
-    const errors: typeof fieldErrors = {};
+    const errors: FieldErrorMap = {};
     if (!chosen) errors.kind = 'Choose where Schola should keep the data.';
     let config: StorageConfig | null = chosen ? { kind: chosen.kind, chosenAt: new Date().toISOString() } : null;
     if (chosen?.kind === 'supabase') {
@@ -94,7 +159,11 @@ export function SwitchSection({ reload, reloadDelayMs, loadChoices = loadSwitchC
     setTesting(true);
     setTestResult(null);
     try {
-      setTestResult(await chosen.testConnection(config));
+      const result = await chosen.testConnection(config);
+      setTestResult(result);
+      // Supabase also says whether the project has an administrator yet.
+      const needsFirstAdmin = (result as { needsFirstAdmin?: boolean }).needsFirstAdmin;
+      if (result.ok && typeof needsFirstAdmin === 'boolean') setAccountMode(needsFirstAdmin ? 'first' : 'existing');
     } catch (err) {
       setTestResult({ ok: false, message: explainFailure(err) });
     } finally {
@@ -107,7 +176,13 @@ export function SwitchSection({ reload, reloadDelayMs, loadChoices = loadSwitchC
     setError(null);
     const config = buildConfig();
     if (!config || !chosen) return;
-    setConfirm({ connector: chosen, config, replaceExisting: false });
+    const errors: FieldErrorMap = {};
+    const target = buildAccount(errors);
+    if (Object.keys(errors).length) {
+      setFieldErrors(f => ({ ...f, ...errors }));
+      return;
+    }
+    setConfirm({ connector: chosen, config, replaceExisting: false, account: target });
   };
 
   const move = async (pending: Pending) => {
@@ -122,6 +197,7 @@ export function SwitchSection({ reload, reloadDelayMs, loadChoices = loadSwitchC
         replaceExisting: pending.replaceExisting,
         user,
         connector: pending.connector,
+        prepareTarget: pending.account ? signInToTarget(pending.account) : undefined,
       });
       setDone({ title: pending.connector.title, report });
       timer.current = setTimeout(reload, reloadDelayMs);
@@ -129,10 +205,13 @@ export function SwitchSection({ reload, reloadDelayMs, loadChoices = loadSwitchC
       if (err instanceof DomainError && err.code === 'target-has-data' && !pending.replaceExisting) {
         setReplaceConfirm({ pending: { ...pending, replaceExisting: true }, message: err.message });
       } else {
+        // The account now exists but its address must be confirmed first: next time, sign in with it.
+        if (err instanceof DomainError && err.code === 'confirm-email') setAccountMode('existing');
         setError(explainFailure(err));
       }
     } finally {
       setMoving(false);
+      forgetPasswords();
     }
   };
 
@@ -153,6 +232,7 @@ export function SwitchSection({ reload, reloadDelayMs, loadChoices = loadSwitchC
           All {totalRecords(done.report.counts)} records{done.report.attachments ? ` and ${done.report.attachments} attached files` : ''} were
           copied to “{done.title}” and checked. Schola will now reload to start using it. The data in “{store.label}” was not
           changed, and it stays on this device as it was.
+          {done.report.skipped?.includes('users') && <> {STAFF_ACCOUNTS_NOT_COPIED}</>}
         </Notice>
       </Section>
     );
@@ -230,6 +310,48 @@ export function SwitchSection({ reload, reloadDelayMs, loadChoices = loadSwitchC
             </div>
           )}
 
+          {needsSignIn && (
+            <fieldset className="space-y-3">
+              <legend className="field-label">Your administrator account in that project</legend>
+              <p className="text-base text-gray-700">
+                Supabase checks who is signed in, so Schola signs in there with an administrator account to copy the data.
+                The password is used only for this and is not kept. {STAFF_ACCOUNTS_NOT_COPIED}
+              </p>
+              <div className="space-y-2">
+                {([
+                  ['existing', 'Sign in with an administrator account that already exists in that project'],
+                  ['first', 'The project is new: create its first administrator account now'],
+                ] as const).map(([value, label]) => (
+                  <label key={value} className="flex items-start gap-3 min-h-[44px] rounded-lg border border-gray-300 px-3 py-2 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="switch-account"
+                      value={value}
+                      checked={accountMode === value}
+                      onChange={() => { setAccountMode(value); setFieldErrors(f => ({ ...f, displayName: undefined, confirm: undefined })); }}
+                      disabled={moving}
+                      className="mt-1 h-5 w-5"
+                    />
+                    <span className="text-base text-gray-900">{label}</span>
+                  </label>
+                ))}
+              </div>
+              {accountMode === 'first' && (
+                <TextField label="Your name" autoComplete="name" value={account.displayName}
+                  onChange={e => setAccountField('displayName', e.target.value)} error={fieldErrors.displayName} disabled={moving} />
+              )}
+              <TextField label="Email address" type="email" autoComplete="username" value={account.email}
+                onChange={e => setAccountField('email', e.target.value)} error={fieldErrors.email} disabled={moving} />
+              <TextField label="Password" type="password" autoComplete={accountMode === 'first' ? 'new-password' : 'current-password'}
+                help={accountMode === 'first' ? 'At least 8 characters. A short sentence is easy to remember.' : undefined}
+                value={account.password} onChange={e => setAccountField('password', e.target.value)} error={fieldErrors.password} disabled={moving} />
+              {accountMode === 'first' && (
+                <TextField label="Type the password again" type="password" autoComplete="new-password" value={account.confirm}
+                  onChange={e => setAccountField('confirm', e.target.value)} error={fieldErrors.confirm} disabled={moving} />
+              )}
+            </fieldset>
+          )}
+
           <button type="submit" className="btn-primary" disabled={moving}>
             <ArrowRightLeft className="w-5 h-5" aria-hidden="true" />
             {moving ? 'Moving the data…' : 'Move the data…'}
@@ -248,6 +370,7 @@ export function SwitchSection({ reload, reloadDelayMs, loadChoices = loadSwitchC
           onConfirm={() => move(confirm)}
         >
           <p>Schola will copy every record and attached file, then read them back to make sure nothing was lost.</p>
+          {confirm.account && <p>{STAFF_ACCOUNTS_NOT_COPIED}</p>}
           <p>If everything matches, Schola reloads and uses the new place from then on. If anything goes wrong, nothing is switched.</p>
           <p>Keep this window open until it finishes.</p>
         </ConfirmDialog>

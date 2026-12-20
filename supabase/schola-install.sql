@@ -1285,6 +1285,12 @@ begin
     raise exception 'Please sign in first.' using errcode = '42501';
   end if;
   perform pg_advisory_xact_lock(hashtext('schola:claim_first_admin'));
+  -- Asked again by the same login (for example twice at once by the app): the answer is the same.
+  select u.id into user_id from public.app_users u
+    where u.auth_user_id = uid and u.active is true and jsonb_typeof(u.roles) = 'array' and u.roles ? 'admin';
+  if user_id is not null then
+    return user_id;
+  end if;
   if exists (
     select 1 from public.app_users u
     where u.active is true and jsonb_typeof(u.roles) = 'array' and u.roles ? 'admin' and u.auth_user_id is not null

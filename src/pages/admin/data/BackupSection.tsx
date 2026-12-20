@@ -5,10 +5,12 @@ import { recordAudit } from '../../../core/audit';
 import type { BackupFile } from '../../../core/backup';
 import { useAction, useAuth, usePermission, useStore } from '../../../core/react';
 import {
-  backupFileName, backupToText, createBackup, parseBackup, restoreBackup, type TransferReport,
+  backupFileName, backupToText, collectionsLeftAlone, createBackup, parseBackup, restoreBackup, type TransferReport,
 } from '../../../storage/backup';
 import { ConfirmDialog, Notice, useToast } from '../../../ui';
-import { ProgressList, Section, downloadBlob, explainFailure, summarizeCounts, totalRecords } from './shared';
+import {
+  ProgressList, Section, STAFF_ACCOUNTS_NOT_RESTORED, downloadBlob, explainFailure, summarizeCounts, totalRecords,
+} from './shared';
 
 function formatWhen(iso: string): string {
   const d = new Date(iso);
@@ -23,6 +25,8 @@ export function BackupSection() {
   const canRestore = usePermission('data.import');
   const toast = useToast();
   const run = useAction();
+  // Where a server keeps the staff accounts (Supabase), a restore leaves them as they are.
+  const keepsOwnAccounts = collectionsLeftAlone(store).includes('users');
 
   const [downloading, setDownloading] = useState(false);
   const [downloaded, setDownloaded] = useState<{ fileName: string; summary: string } | null>(null);
@@ -112,7 +116,8 @@ export function BackupSection() {
     toast.success('The backup was restored and checked.');
     await recordAudit(store, user, {
       action: 'restore',
-      summary: `Restored the backup made ${formatWhen(chosen.backup.createdAt)} (${chosen.name}): ${totalRecords(report.counts)} records and ${report.attachments} attached files, checked against the file.`,
+      summary: `Restored the backup made ${formatWhen(chosen.backup.createdAt)} (${chosen.name}): ${totalRecords(report.counts)} records and ${report.attachments} attached files, checked against the file.`
+        + (report.skipped?.length ? ` Staff accounts were left as they were.` : ''),
     });
   };
 
@@ -172,6 +177,7 @@ export function BackupSection() {
               >
                 Made {formatWhen(chosen.backup.createdAt)} from “{chosen.backup.source.label}”. It holds{' '}
                 {summarizeCounts(chosen.backup.counts, chosen.backup.attachments?.length ?? 0)}.
+                {keepsOwnAccounts && <> {STAFF_ACCOUNTS_NOT_RESTORED}</>}
               </Notice>
             )}
             <ProgressList steps={steps} busy={restoring} />
@@ -179,6 +185,7 @@ export function BackupSection() {
               <Notice tone="success" title="Restored and checked">
                 {totalRecords(restored.counts)} records and {restored.attachments} attached file{restored.attachments === 1 ? '' : 's'} were
                 restored. Schola read everything back and it matches the backup file exactly.
+                {restored.skipped?.includes('users') && <> {STAFF_ACCOUNTS_NOT_RESTORED}</>}
               </Notice>
             )}
             {restoreError && <Notice tone="danger" title="The backup was not restored">{restoreError}</Notice>}
@@ -199,6 +206,7 @@ export function BackupSection() {
             {formatWhen(chosen.backup.createdAt)}.
           </p>
           <p>This cannot be undone, except by restoring another backup. If you are not sure, cancel and download a backup of the current data first.</p>
+          {keepsOwnAccounts && <p>{STAFF_ACCOUNTS_NOT_RESTORED}</p>}
         </ConfirmDialog>
       )}
     </Section>

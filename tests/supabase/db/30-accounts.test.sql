@@ -18,6 +18,12 @@ select schola_test.ok((select roles = '["admin"]'::jsonb and active and display_
                        from public.app_users where id = :'first_id'),
   'the first signed-in account becomes the administrator');
 
+select schola_test.login('00000000-0000-4000-8000-0000000000a1');
+select schola_test.ok(public.claim_first_admin('First Admin') = :'first_id'::uuid,
+  'claiming again with the same login gives the same account (the app may ask twice at once)');
+select schola_test.owner();
+select schola_test.ok((select count(*) = 1 from public.app_users), 'and adds no second row');
+
 select schola_test.login('00000000-0000-4000-8000-0000000000a2');
 select schola_test.fails($sql$select public.claim_first_admin('Second')$sql$, 'SCH05',
   'nobody else can claim it while there is an active administrator');

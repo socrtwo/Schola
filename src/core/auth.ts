@@ -57,13 +57,20 @@ export interface AuthProvider {
   setActive?(userId: ID, active: boolean): Promise<void>;
 }
 
+/**
+ * The id of the built-in administrator used while no sign-in is set up. It is
+ * a UUID like every other id, so records that name this user (the audit
+ * trail, "entered by", "recorded by") can be copied into any storage mode.
+ */
+export const OPEN_ACCESS_USER_ID: ID = '00000000-0000-4000-8000-000000000001';
+
 /** Used when no sign-in is configured (browser mode, lock not set): everyone is an administrator. */
 export class OpenAccessAuth implements AuthProvider {
   readonly enforced = false;
   readonly methods = ['none'] as const;
   readonly notice = 'No sign-in is set up. Anyone who opens Schola on this device can use every screen.';
   private user: SignedInUser = {
-    userId: 'local-admin', email: '', displayName: 'Administrator', roles: ['admin'], presenterId: null,
+    userId: OPEN_ACCESS_USER_ID, email: '', displayName: 'Administrator', roles: ['admin'], presenterId: null,
   };
   current(): SignedInUser { return this.user; }
   onChange(): () => void { return () => {}; }

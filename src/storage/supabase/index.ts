@@ -22,8 +22,12 @@ function settingsFrom(config: StorageConfig): SupabaseSettings {
 
 export const SCHEMA_VERSION = 1;
 
-/** Plain-language result of trying a Project URL and key (used by the setup wizard). */
-export async function testSupabaseConnection(config: StorageConfig): Promise<{ ok: boolean; message: string }> {
+/**
+ * Plain-language result of trying a Project URL and key (used by the setup
+ * wizard and Data & storage). When the connection works, `needsFirstAdmin`
+ * says whether the project still needs its first administrator.
+ */
+export async function testSupabaseConnection(config: StorageConfig): Promise<{ ok: boolean; message: string; needsFirstAdmin?: boolean }> {
   const check = checkSettings(config.supabase);
   if (!check.ok) return { ok: false, message: check.message };
   let res: { data: unknown; error: SupabaseErrorLike | null; status: number };
@@ -57,6 +61,7 @@ export async function testSupabaseConnection(config: StorageConfig): Promise<{ o
   }
   return {
     ok: true,
+    needsFirstAdmin: !s.hasAdmin,
     message: s.hasAdmin
       ? 'Connected. Schola\'s tables are installed and the school has an administrator: sign in to continue.'
       : 'Connected. Schola\'s tables are installed. Next, create the first administrator account.',
@@ -68,7 +73,9 @@ export const connector: ConnectorModule = {
   title: 'Supabase (online, for several people)',
   available: () => true,
   createStore: config => new SupabaseStore(getClient(settingsFrom(config))),
-  createAuth: (config, store) => new SupabaseAuth(store instanceof SupabaseStore ? store.client : getClient(settingsFrom(config))),
+  createAuth: (config, store) => store instanceof SupabaseStore
+    ? new SupabaseAuth(store.client, { onAccountChange: () => store.accountChanged() })
+    : new SupabaseAuth(getClient(settingsFrom(config))),
   createPublicApi: (config, store) => new SupabasePublicApi(store instanceof SupabaseStore ? store.client : getClient(settingsFrom(config))),
   testConnection: testSupabaseConnection,
 };

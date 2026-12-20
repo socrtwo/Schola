@@ -27,6 +27,18 @@ export function explainFailure(err: unknown): string {
   return describeError(err);
 }
 
+/**
+ * Said wherever data is restored or moved into a mode that keeps its own
+ * staff accounts (Supabase): those accounts are not copied.
+ */
+export const STAFF_ACCOUNTS_NOT_COPIED =
+  'Staff accounts are not copied there: in the online database each person signs in with their own account. ' +
+  'After the move, add the other staff on the Users & roles page.';
+
+export const STAFF_ACCOUNTS_NOT_RESTORED =
+  'Staff accounts are not restored: here each person signs in with their own online account, and those accounts stay ' +
+  'as they are. Add or change staff on the Users & roles page.';
+
 /** Progress messages of a long operation, announced politely as they arrive. */
 export function ProgressList({ steps, busy }: { steps: string[]; busy: boolean }) {
   if (!steps.length) return null;

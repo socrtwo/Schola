@@ -305,6 +305,9 @@ describe('Data, backup and storage page', () => {
 
     await user.type(screen.getByLabelText(/Project address/), 'https://example-project.example.org');
     await user.type(screen.getByLabelText(/Public \(anon\) key/), 'public-example-key');
+    // The online database checks who is signed in, so the move also asks for an administrator account there.
+    await user.type(screen.getByLabelText(/^Email address/), 'admin@example.org');
+    await user.type(screen.getByLabelText(/^Password/), 'an example pass phrase');
     await user.click(screen.getByRole('button', { name: 'Test the connection' }));
     expect(await screen.findByText('The connection did not work')).toBeTruthy();
 

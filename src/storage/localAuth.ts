@@ -31,7 +31,7 @@
  * sign-out). Adding people, role changes and activation changes are recorded
  * by the Users screen, the same way in every storage mode.
  */
-import type { AuthMethod, AuthProvider, NewUserInput, SignedInUser } from '../core/auth';
+import { OPEN_ACCESS_USER_ID, type AuthMethod, type AuthProvider, type NewUserInput, type SignedInUser } from '../core/auth';
 import { recordAudit } from '../core/audit';
 import { DomainError, PermissionError, ValidationError } from '../core/errors';
 import { newId, nowISO } from '../core/ids';
@@ -62,7 +62,7 @@ type CredentialMap = Record<ID, StoredCredential>;
 
 /** The built-in user while no lock is set (same as OpenAccessAuth). */
 const OPEN_ACCESS_USER: SignedInUser = Object.freeze({
-  userId: 'local-admin', email: '', displayName: 'Administrator', roles: ['admin'] as Role[], presenterId: null,
+  userId: OPEN_ACCESS_USER_ID, email: '', displayName: 'Administrator', roles: ['admin'] as Role[], presenterId: null,
 }) as SignedInUser;
 
 const OPEN_NOTICE = 'No sign-in is set up. Anyone who opens Schola on this device can use every screen.';

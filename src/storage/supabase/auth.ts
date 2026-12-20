@@ -32,6 +32,8 @@ export const WRONG_PASSWORD_MESSAGE =
   'The email address or the password is not right. Check both and try again (passwords are case-sensitive).';
 export const LINK_EXPIRED_MESSAGE =
   'This link has expired or was already used. On the sign-in screen, choose "Forgot password" to get a new one.';
+export const ADMIN_EXISTS_MESSAGE = 'Schola already has an administrator. Sign in, or ask the administrator to add you.';
+
 /** Supabase refused the call before the function ran (its "Verify JWT" check). */
 export const GATEWAY_REFUSED_MESSAGE =
   'Supabase did not accept your sign-in for the "admin-users" function. Sign out and sign in again; if it still ' +
@@ -96,6 +98,8 @@ function toSignedIn(row: Row, session: Session): SignedInUser {
 export interface SupabaseAuthOptions {
   /** Where emails (password reset, invitations) send people back to; default: this page in a browser. Undefined: the project's Site URL. */
   baseUrl?: string;
+  /** Called whenever the signed-in account changes (the store re-reads what screens show: permissions differ). */
+  onAccountChange?: () => void;
 }
 
 export class SupabaseAuth implements AuthProvider {
@@ -105,11 +109,13 @@ export class SupabaseAuth implements AuthProvider {
   private message: string | undefined;
   private readonly listeners = new Set<(user: SignedInUser | null) => void>();
   private readonly baseUrl: string | undefined;
+  private readonly onAccountChange: (() => void) | undefined;
   /** Resolves once the saved session (or a link from an email) has been looked at. */
   readonly ready: Promise<void>;
 
   constructor(private readonly client: SupabaseClient, options: SupabaseAuthOptions = {}) {
     this.baseUrl = 'baseUrl' in options ? options.baseUrl : webBaseUrl();
+    this.onAccountChange = options.onAccountChange;
     this.ready = this.start();
     client.auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
       // Supabase asks not to call other Supabase functions inside this callback.
@@ -136,6 +142,7 @@ export class SupabaseAuth implements AuthProvider {
     const before = JSON.stringify(this.user);
     this.user = user;
     if (JSON.stringify(user) !== before) {
+      try { this.onAccountChange?.(); } catch { /* ignore */ }
       for (const l of [...this.listeners]) {
         try { l(user); } catch { /* ignore listener errors */ }
       }
@@ -205,6 +212,7 @@ export class SupabaseAuth implements AuthProvider {
   }
 
   async signIn(email: string, password: string): Promise<SignedInUser> {
+    await this.ready;
     const res = await this.client.auth.signInWithPassword({ email: email.trim(), password });
     if (res.error || !res.data.session) throw authError(res.error ?? { message: 'No session' });
     const user = await this.refresh(res.data.session);
@@ -254,10 +262,11 @@ export class SupabaseAuth implements AuthProvider {
   }
 
   async createFirstAdmin(input: { email: string; displayName: string; password: string }): Promise<SignedInUser> {
+    await this.ready;
     const status = await this.client.rpc('schola_status');
     if (status.error) throw toScholaError(status.error, status.status, { action: 'read' });
     if ((status.data as { hasAdmin?: boolean } | null)?.hasAdmin) {
-      throw new DomainError('admin-exists', 'Schola already has an administrator. Sign in, or ask the administrator to add you.');
+      throw new DomainError('admin-exists', ADMIN_EXISTS_MESSAGE);
     }
     const email = input.email.trim();
     const res = await this.client.auth.signUp({
@@ -283,9 +292,13 @@ export class SupabaseAuth implements AuthProvider {
         'here with this email address and password: you will become Schola\'s administrator.');
     }
     const claim = await this.client.rpc('claim_first_admin', { display_name: input.displayName.trim() });
-    if (claim.error) throw toScholaError(claim.error, claim.status, { action: 'write' });
+    // SCH05: someone claimed first. If that was this login (the sign-in event claims too), all is well.
+    if (claim.error && claim.error.code !== 'SCH05') throw toScholaError(claim.error, claim.status, { action: 'write' });
     const user = await this.refresh(session);
-    if (!user) throw new DomainError('no-account', this.message ?? NO_ACCOUNT_MESSAGE);
+    if (!user) {
+      throw claim.error ? toScholaError(claim.error, claim.status, { action: 'write' }) : new DomainError('no-account', this.message ?? NO_ACCOUNT_MESSAGE);
+    }
+    if (!user.roles.includes('admin')) throw new DomainError('admin-exists', ADMIN_EXISTS_MESSAGE);
     return user;
   }
 

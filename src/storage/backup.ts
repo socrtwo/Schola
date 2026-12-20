@@ -18,9 +18,37 @@ import { localISODate } from '../core/text';
 import { readBlobBytes } from './browser/idb';
 
 export interface TransferReport {
+  /** Records written and checked, per collection (collections in `skipped` are left out). */
   counts: Partial<Record<CollectionName, number>>;
+  /** Checksum of the collections that were written (all of them unless some were skipped). */
   checksum: string;
   attachments: number;
+  /** Collections the target keeps for itself: neither replaced nor checked (see collectionsLeftAlone). */
+  skipped?: CollectionName[];
+}
+
+/**
+ * Collections that restores and moves leave alone in this store. Where a
+ * server keeps the staff accounts and checks every request (Supabase), the
+ * `users` collection belongs to that server's sign-in: replacing it would
+ * delete the signed-in administrator's own account (the database refuses),
+ * and another mode's accounts or local lock mean nothing there. Staff are
+ * added there on the Users & roles page instead.
+ */
+export function collectionsLeftAlone(store: DataStore): CollectionName[] {
+  return store.capabilities.enforcesPermissions ? ['users'] : [];
+}
+
+/**
+ * Every collection except `skip`, a missing one as an empty list: the same
+ * shape readAllCollections gives, so checksums of both sides compare.
+ */
+function comparable(collections: BackupCollections, skip: readonly CollectionName[]): BackupCollections {
+  const out: BackupCollections = {};
+  for (const name of COLLECTIONS) {
+    if (!skip.includes(name)) (out as Record<string, unknown>)[name] = collections[name] ?? [];
+  }
+  return out;
 }
 
 export type ProgressFn = (message: string) => void;
@@ -102,18 +130,19 @@ export function base64ToBytes(text: string): Uint8Array<ArrayBuffer> {
 
 // ── Reading everything ──────────────────────────────────────────────────────
 
-/** Every record of every collection, in COLLECTIONS order. */
-export async function readAllCollections(store: DataStore): Promise<BackupCollections> {
+/** Every record of every collection (except `skip`), in COLLECTIONS order. */
+export async function readAllCollections(store: DataStore, skip: readonly CollectionName[] = []): Promise<BackupCollections> {
   const out: BackupCollections = {};
   for (const name of COLLECTIONS) {
+    if (skip.includes(name)) continue;
     (out as Record<string, BaseRecord[]>)[name] = await store.collection(name).list();
   }
   return out;
 }
 
-function countsOf(collections: BackupCollections): Partial<Record<CollectionName, number>> {
+function countsOf(collections: BackupCollections, skip: readonly CollectionName[] = []): Partial<Record<CollectionName, number>> {
   const counts: Partial<Record<CollectionName, number>> = {};
-  for (const name of COLLECTIONS) counts[name] = collections[name]?.length ?? 0;
+  for (const name of COLLECTIONS) if (!skip.includes(name)) counts[name] = collections[name]?.length ?? 0;
   return counts;
 }
 
@@ -256,8 +285,9 @@ interface Contents {
 /**
  * Replaces everything in `store` with `contents`: clears every collection
  * (dependents first) and writes the records in COLLECTIONS order; attached
- * files not in `contents` are removed. Inside one transaction when the store
- * offers transactions.
+ * files not in `contents` are removed. Collections the store keeps for itself
+ * (collectionsLeftAlone) are neither cleared nor written. Inside one
+ * transaction when the store offers transactions.
  */
 export async function replaceAllData(store: DataStore, contents: Contents, onProgress?: ProgressFn): Promise<void> {
   if (contents.attachments.length && !store.blobs) {
@@ -267,9 +297,11 @@ export async function replaceAllData(store: DataStore, contents: Contents, onPro
     key: a.key,
     blob: new Blob([base64ToBytes(a.base64)], { type: a.mimeType }),
   }));
+  const skip = collectionsLeftAlone(store);
   const work = async (target: DataStore) => {
-    for (const name of [...COLLECTIONS].reverse()) await target.collection(name).clear();
+    for (const name of [...COLLECTIONS].reverse()) if (!skip.includes(name)) await target.collection(name).clear();
     for (const name of COLLECTIONS) {
+      if (skip.includes(name)) continue;
       const rows = contents.collections[name] ?? [];
       if (!rows.length) continue;
       onProgress?.(`Writing ${rows.length} ${COLLECTION_LABELS[name]}…`);
@@ -286,13 +318,19 @@ export async function replaceAllData(store: DataStore, contents: Contents, onPro
   else await work(store);
 }
 
-/** What the store holds now, compared with what it should hold. Throws StorageError('verify-failed') on any difference. */
+/**
+ * What the store holds now, compared with what it should hold. Throws
+ * StorageError('verify-failed') on any difference. Collections the store keeps
+ * for itself (collectionsLeftAlone) are not compared, on either side.
+ */
 export async function verifyStoreMatches(
   store: DataStore, expected: { collections: BackupCollections; attachments: BackupAttachment[] },
 ): Promise<TransferReport> {
-  const actual = await readAllCollections(store);
-  const counts = countsOf(actual);
+  const skip = collectionsLeftAlone(store);
+  const actual = await readAllCollections(store, skip);
+  const counts = countsOf(actual, skip);
   for (const name of COLLECTIONS) {
+    if (skip.includes(name)) continue;
     const want = expected.collections[name]?.length ?? 0;
     if ((counts[name] ?? 0) !== want) {
       throw new StorageError('verify-failed',
@@ -300,7 +338,7 @@ export async function verifyStoreMatches(
     }
   }
   const checksum = collectionsChecksum(actual);
-  const wantChecksum = collectionsChecksum(expected.collections);
+  const wantChecksum = collectionsChecksum(comparable(expected.collections, skip));
   if (checksum !== wantChecksum) {
     throw new StorageError('verify-failed', 'When the data was checked afterwards, some records were not exactly as they should be.');
   }
@@ -322,7 +360,7 @@ export async function verifyStoreMatches(
   } else if (expected.attachments.length) {
     throw new StorageError('verify-failed', 'This storage cannot keep attached files.');
   }
-  return { counts, checksum, attachments };
+  return skip.length ? { counts, checksum, attachments, skipped: [...skip] } : { counts, checksum, attachments };
 }
 
 /** True when the store still holds exactly `contents` (used to decide whether a rollback is needed). */

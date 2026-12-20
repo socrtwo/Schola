@@ -399,6 +399,17 @@ export class SupabaseStore implements DataStore {
     };
   }
 
+  /**
+   * The signed-in account changed (signed in, signed out, became administrator):
+   * what may be read is different now, so every screen reads again.
+   */
+  accountChanged(): void {
+    for (const w of this.watches.values()) {
+      w.fingerprint = undefined;
+      this.emit(w);
+    }
+  }
+
   /** Called after this app changed a collection. */
   changed(name: CollectionName): void {
     const w = this.watches.get(name);
