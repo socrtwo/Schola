@@ -44,6 +44,11 @@ export interface AuthProvider {
   signOut(): Promise<void>;
   requestPasswordReset?(email: string): Promise<void>;
   changePassword?(currentPassword: string, newPassword: string): Promise<void>;
+  /**
+   * First-run only: creates the first administrator account (and signs them in).
+   * Refused once any administrator exists.
+   */
+  createFirstAdmin?(input: { email: string; displayName: string; password: string }): Promise<SignedInUser>;
   /** Administration; present only where the mode can manage accounts. */
   createUser?(input: NewUserInput): Promise<AppUser>;
   setRoles?(userId: ID, roles: Role[]): Promise<void>;
