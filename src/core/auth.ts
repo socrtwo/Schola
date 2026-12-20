@@ -44,6 +44,8 @@ export interface AuthProvider {
   signOut(): Promise<void>;
   requestPasswordReset?(email: string): Promise<void>;
   changePassword?(currentPassword: string, newPassword: string): Promise<void>;
+  /** After following a password-reset link (page #/reset-password): sets the new password. */
+  completePasswordReset?(newPassword: string): Promise<void>;
   /**
    * First-run only: creates the first administrator account (and signs them in).
    * Refused once any administrator exists.
