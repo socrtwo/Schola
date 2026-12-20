@@ -123,6 +123,32 @@ describe('IndexedDbStore', () => {
     expect(await s.collection('people').count()).toBe(0);
   });
 
+  it('update with an undefined key removes that field, and never touches id, createdAt or version', async () => {
+    const s = await openStore();
+    const p = await s.collection('people').insert(samplePerson({ notes: 'Prefers morning classes.' }));
+    const updated = await s.collection('people').update(p.id, {
+      notes: undefined, firstName: 'Adele', id: 'other', version: 99, createdAt: '2000-01-01T00:00:00.000Z',
+    } as never);
+    expect('notes' in updated).toBe(false);
+    expect(updated.firstName).toBe('Adele');
+    expect(updated.id).toBe(p.id);
+    expect(updated.version).toBe(2);
+    expect(updated.createdAt).toBe(p.createdAt);
+    // The field is gone from the stored record too, not kept with the value undefined.
+    const stored = await s.collection('people').get(p.id);
+    expect(stored && 'notes' in stored).toBe(false);
+    expect(stored?.lastName).toBe('Example');
+    // The same inside a transaction, and after reopening the database.
+    await s.collection('people').update(p.id, { notes: 'Back again.' });
+    await s.transaction!(async tx => { await tx.collection('people').update(p.id, { notes: undefined }); });
+    const again = new IndexedDbStore({ name: s.dbName });
+    await again.open();
+    opened.push(again);
+    const reread = await again.collection('people').get(p.id);
+    expect(reread && 'notes' in reread).toBe(false);
+    expect(reread?.version).toBe(4);
+  });
+
   it('stores attachments and reads them back', async () => {
     const s = await openStore();
     await s.blobs.put('pic-1', new Blob(['hello'], { type: 'text/plain' }));

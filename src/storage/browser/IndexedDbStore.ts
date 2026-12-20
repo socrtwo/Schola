@@ -34,6 +34,8 @@ import {
   type StoredBlob,
 } from './idb';
 
+/** Fields the store sets itself; a patch can never change them. */
+const FIXED_FIELDS: readonly string[] = ['id', 'createdAt', 'updatedAt', 'version'];
 const clone = <T>(v: T): T => (v === undefined || v === null ? v : (JSON.parse(JSON.stringify(v)) as T));
 
 export interface IndexedDbStoreOptions {
@@ -589,12 +591,18 @@ class TxCollection<T extends BaseRecord> implements Collection<T> {
       throw new ConflictError(this.name, id, options.expectedVersion, row.version);
     }
     const p = clone(patch) as Record<string, unknown>;
-    for (const k of ['id', 'createdAt', 'updatedAt', 'version']) delete p[k];
-    const next = {
-      ...row, ...p, id, createdAt: row.createdAt, updatedAt: nextTimestamp(row.updatedAt), version: row.version + 1,
-    } as T;
-    this.pending.rows.set(id, { final: clone(next), base });
-    return clone(next);
+    for (const k of FIXED_FIELDS) delete p[k];
+    const next: Record<string, unknown> = {
+      ...(row as unknown as Record<string, unknown>), ...p,
+      id, createdAt: row.createdAt, updatedAt: nextTimestamp(row.updatedAt), version: row.version + 1,
+    };
+    // A key given with the value undefined removes that field (clearing an optional field).
+    // Delete it explicitly rather than relying on how the record is copied.
+    for (const [k, v] of Object.entries(patch as Record<string, unknown>)) {
+      if (v === undefined && !FIXED_FIELDS.includes(k)) delete next[k];
+    }
+    this.pending.rows.set(id, { final: clone(next) as unknown as T, base });
+    return clone(next) as unknown as T;
   }
 
   async remove(id: ID, options: WriteOptions = {}): Promise<void> {
