@@ -2,7 +2,31 @@
 
 All notable changes to Schola are listed here, newest first.
 
-## [1.4.0] - unreleased
+## [2.0.0] - unreleased
+
+Schola 2 is a rebuild. The 1.x screens are replaced; data saved by 1.x in a
+browser can be imported from *Data & storage* or the setup wizard.
+
+### Added
+- Setup wizard and manual setup: term systems (two, three or four terms, quarters, custom, none), registration deadlines (none, per term, per offering), late fees, waitlists, offering kinds, subjects, custom fields and policy pages.
+- Offering numbers from configurable series: running numbers, year-first, department codes, or patterns such as 100–135 and 150–160.
+- Storage modes behind one contract: this device's browser (IndexedDB) and Supabase online. Moving between modes copies and verifies every record; the old place is not changed.
+- Backup files with record counts and a checksum, checked on restore; failed restores put the earlier data back.
+- Twelve staff roles with sign-in at `#/admin`; in single-device modes the sign-in is a lock and is labelled as one. Users & roles screen and an audit trail.
+- Public catalog and online registration for phones and tablets; staff entry of mail-in, phone and door registrations; printable mail-in form.
+- People with custom fields, CSV import and export, and duplicate review where merging is always a staff decision.
+- Payments and refunds with offsetting corrections, deposit batches, expenses, presenter yearly totals with W-9 flag.
+- Offerings with weekly, monthly, listed-date and one-time schedules; presenters; hosts and venues; schedule calendar with room-clash warnings; Excel-ready offerings grid.
+- Rosters and sign-in sheets with custom columns, attendance and walk-ins; posters per one-time event for a week or a term; weekly email composer; term reports with a two-term comparison.
+- Larger-text and high-contrast settings.
+
+### Changed
+- Toolchain: Electron 45, electron-builder 26, Vite 7, React Router 7, Vitest 5.
+
+### Removed
+- The Schola 1.x screens and their bundled sample catalog.
+
+## [1.4.0] - 2026-12-20
 
 ### Fixed
 - **Reports reconcile with the ledger.** The demonstration ledger holds $2,280.00, of which $1,895.00 is course fees; Reports showed $2,005.00. Course fees are now matched to offerings by id (the Technology class showed $0), and memberships, materials and fees are included in *Total received*.

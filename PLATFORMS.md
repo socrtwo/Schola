@@ -190,21 +190,20 @@ version (e.g. `v1.3.5`); the tag is then created server-side.
 
 ```
 Schola/
-├── src/                        # React source
-│   ├── components/             # UI components
-│   │   ├── Dashboard.tsx
-│   │   ├── StudentDirectory.tsx
-│   │   ├── CourseSchedule.tsx
-│   │   ├── ClassRosters.tsx
-│   │   ├── Transactions.tsx
-│   │   └── Navigation.tsx
-│   ├── data/
-│   │   └── sampleData.ts       # App data (from repo CSV/xlsx)
-│   ├── App.tsx
+├── src/
+│   ├── core/                   # Data model, rules, roles, storage contract (no screens)
+│   ├── storage/                # One folder per storage mode, backup, switching, demo data
+│   ├── ui/                     # Shared UI kit (forms, dialogs, messages)
+│   ├── app/                    # Start-up, routes, sign-in guard, layouts
+│   ├── pages/                  # Screens: public/, auth/, setup/, admin/
 │   ├── main.tsx
 │   └── index.css
+├── supabase/                   # SQL migrations and functions for the online mode
+├── tests/                      # Vitest: conformance suite, unit and screen tests
+├── docs/                       # ARCHITECTURE.md, SUPABASE-SETUP.md
 ├── electron/
 │   ├── main.cjs                # Electron main process
+│   ├── policy.cjs              # Which links and windows the app may open
 │   ├── preload.cjs             # Context bridge
 │   └── resources/icon.png      # App icon source (→ .ico/.icns by electron-builder)
 ├── public/
