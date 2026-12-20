@@ -19,9 +19,14 @@ browser can be imported from *Data & storage* or the setup wizard.
 - Offerings with weekly, monthly, listed-date and one-time schedules; presenters; hosts and venues; schedule calendar with room-clash warnings; Excel-ready offerings grid.
 - Rosters and sign-in sheets with custom columns, attendance and walk-ins; posters per one-time event for a week or a term; weekly email composer; term reports with a two-term comparison.
 - Larger-text and high-contrast settings.
+- Publicity sees people's email addresses (for the weekly email) and no other contact details, on screen, in exports and online in the database.
+- Registrars can add people from a CSV file (new permission *Add people from a CSV file*); restoring backups and loading sample data stay with administrators.
+- Catalog editors can correct an offering's title and its catalog text (subtitle, description, short catalog text, picture, picture credit, position, featured) from the Offerings screen. Prices, places, dates and the other offering details stay with the program chair for now.
 
 ### Changed
 - Toolchain: Electron 45, electron-builder 26, Vite 7, React Router 7, Vitest 5.
+- When a change that touches several records stops part way, Schola now puts the records back for staff who are not administrators too (online, only administrators may write whole records back; the edited fields are changed back instead).
+- Supabase setup guide: until 2.0.0 is released, the Site URL, the password reset link and `schola-install.sql` use the `main` address and branch.
 
 ### Removed
 - The Schola 1.x screens and their bundled sample catalog.
