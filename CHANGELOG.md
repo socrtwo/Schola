@@ -30,4 +30,4 @@ All notable changes to Schola are listed here, newest first.
 ### Known limitations
 - Records are kept on each device only: there is no shared database, no syncing between devices and no sign-in.
 - Windows builds are signed only when the Azure signing variables are configured (see SIGNING.md); macOS builds are not signed or notarized; the iOS build runs only in the simulator.
-- Android releases are signed with the release key only when the `ANDROID_KEYSTORE_*` secrets are set. Without them the APK is a debug build that cannot update an earlier install. All Android releases up to 1.3.5 were debug builds, so installing 1.4.0 signed with the release key requires uninstalling the old app first, which erases the records stored in it. Export what you need (CSV buttons) before uninstalling.
+- **Android: this APK is release-signed** with the Schola release key. Android releases up to 1.3.5 were debug builds signed with a different key, so 1.4.0 cannot update them: uninstall the old app first, which erases the records stored in it. Export what you need (CSV buttons) before uninstalling. Later releases signed with the same key will update 1.4.0 in place.
