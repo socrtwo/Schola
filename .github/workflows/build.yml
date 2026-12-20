@@ -477,6 +477,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.version || github.ref_name }}
+          # For a manual run the tag is created only when the draft is
+          # published; pin it to the commit that was built, not whatever the
+          # default branch points to by then. (Ignored when the tag exists.)
+          target_commitish: ${{ github.sha }}
           draft: true
           body_path: notes.md
           # Only packaged installers/bundles — NOT artifacts/**/*: the
