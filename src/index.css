@@ -251,3 +251,51 @@
   .table-cell { @apply px-3 py-2; }
   .table-header { @apply px-3 py-2; }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   App shell (src/app/): display preferences chosen under "Text size" and
+   remembered per device (localStorage `schola:display`, src/app/display.ts).
+   Applied as classes on <html>. Keep this section at the end of the file.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Larger text: everything is sized in rem, so the root size scales the page. */
+html.schola-text-large { font-size: 118.75%; }
+html.schola-text-larger { font-size: 131.25%; }
+html.schola-text-largest { font-size: 150%; }
+
+/* High contrast: black on white, darker borders, underlined links, strong focus. */
+html.schola-high-contrast body { background: #fff; color: #000; }
+html.schola-high-contrast .bg-gray-50,
+html.schola-high-contrast .bg-gray-100 { background-color: #fff; }
+html.schola-high-contrast .text-gray-500,
+html.schola-high-contrast .text-gray-600,
+html.schola-high-contrast .text-gray-700,
+html.schola-high-contrast .text-gray-800,
+html.schola-high-contrast .text-gray-900 { color: #000; }
+html.schola-high-contrast .border-gray-100,
+html.schola-high-contrast .border-gray-200,
+html.schola-high-contrast .border-gray-300,
+html.schola-high-contrast .border-gray-400,
+html.schola-high-contrast .border-gray-500 { border-color: #000; }
+html.schola-high-contrast .card { border: 2px solid #000; box-shadow: none; }
+html.schola-high-contrast .input,
+html.schola-high-contrast .input-lg { border: 2px solid #000; color: #000; }
+html.schola-high-contrast .input::placeholder { color: #333; }
+html.schola-high-contrast a { text-decoration: underline; text-underline-offset: 3px; }
+html.schola-high-contrast .btn-primary { background-color: #000; color: #fff; border: 2px solid #000; }
+html.schola-high-contrast .btn-primary:hover { background-color: #1f2937; }
+html.schola-high-contrast .btn-secondary { background-color: #fff; color: #000; border: 2px solid #000; }
+html.schola-high-contrast .btn-ghost { color: #000; text-decoration: underline; }
+html.schola-high-contrast .btn-danger { background-color: #8b0000; color: #fff; border: 2px solid #000; }
+html.schola-high-contrast .bg-schola-navy { background-color: #000; }
+html.schola-high-contrast .text-blue-100 { color: #fff; }
+html.schola-high-contrast .nav-item-inactive { color: #fff; }
+html.schola-high-contrast .nav-item-active { background-color: #fff; color: #000; outline: 2px solid #fff; }
+html.schola-high-contrast .field-error,
+html.schola-high-contrast .text-red-700 { color: #8b0000; }
+html.schola-high-contrast .badge { border: 1px solid #000; }
+html.schola-high-contrast :focus-visible {
+  outline: 3px solid #000;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #ffd400;
+}
