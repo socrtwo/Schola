@@ -37,6 +37,8 @@
     "electron:build:linux": "npm run build && electron-builder --linux --publish never",
     "typecheck": "tsc --noEmit",
     "test:electron": "node --test electron/policy.test.cjs",
+    "test:supabase-db": "bash tests/supabase/run-db-tests.sh",
+    "gen:supabase": "node scripts/gen-supabase-permissions.mjs",
     "electron:pack": "npm run build && electron-builder --dir --publish never"
   },
   "dependencies": {
