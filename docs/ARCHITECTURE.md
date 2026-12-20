@@ -57,6 +57,25 @@ deleted. The same code restores a backup file (`src/core/backup.ts`).
 - **Audit:** create/update/delete of people, registrations, payments, expenses, settings,
   users, imports, restores and storage switches add an `audit` record.
 
+## Registration rules (the same in the app and in the Supabase function)
+
+1. **Window:** `registrationWindow()` in `src/core/deadlines.ts` decides open / late /
+   closed / not yet open / ended. Late registration adds `lateFeeCents` once per registration.
+2. **Person:** look for an existing person with `samePerson()` (same name AND same email
+   or phone). If none, create a new person. Never attach a registration to someone
+   because only the name matches.
+3. **Price:** `memberFeeCents` when the person is a member and it is set, else `feeCents`.
+4. **Capacity:** counts enrollments with status `enrolled`. When full: waitlist
+   (`status 'waitlisted'`, next `waitlistPosition`) if `waitlistEnabled`, else refuse
+   that offering with a clear message. Capacity `null` = no limit.
+5. **No double enrollment:** the same person cannot hold two non-cancelled enrollments
+   in one offering.
+6. **Records written:** one `registrations` row (with `confirmationCode`, `totalCents` =
+   enrolled prices + late fee), one `enrollments` row per offering, and, when money came
+   with it (paper form, staff entry), one `payments` row. On any failure nothing is kept
+   (transaction, or undo of the rows already written).
+7. **Helpers:** `schedule.ts` (meeting dates, "this week"), `numbering.ts` (offering numbers).
+
 ## Roles
 
 `src/core/roles.ts` is the single permission table (12 roles). Screens hide
