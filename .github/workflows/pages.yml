@@ -20,16 +20,17 @@ concurrency:
 #   /           newest release build of the app (falls back to the main build)
 #   /latest/    same as /
 #   /main/      app built from the main branch on every push
-#   /vX.Y.Z/    app build attached to each GitHub Release (schola-web.zip)
+#   /vX.Y.Z/    app build attached to each published GitHub Release
+#               (Schola-X.Y.Z-web.zip; schola-web.zip on releases up to v1.3.5)
 #   /about/     README-driven landing page (web/index.html)
 #   /versions.html  index of the above
 env:
   WEB_DIR: web
-  ASSET_NAME: schola-web.zip
+  # Web bundle names, oldest convention last. Draft releases are never deployed.
+  ASSET_PATTERN: '^(Schola-[0-9][0-9A-Za-z.+-]*-web\\.zip|schola-web\\.zip)$'
   # Web builds before this tag used absolute (history) routing and render a
   # blank page under a sub-path such as /Schola/, so they are not deployed.
   MIN_RELEASE_TAG: v1.3.5
-  NODE_VERSION: "22"
 
 jobs:
   deploy:
@@ -38,11 +39,11 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v7
       with:
-        node-version: ${{ env.NODE_VERSION }}
+        node-version-file: .node-version
         cache: npm
 
     - name: Build app from main
@@ -65,10 +66,11 @@ jobs:
         cp -r "$WEB_DIR"/. public/about/
 
         newest_dir=""; newest_tag=""
-        if [ -n "${ASSET_NAME:-}" ]; then
+        if [ -n "${ASSET_PATTERN:-}" ]; then
+          # Newest first; one line per published release that carries a web bundle.
           mapfile -t releases < <(gh api \
             "/repos/${{ github.repository }}/releases?per_page=100" --paginate \
-            --jq ".[] | select(.draft==false) | [.tag_name, (.assets[]? | select(.name==\"$ASSET_NAME\") | .browser_download_url)] | @tsv" \
+            --jq ".[] | select(.draft==false) | . as \$r | ([.assets[]? | select(.name | test(\"$ASSET_PATTERN\"))] | first) | select(. != null) | [\$r.tag_name, .browser_download_url] | @tsv" \
             || true)
           for line in "${releases[@]:-}"; do
             [ -z "$line" ] && continue
@@ -117,9 +119,9 @@ jobs:
         done
         printf '</body></html>' >> public/versions.html
 
-    - uses: actions/configure-pages@v4
-    - uses: actions/upload-pages-artifact@v3
+    - uses: actions/configure-pages@v6
+    - uses: actions/upload-pages-artifact@v5
       with:
         path: public/
     - id: deployment
-      uses: actions/deploy-pages@v4
+      uses: actions/deploy-pages@v5

@@ -12,6 +12,7 @@
     "url": "https://github.com/socrtwo/Schola.git"
   },
   "license": "MIT",
+  "desktopName": "schola.desktop",
   "private": true,
   "type": "module",
   "engines": {
@@ -28,7 +29,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
-    "test:release": "node --test scripts/release/*.test.mjs",
+    "test:release": "node --test scripts/release/release.test.mjs scripts/release/android-signing.test.mjs electron/policy.test.cjs",
     "verify": "npm run typecheck && npm run test && npm run test:release && npm run build",
     "version:check": "node scripts/release/version.mjs check",
     "version:stamp": "node scripts/release/version.mjs stamp",
@@ -84,6 +85,12 @@
     "productName": "Schola",
     "copyright": "Copyright © 2026 Paul D Pruitt",
     "publish": null,
+    "npmRebuild": false,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "onlyLoadAppFromAsar": true
+    },
     "directories": {
       "buildResources": "electron/resources",
       "output": "release"
@@ -92,7 +99,8 @@
       "dist/**/*",
       "electron/main.cjs",
       "electron/preload.cjs",
-      "electron/policy.cjs"
+      "electron/policy.cjs",
+      "!node_modules/**/*"
     ],
     "extraMetadata": {
       "main": "electron/main.cjs"
@@ -165,16 +173,27 @@
       ],
       "icon": "electron/resources/icons",
       "category": "Education",
-      "maintainer": "Paul D Pruitt <socrtwo@s2services.com>"
+      "maintainer": "Paul D Pruitt <socrtwo@s2services.com>",
+      "syncDesktopName": true
     },
     "appImage": {
       "artifactName": "${productName}-${version}-x86_64.${ext}"
     },
     "deb": {
-      "artifactName": "schola_${version}_amd64.${ext}"
+      "artifactName": "schola_${version}_amd64.${ext}",
+      "fpm": [
+        "--deb-compression-level",
+        "6"
+      ]
     },
     "rpm": {
-      "artifactName": "schola-${version}.x86_64.${ext}"
+      "artifactName": "schola-${version}.x86_64.${ext}",
+      "fpm": [
+        "--rpm-rpmbuild-define",
+        "_rpmformat 4",
+        "--rpm-digest",
+        "sha256"
+      ]
     }
   }
 }

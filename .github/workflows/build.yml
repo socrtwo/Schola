@@ -1,451 +1,832 @@
-name: Build Schola – All Platforms
+name: Build and release
+
+# What this workflow does
+#   Every pull request and every push to main:  checks, then a full build of every
+#     platform, verified and smoke-tested. Nothing is published.
+#   A version tag (v1.4.0), or "Run workflow" with a version:  the same, then a DRAFT
+#     GitHub release with every installer, SHA-256 checksums and release notes.
+#
+# Rules it enforces (see docs/RELEASING.md)
+#   - package.json is the single source of the version number. A release must be asked
+#     for with exactly that version; nothing is re-stamped during the build.
+#   - The web app is built once and reused by every platform job.
+#   - No build job can publish. Only the last job talks to GitHub Releases, it only
+#     runs when every platform succeeded, and it creates a draft unless told otherwise.
+#   - A published release is never overwritten and a tag is never moved.
+#   - Android is signed with the release key or the run fails. A debug build is never
+#     shipped.
 
 on:
   push:
-    branches: [main, "claude/**"]
+    branches: [main]
     tags: ["v*.*.*"]
+    paths-ignore: ["**/*.md", "docs/**", "LICENSE"]
   pull_request:
     branches: [main]
+    paths-ignore: ["**/*.md", "docs/**", "LICENSE"]
   workflow_dispatch:
     inputs:
       version:
-        description: "Release tag to create (e.g. v1.0.0). Leave empty for a validation run."
+        description: "Version to release, e.g. 1.4.0. Must equal the version in package.json. Leave empty to only build and test."
         required: false
+        type: string
+      publish:
+        description: "Publish the release immediately instead of leaving a draft to review."
+        required: false
+        type: boolean
+        default: false
+      allow_android_test_key:
+        description: "Release even if the Android release key is missing. The APK is then signed with a throwaway key and can never update, or be updated by, another build."
+        required: false
+        type: boolean
+        default: false
 
-# Storage budget: the five installer builds are ~500 MB per run, which exhausts
-# the free 500 MB Actions artifact quota in one or two pushes. They therefore run
-# only on version tags, pushes to main, and manual dispatch. Feature-branch and PR
-# pushes still get the web build + type-check. Artifacts expire after 7 days (the
-# release job attaches tagged builds to the GitHub Release permanently).
+permissions:
+  contents: read
+
+concurrency:
+  group: >-
+    ${{ github.workflow }}-${{
+      github.event.pull_request.number && format('pr-{0}', github.event.pull_request.number)
+      || inputs.version && format('release-{0}', inputs.version)
+      || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  NODE_VERSION: "22"
+  # The desktop app is tested from its packaged form, and nothing else needs the
+  # Electron binary that `npm ci` would otherwise download in every job.
+  ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
 
 jobs:
-  # ─────────────────────────────────────────────
-  # 1. Web / PWA (runs on every push)
-  # ─────────────────────────────────────────────
-  build-web:
-    name: Build Web (PWA)
-    runs-on: ubuntu-latest
+  # ───────────────────────────────────────────────────────────────────────────
+  # 1. Decide what is being built, and stop early if a release would be unsafe
+  # ───────────────────────────────────────────────────────────────────────────
+  plan:
+    name: Plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      release: ${{ steps.plan.outputs.release }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      android_version_code: ${{ steps.plan.outputs.android_version_code }}
+      ios_version: ${{ steps.plan.outputs.ios_version }}
+      retention: ${{ steps.plan.outputs.release == 'true' && '7' || '3' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
+          node-version-file: .node-version
 
-      - name: Stamp package version from the release tag
-        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.event.inputs.version, 'v')
-        shell: bash
+      # Fails when a tag or the requested version differs from package.json,
+      # or when package.json and package-lock.json disagree.
+      - name: Work out the version
+        id: plan
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: node scripts/release/version.mjs plan
+
+      # Fails before anything is built if this version is already published, or
+      # its tag sits on another commit. (Drafts are checked again in the last
+      # job, which is allowed to see them.)
+      - name: Refuse to overwrite a published release or move a tag
+        if: steps.plan.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release/guard.mjs --tag "${{ steps.plan.outputs.tag }}" --sha "$GITHUB_SHA"
+
+      - name: Summary
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          RELEASE: ${{ steps.plan.outputs.release }}
+          CODE: ${{ steps.plan.outputs.android_version_code }}
         run: |
-          v="${{ github.event.inputs.version || github.ref_name }}"
-          npm version --no-git-tag-version "${v#v}"
+          {
+            if [ "$RELEASE" = "true" ]; then echo "### Release build of Schola $VERSION"; else echo "### Validation build of Schola $VERSION (nothing will be published)"; fi
+            echo "Android versionCode \`$CODE\` · commit \`${GITHUB_SHA:0:12}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ───────────────────────────────────────────────────────────────────────────
+  # 2. Type-check, test, and build the web app ONCE for every other job
+  # ───────────────────────────────────────────────────────────────────────────
+  checks:
+    name: Checks and web build
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
 
       - name: Install dependencies
         run: npm ci
 
       - name: Type-check
-        run: npx tsc --noEmit
+        run: npm run typecheck
 
-      - name: Build
-        run: npm run build:web
+      - name: Unit and screen tests
+        run: npm test
 
-      - name: Package PWA install bundles (Web / ChromeOS / iOS)
+      - name: Release-script and desktop-policy tests
+        run: npm run test:release
+
+      # Reported, not enforced: an advisory published overnight should not block
+      # an unrelated fix. Read the warning and decide.
+      - name: Known vulnerabilities in the packages that ship with the app
         run: |
-          mkdir -p bundles
-          ( cd dist && zip -qr ../bundles/schola-web.zip . )
-          printf 'Schola for ChromeOS\n\nOpen the live app in Chrome and choose "Install Schola" from the\naddress bar, or sideload the Android APK from this release.\n' > INSTALL-chromeos.txt
-          cp bundles/schola-web.zip bundles/schola-chromeos.zip
-          zip -qj bundles/schola-chromeos.zip INSTALL-chromeos.txt
-          printf 'Schola for iOS / iPadOS\n\nOpen the live app in Safari, then Share -> Add to Home Screen\nto install.\n' > INSTALL-ios.txt
-          cp bundles/schola-web.zip bundles/schola-ios-pwa.zip
-          zip -qj bundles/schola-ios-pwa.zip INSTALL-ios.txt
+          if ! npm audit --omit=dev --audit-level=high; then
+            echo "::warning::npm audit reports a high-severity advisory in a package that ships with the app. Review before releasing."
+          fi
 
-      - name: Upload PWA install bundles
-        uses: actions/upload-artifact@v4
-        with:
-          name: schola-pwa-bundles
-          path: bundles/*.zip
-          retention-days: 7
+      - name: Build the web app
+        run: npx vite build
 
-      - name: Upload web artifact
-        uses: actions/upload-artifact@v4
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests (start-up under every deployment path, offline use, main journeys)
+        run: npx playwright test --project=web --project=phone --trace off
+
+      - name: Keep the browser test report if a test failed
+        if: failure()
+        uses: actions/upload-artifact@v7
         with:
-          name: schola-web
+          name: browser-test-results
+          path: test-results/
+          retention-days: 3
+          if-no-files-found: ignore
+
+      - name: Package the web, ChromeOS and iOS web-app bundles
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          site="https://socrtwo.github.io/Schola/"
+          ( cd dist && zip -qr "../out/Schola-$VERSION-web.zip" . )
+
+          printf '%s\n' \
+            "Schola $VERSION for ChromeOS" "" \
+            "Easiest: open $site in Chrome and choose \"Install Schola\" from the address bar." \
+            "The app then opens in its own window and works without an internet connection." "" \
+            "This zip holds the same web app for hosting on your own web server (any static" \
+            "file server over https). It does not run by opening index.html from the disk." "" \
+            "Your records stay on the device, in that browser profile. Use Data & Backup" \
+            "inside the app to keep a copy elsewhere." > INSTALL-ChromeOS.txt
+          cp "out/Schola-$VERSION-web.zip" "out/Schola-$VERSION-chromeos.zip"
+          zip -qj "out/Schola-$VERSION-chromeos.zip" INSTALL-ChromeOS.txt
+
+          printf '%s\n' \
+            "Schola $VERSION for iPhone and iPad" "" \
+            "Open $site in Safari, press Share, then \"Add to Home Screen\"." \
+            "Open Schola from the Home Screen icon from then on: Safari may clear the" \
+            "records of a site that is only visited in a browser tab and not used for a while." "" \
+            "This zip holds the same web app for hosting on your own web server (any static" \
+            "file server over https). It does not run by opening index.html from the disk." "" \
+            "Your records stay on the device. Use Data & Backup inside the app to keep a copy elsewhere." > INSTALL-iOS.txt
+          cp "out/Schola-$VERSION-web.zip" "out/Schola-$VERSION-ios-pwa.zip"
+          zip -qj "out/Schola-$VERSION-ios-pwa.zip" INSTALL-iOS.txt
+          ls -l out
+
+      - name: Upload the built web app for the platform jobs
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-dist
           path: dist/
-          retention-days: 7
+          retention-days: ${{ needs.plan.outputs.retention }}
+          if-no-files-found: error
 
-  # ─────────────────────────────────────────────
-  # 2. Electron – Windows
-  # ─────────────────────────────────────────────
-  build-windows:
-    name: Build Windows (Electron)
-    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
-    runs-on: windows-latest
-    needs: build-web
-    environment: release
-    permissions:
-      id-token: write
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - name: Upload the web bundles
+        uses: actions/upload-artifact@v7
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: npm
+          name: schola-web-bundles
+          path: out/
+          retention-days: ${{ needs.plan.outputs.retention }}
+          compression-level: 0
+          if-no-files-found: error
 
-      - name: Stamp package version from the release tag
-        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.event.inputs.version, 'v')
-        shell: bash
-        run: |
-          v="${{ github.event.inputs.version || github.ref_name }}"
-          npm version --no-git-tag-version "${v#v}"
+  # ───────────────────────────────────────────────────────────────────────────
+  # 3. Windows – installer and portable program
+  # ───────────────────────────────────────────────────────────────────────────
+  windows:
+    name: Windows
+    needs: [plan, checks]
+    runs-on: windows-latest
+    timeout-minutes: 40
+    # Signing uses a federated Azure identity that is only valid inside the
+    # "release" environment. Validation builds never enter it.
+    environment: ${{ (needs.plan.outputs.release == 'true' && vars.AZURE_TENANT_ID != '') && 'release' || '' }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      SIGN: ${{ needs.plan.outputs.release == 'true' && vars.AZURE_TENANT_ID != '' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build web assets
-        run: npm run build:web
+      - name: Fetch the built web app
+        uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: dist
 
-      - name: Build Windows installer
-        run: npm run electron:build:win
+      - name: Build the installer and the portable program
+        run: npx electron-builder --win --publish never
+
+      - name: Start the packaged app and check it
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SCHOLA_ELECTRON_EXE: release/win-unpacked/Schola.exe
+        run: npx playwright test --project=electron --trace off
 
       - name: Azure login (OIDC, no stored secret)
-        if: vars.AZURE_TENANT_ID != ''
-        uses: azure/login@v2
+        if: env.SIGN == 'true'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-      - name: Sign Windows binaries with Azure Trusted Signing
-        if: vars.AZURE_TENANT_ID != ''
-        uses: azure/trusted-signing-action@v0.5.1
+
+      - name: Sign the installer and the portable program (Azure Artifact Signing)
+        if: env.SIGN == 'true'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
           endpoint: ${{ vars.TS_ENDPOINT }}
-          trusted-signing-account-name: ${{ vars.TS_ACCOUNT_NAME }}
+          signing-account-name: ${{ vars.TS_ACCOUNT_NAME }}
           certificate-profile-name: ${{ vars.TS_CERT_PROFILE }}
-          files-folder: release
+          files-folder: ${{ github.workspace }}\release
           files-folder-filter: exe
-          files-folder-recurse: true
+          files-folder-recurse: false
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
 
-      - name: Upload Windows artifacts
-        uses: actions/upload-artifact@v4
+      # The status in the release notes is read back from the files themselves.
+      - name: Measure the signatures and collect the files
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $names = @("Schola-Setup-$env:VERSION-x64.exe", "Schola-Portable-$env:VERSION-x64.exe")
+          New-Item -ItemType Directory -Force -Path out/signing | Out-Null
+          $allValid = $true
+          $subjects = @()
+          foreach ($name in $names) {
+            $path = Join-Path release $name
+            if (-not (Test-Path $path)) { throw "Expected $path, but electron-builder did not produce it." }
+            $sig = Get-AuthenticodeSignature -FilePath $path
+            Write-Host "$name -> $($sig.Status) $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -ne 'Valid') { $allValid = $false } else { $subjects += $sig.SignerCertificate.Subject }
+            Copy-Item $path out/
+          }
+          if ($allValid) {
+            $who = ($subjects | Select-Object -Unique) -join '; '
+            $status = "Signed (Authenticode, valid and timestamped). Signer: $who. The program inside the installer is not separately signed."
+          } else {
+            $status = "NOT signed. Windows SmartScreen will warn before running it (More info, then Run anyway)."
+          }
+          if ($env:SIGN -eq 'true' -and -not $allValid) { throw "Signing was configured for this release, but the files do not carry a valid signature." }
+          Set-Content -Path out/signing/windows.txt -Value $status -Encoding utf8
+          "**Windows:** $status" | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
         with:
           name: schola-windows
-          path: |
-            release/*.exe
-            release/*.msi
-          retention-days: 7
+          path: out/
+          retention-days: ${{ needs.plan.outputs.retention }}
+          compression-level: 0
+          if-no-files-found: error
 
-  # ─────────────────────────────────────────────
-  # 3. Electron – macOS
-  # ─────────────────────────────────────────────
-  build-macos:
-    name: Build macOS (Electron)
-    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+  # ───────────────────────────────────────────────────────────────────────────
+  # 4. macOS – universal disk image and zip
+  # ───────────────────────────────────────────────────────────────────────────
+  macos:
+    name: macOS
+    needs: [plan, checks]
     runs-on: macos-latest
-    needs: build-web
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      # No Apple Developer ID is configured for this project (see SIGNING.md),
+      # so do not let the build pick up whatever identity a runner might hold.
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .node-version
           cache: npm
-
-      - name: Stamp package version from the release tag
-        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.event.inputs.version, 'v')
-        shell: bash
-        run: |
-          v="${{ github.event.inputs.version || github.ref_name }}"
-          npm version --no-git-tag-version "${v#v}"
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build web assets
-        run: npm run build:web
+      - name: Fetch the built web app
+        uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: dist
 
-      - name: Build macOS app
-        run: npm run electron:build:mac
+      - name: Build the universal app, disk image and zip
+        run: npx electron-builder --mac --publish never
+
+      - name: Start the packaged app and check it
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Uncomment for signed releases:
-          # CSC_LINK: ${{ secrets.MAC_CERTS }}
-          # CSC_KEY_PASSWORD: ${{ secrets.MAC_CERTS_PASSWORD }}
-          # APPLE_ID: ${{ secrets.APPLE_ID }}
-          # APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          # APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          SCHOLA_ELECTRON_EXE: release/mac-universal/Schola.app/Contents/MacOS/Schola
+        run: npx playwright test --project=electron --trace off
 
-      - name: Upload macOS artifacts
-        uses: actions/upload-artifact@v4
+      - name: Measure the build and collect the files
+        run: |
+          set -euo pipefail
+          app="release/mac-universal/Schola.app"
+          archs="$(lipo -archs "$app/Contents/MacOS/Schola")"
+          echo "Architectures: $archs"
+          case "$archs" in *x86_64*arm64*|*arm64*x86_64*) ;; *) echo "::error::The app is not universal (found: $archs)."; exit 1 ;; esac
+
+          plist_version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
+          [ "$plist_version" = "$VERSION" ] || { echo "::error::The app says version $plist_version, expected $VERSION."; exit 1; }
+
+          info="$(codesign -dv --verbose=2 "$app" 2>&1 || true)"
+          echo "$info"
+          if printf '%s' "$info" | grep -q '^Authority=Developer ID Application'; then
+            who="$(printf '%s' "$info" | sed -n 's/^Authority=\(Developer ID Application.*\)$/\1/p' | head -n 1)"
+            if xcrun stapler validate "release/Schola-$VERSION-universal.dmg" >/dev/null 2>&1; then
+              status="Signed ($who) and notarized by Apple."
+            else
+              status="Signed ($who) but NOT notarized. macOS will still warn on first open."
+            fi
+          elif printf '%s' "$info" | grep -q 'Signature=adhoc'; then
+            status="NOT signed with an Apple Developer ID and not notarized (ad-hoc signature only). macOS blocks it on first open: Control-click the app, choose Open, then Open."
+          else
+            status="NOT signed and not notarized. macOS blocks it on first open: Control-click the app, choose Open, then Open."
+          fi
+
+          mkdir -p out/signing
+          cp "release/Schola-$VERSION-universal.dmg" "release/Schola-$VERSION-universal-mac.zip" out/
+          printf '%s\n' "$status" > out/signing/macos.txt
+          echo "**macOS** ($archs): $status" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
         with:
           name: schola-macos
-          path: |
-            release/*.dmg
-            release/*.zip
-          retention-days: 7
+          path: out/
+          retention-days: ${{ needs.plan.outputs.retention }}
+          compression-level: 0
+          if-no-files-found: error
 
-  # ─────────────────────────────────────────────
-  # 4. Electron – Linux
-  # ─────────────────────────────────────────────
-  build-linux:
-    name: Build Linux (Electron)
-    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    needs: build-web
+  # ───────────────────────────────────────────────────────────────────────────
+  # 5. Linux – AppImage, .deb and .rpm
+  # ───────────────────────────────────────────────────────────────────────────
+  linux:
+    name: Linux
+    needs: [plan, checks]
+    # Pinned on purpose. The packaging tools bundled with electron-builder 26
+    # work with the rpm 4 here and with the rpm 6 of Ubuntu 26.04 (tested), but
+    # a release should not change its toolchain because a label moved.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .node-version
           cache: npm
 
-      - name: Stamp package version from the release tag
-        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.event.inputs.version, 'v')
-        shell: bash
+      - name: Install packaging and display tools
         run: |
-          v="${{ github.event.inputs.version || github.ref_name }}"
-          npm version --no-git-tag-version "${v#v}"
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends rpm xvfb
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build web assets
-        run: npm run build:web
+      - name: Fetch the built web app
+        uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: dist
 
-      - name: Build Linux packages
-        run: npm run electron:build:linux
+      - name: Build the AppImage, .deb and .rpm
+        run: npx electron-builder --linux --publish never
+
+      - name: Start the packaged app and check it
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SCHOLA_ELECTRON_EXE: release/linux-unpacked/schola
+        run: xvfb-run -a npx playwright test --project=electron --trace off
 
-      - name: Upload Linux artifacts
-        uses: actions/upload-artifact@v4
+      - name: Inspect the packages
+        run: |
+          set -euo pipefail
+          rpm="release/schola-$VERSION.x86_64.rpm"
+          deb="release/schola_${VERSION}_amd64.deb"
+          appimage="release/Schola-$VERSION-x86_64.AppImage"
+
+          rpm --version
+          rpm -qip "$rpm"
+          [ "$(rpm -qp --qf '%{NAME} %{VERSION} %{ARCH}' "$rpm")" = "schola $VERSION x86_64" ] || { echo "::error::The .rpm does not describe itself as schola $VERSION x86_64."; exit 1; }
+          # Format 4 packages install on every current RPM distribution; rpm 6 would otherwise write format 6.
+          [ "$(head -c 5 "$rpm" | od -An -tx1 | tr -d ' \n')" = "edabeedb03" ] || { echo "::error::The .rpm is not an RPM format 3/4 package."; exit 1; }
+          rpm -K "$rpm"
+          rpm -qlp "$rpm" | grep -qx '/usr/share/applications/schola.desktop' || { echo "::error::The .rpm has no desktop entry."; exit 1; }
+
+          dpkg-deb --info "$deb"
+          [ "$(dpkg-deb -f "$deb" Package Version Architecture | tr '\n' ' ')" = "Package: schola Version: $VERSION Architecture: amd64 " ] || { echo "::error::The .deb does not describe itself as schola $VERSION amd64."; exit 1; }
+
+          [ -x "$appimage" ] || { echo "::error::The AppImage is not executable."; exit 1; }
+
+      - name: Install the .deb on this machine
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y "./release/schola_${VERSION}_amd64.deb"
+          test -x /opt/Schola/schola
+          test -f /usr/share/applications/schola.desktop
+          dpkg -s schola | grep -q "^Version: $VERSION$"
+
+      # The .rpm is not GPG-signed. rpm 6 (Fedora 43 and later) refuses unsigned
+      # packages unless told otherwise, so the documented install command uses
+      # --nogpgcheck. This step proves that command works on current Fedora and
+      # reports whether the plain command does.
+      - name: Install the .rpm on Fedora
+        run: |
+          set -euo pipefail
+          rpm="/pkg/schola-$VERSION.x86_64.rpm"
+          for _ in 1 2 3; do docker pull -q fedora:latest && break; sleep 15; done
+          # For information only: does the plain command work on this Fedora?
+          if docker run --rm -v "$PWD/release:/pkg:ro" fedora:latest dnf install -y -q "$rpm" > plain.log 2>&1; then
+            echo "::notice::Current Fedora accepts the unsigned .rpm with a plain 'dnf install'."
+          else
+            echo "::notice::Current Fedora refuses the unsigned .rpm without --nogpgcheck (expected with rpm 6)."
+            tail -n 5 plain.log
+          fi
+          # The documented command must work.
+          docker run --rm -v "$PWD/release:/pkg:ro" fedora:latest bash -euc "
+            . /etc/os-release; echo \"\$PRETTY_NAME, \$(rpm --version)\"
+            dnf install -y -q --nogpgcheck $rpm
+            rpm -q schola
+            test -x /opt/Schola/schola
+            test -f /usr/share/applications/schola.desktop
+          "
+
+      - name: Collect the files
+        run: |
+          set -euo pipefail
+          mkdir -p out/signing
+          cp "release/Schola-$VERSION-x86_64.AppImage" "release/schola_${VERSION}_amd64.deb" "release/schola-$VERSION.x86_64.rpm" out/
+          status="Not signed (no GPG signature). Check the download against SHA256SUMS.txt. Fedora 43 and later need \`sudo dnf install --nogpgcheck ./schola-$VERSION.x86_64.rpm\`."
+          printf '%s\n' "$status" > out/signing/linux.txt
+          echo "**Linux:** $status" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
         with:
           name: schola-linux
-          path: |
-            release/*.AppImage
-            release/*.deb
-            release/*.rpm
-          retention-days: 7
+          path: out/
+          retention-days: ${{ needs.plan.outputs.retention }}
+          compression-level: 0
+          if-no-files-found: error
 
-  # ─────────────────────────────────────────────
-  # 5. Android (Capacitor)
-  # ─────────────────────────────────────────────
-  build-android:
-    name: Build Android (Capacitor)
-    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    needs: build-web
+  # ───────────────────────────────────────────────────────────────────────────
+  # 6. Android – APK
+  # ───────────────────────────────────────────────────────────────────────────
+  android:
+    name: Android
+    needs: [plan, checks]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    outputs:
+      mode: ${{ steps.signing.outputs.mode }}
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      VERSION_CODE: ${{ needs.plan.outputs.android_version_code }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      # Decided first, so a release without its key fails in seconds rather
+      # than after a full build – and never falls back to a debug build.
+      - name: Decide how the APK will be signed
+        id: signing
+        env:
+          HAVE_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          RELEASE: ${{ needs.plan.outputs.release }}
+          ALLOW_TEST_KEY: ${{ inputs.allow_android_test_key }}
+        run: |
+          if [ "$HAVE_KEYSTORE" = "true" ]; then
+            mode=release
+            echo "The release keystore is available: the APK will be signed with the release key."
+          elif [ "$RELEASE" != "true" ]; then
+            mode=test-key
+            echo "::notice::No release keystore is available to this run (normal for pull requests from forks). The APK is built for validation and signed with a throwaway key."
+          elif [ "$ALLOW_TEST_KEY" = "true" ]; then
+            mode=test-key
+            echo "::warning::RELEASING WITHOUT THE ANDROID RELEASE KEY, as requested. The APK will be signed with a throwaway key and named accordingly. It cannot update an earlier install and cannot be updated later."
+          else
+            echo "::error::The Android release keystore (secret ANDROID_KEYSTORE_BASE64) is not available, so a release APK cannot be signed. Add the signing secrets (SIGNING.md) and run again. To release anyway with a clearly labelled test-key APK, start the run by hand and tick 'allow_android_test_key'."
+            exit 1
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v7
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .node-version
           cache: npm
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          # The action's default package list includes the legacy "tools"
-          # package, which Google removed from the SDK repository; sdkmanager
-          # now exits 1 on it. Request only what Capacitor 6 needs.
+          # Only what Capacitor 6 needs. The action's default list includes the
+          # legacy "tools" package, which Google removed; sdkmanager fails on it.
           packages: platform-tools platforms;android-34 build-tools;34.0.0
-
-      - name: Stamp package version from the release tag
-        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.event.inputs.version, 'v')
-        shell: bash
-        run: |
-          v="${{ github.event.inputs.version || github.ref_name }}"
-          npm version --no-git-tag-version "${v#v}"
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build web assets
-        run: npm run build:web
+      - name: Fetch the built web app
+        uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: dist
 
-      - name: Add Capacitor Android platform (if not already present)
+      - name: Generate the Android project and give it this version
         run: |
-          if [ ! -d "android" ]; then
-            npx cap add android
-          fi
+          set -euo pipefail
+          [ -d android ] || npx cap add android
+          npx cap sync android
+          node scripts/release/version.mjs stamp-native
+          grep -nE '^\s*(versionCode|versionName)\s' android/app/build.gradle
 
-      - name: Sync Capacitor
-        run: npx cap sync android
-
-      # A release build needs the signing keystore. Without it the job falls back
-      # to the debug build it has always produced.
-      - name: Build Android APK
+      - name: Build the production APK
         working-directory: android
-        env:
-          HAVE_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
-        run: |
-          if [ "$HAVE_KEYSTORE" = "true" ] && ./gradlew assembleRelease; then
-            echo "APK_VARIANT=release" >> "$GITHUB_ENV"
-          else
-            if [ "$HAVE_KEYSTORE" = "true" ]; then
-              echo "::warning::assembleRelease failed; shipping the debug variant, signed with the release key."
-            fi
-            ./gradlew assembleDebug
-            echo "APK_VARIANT=debug" >> "$GITHUB_ENV"
-          fi
+        run: ./gradlew assembleRelease --no-daemon
 
-      - name: Sign the APK and name it by version
+      - name: Sign the APK and read the signature back
         env:
+          ANDROID_SIGNING_MODE: ${{ steps.signing.outputs.mode }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          # Optional pin: when this variable is set, any other signing key is refused.
+          ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+          SIGNING_STATUS_FILE: out/signing/android.txt
         run: |
-          v=$(node -p "require('./package.json').version")
-          suffix=""
-          if [ "$APK_VARIANT" = "debug" ]; then suffix="-debug"; fi
-          apk="$(find "android/app/build/outputs/apk/$APK_VARIANT" -name '*.apk' | head -n 1)"
-          bash .github/scripts/sign-android-apk.sh "$apk" "out/Schola-$v-android$suffix.apk"
+          set -euo pipefail
+          apk="$(find android/app/build/outputs/apk/release -name '*.apk' | head -n 1)"
+          [ -n "$apk" ] || { echo "::error::Gradle did not produce a release APK."; exit 1; }
+          name="$(node -e "import('./scripts/release/artifacts.mjs').then(m => console.log(m.androidAssetName(process.env.VERSION, process.env.ANDROID_SIGNING_MODE)))")"
+          bash .github/scripts/sign-android-apk.sh "$apk" "out/$name"
 
-      - name: Upload Android APK
-        uses: actions/upload-artifact@v4
+      - name: Check the identity and version inside the APK
+        run: |
+          set -euo pipefail
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          apk="$(find out -maxdepth 1 -name '*.apk' | head -n 1)"
+          badging="$("$tools/aapt2" dump badging "$apk")"
+          printf '%s\n' "$badging" | head -n 1
+          printf '%s\n' "$badging" | grep -q "^package: name='com.scholaapp.schola' versionCode='$VERSION_CODE' versionName='$VERSION'" \
+            || { echo "::error::The APK is not com.scholaapp.schola $VERSION (versionCode $VERSION_CODE). A lower versionCode could not update an existing install."; exit 1; }
+          if printf '%s\n' "$badging" | grep -q '^application-debuggable'; then
+            echo "::error::The APK is a debuggable build. Debug builds are never shipped."; exit 1
+          fi
+          "$tools/apksigner" verify --verbose "$apk" | head -n 8
+
+      - name: Upload
+        uses: actions/upload-artifact@v7
         with:
           name: schola-android
-          path: out/*.apk
-          retention-days: 7
+          path: out/
+          retention-days: ${{ needs.plan.outputs.retention }}
+          compression-level: 0
+          if-no-files-found: error
 
-  # ─────────────────────────────────────────────
-  # 6. iOS (Capacitor) – requires macOS runner
-  # ─────────────────────────────────────────────
-  build-ios:
-    name: Build iOS (Capacitor)
-    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+  # ───────────────────────────────────────────────────────────────────────────
+  # 7. iOS – simulator build (no Apple Developer account is configured)
+  # ───────────────────────────────────────────────────────────────────────────
+  ios:
+    name: iOS (simulator)
+    needs: [plan, checks]
     runs-on: macos-latest
-    needs: build-web
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      IOS_VERSION: ${{ needs.plan.outputs.ios_version }}
+      VERSION_CODE: ${{ needs.plan.outputs.android_version_code }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version-file: .node-version
           cache: npm
-
-      - name: Stamp package version from the release tag
-        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.event.inputs.version, 'v')
-        shell: bash
-        run: |
-          v="${{ github.event.inputs.version || github.ref_name }}"
-          npm version --no-git-tag-version "${v#v}"
 
       - name: Install dependencies
         run: npm ci
 
-      - name: Build web assets
-        run: npm run build:web
+      - name: Fetch the built web app
+        uses: actions/download-artifact@v8
+        with:
+          name: web-dist
+          path: dist
 
-      - name: Add Capacitor iOS platform (if not already present)
+      - name: Generate the iOS project and give it this version
         run: |
-          if [ ! -d "ios" ]; then
-            npx cap add ios
-          fi
+          set -euo pipefail
+          [ -d ios ] || npx cap add ios
+          npx cap sync ios
+          node scripts/release/version.mjs stamp-native
+          grep -nE 'MARKETING_VERSION|CURRENT_PROJECT_VERSION' ios/App/App.xcodeproj/project.pbxproj
 
-      - name: Sync Capacitor
-        run: npx cap sync ios
-
-      - name: Install CocoaPods dependencies
-        working-directory: ios/App
-        run: pod install
-
-      - name: Build iOS (simulator – no signing required)
+      - name: Build for the simulator (no signing)
         run: |
-          # Pick the first available iPhone simulator dynamically
-          SIM_ID=$(xcrun simctl list devices available -j | python3 -c "
-          import json, sys
-          data = json.load(sys.stdin)
-          for devices in data['devices'].values():
-              for d in devices:
-                  if 'iPhone' in d['name'] and d['isAvailable']:
-                      print(d['udid'])
-                      sys.exit(0)
-          sys.exit(1)
-          ")
-          echo "Using simulator: $SIM_ID"
+          set -euo pipefail
           xcodebuild \
             -workspace ios/App/App.xcworkspace \
             -scheme App \
             -sdk iphonesimulator \
             -configuration Debug \
-            -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ios \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
             build
 
-      - name: Package simulator app bundle
+      - name: Check the version and package the app
         run: |
-          v=$(node -p "require('./package.json').version")
-          app=$(find ~/Library/Developer/Xcode/DerivedData -type d -path "*/Build/Products/Debug-iphonesimulator/App.app" | head -n 1)
-          test -n "$app" || { echo "App.app not found" >&2; exit 1; }
-          mkdir -p out
-          ditto -c -k --keepParent "$app" "out/Schola-$v-ios-simulator.zip"
-          ls -l out
+          set -euo pipefail
+          app="build/ios/Build/Products/Debug-iphonesimulator/App.app"
+          test -d "$app" || { echo "::error::App.app was not built."; exit 1; }
+          short="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")"
+          build="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")"
+          echo "CFBundleShortVersionString=$short CFBundleVersion=$build"
+          if [ "$short" != "$IOS_VERSION" ] || [ "$build" != "$VERSION_CODE" ]; then
+            echo "::error::The app says $short ($build), expected $IOS_VERSION ($VERSION_CODE)."; exit 1
+          fi
+          mkdir -p out/signing
+          ditto -c -k --keepParent "$app" "out/Schola-$VERSION-ios-simulator.zip"
+          status="Simulator build only: not signed, and it cannot be installed on a real iPhone or iPad. Use the web app on those (see the iOS web-app bundle)."
+          printf '%s\n' "$status" > out/signing/ios.txt
+          echo "**iOS:** $status" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload iOS simulator build
-        uses: actions/upload-artifact@v4
+      - name: Upload
+        uses: actions/upload-artifact@v7
         with:
           name: schola-ios
-          path: out/*.zip
-          retention-days: 7
+          path: out/
+          retention-days: ${{ needs.plan.outputs.retention }}
+          compression-level: 0
+          if-no-files-found: error
 
-  # ─────────────────────────────────────────────
-  # 7. Create GitHub Release (on version tags)
-  # ─────────────────────────────────────────────
+  # ───────────────────────────────────────────────────────────────────────────
+  # 8. The only job that touches GitHub Releases
+  # ───────────────────────────────────────────────────────────────────────────
   release:
-    name: Create Release
-    runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.version != ''
-    needs: [build-web, build-windows, build-macos, build-linux, build-android, build-ios]
+    name: Draft release
+    needs: [plan, checks, windows, macos, linux, android, ios]
+    if: needs.plan.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
-      contents: write
-      actions: write
+      contents: write   # create or update the draft release
+      actions: write    # start the Pages deployment after publishing; remove this run's duplicate artifacts
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+      ANDROID_MODE: ${{ needs.android.outputs.mode }}
+      PUBLISH: ${{ inputs.publish == true || (github.ref_type == 'tag' && vars.RELEASE_AUTO_PUBLISH == 'true') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Download all artifacts
-        uses: actions/download-artifact@v4
+      - uses: actions/setup-node@v7
         with:
-          path: artifacts/
+          node-version-file: .node-version
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+      - name: Download every platform's files
+        uses: actions/download-artifact@v8
         with:
-          tag_name: ${{ github.event.inputs.version || github.ref_name }}
-          # Only packaged installers/bundles — NOT artifacts/**/*: the
-          # schola-web artifact is the raw dist/ tree (hundreds of loose
-          # files, duplicate names) and globbing it broke asset metadata
-          # updates, leaving v1.3.4 stuck as an unpublished draft.
-          files: |
-            artifacts/schola-pwa-bundles/*.zip
-            artifacts/schola-windows/*
-            artifacts/schola-macos/*
-            artifacts/schola-linux/*
-            artifacts/schola-android/*
-            artifacts/schola-ios/*
-          generate_release_notes: true
-          fail_on_unmatched_files: false
+          pattern: schola-*
+          path: release-assets
+          merge-multiple: true
 
-      - name: Redeploy GitHub Pages with the new release
+      - name: Gather the measured signing status of each platform
+        run: |
+          set -euo pipefail
+          node -e "
+            const fs = require('fs');
+            const dir = 'release-assets/signing';
+            const out = {};
+            for (const f of fs.existsSync(dir) ? fs.readdirSync(dir) : []) {
+              out[f.replace(/\.txt$/, '')] = fs.readFileSync(dir + '/' + f, 'utf8').replace(/^\uFEFF/, '').trim();
+            }
+            fs.writeFileSync('signing.json', JSON.stringify(out, null, 2));
+            console.log(out);
+          "
+          rm -rf release-assets/signing
+
+      # Every expected file must be present, be the right kind of file and be
+      # named for this version; anything unexpected is an error too.
+      - name: Check that the release is complete
+        run: |
+          set -euo pipefail
+          android=()
+          [ "$ANDROID_MODE" = "test-key" ] && android=(--android test-key)
+          node scripts/release/artifacts.mjs verify --dir release-assets --version "$VERSION" "${android[@]}"
+          node scripts/release/artifacts.mjs checksums --dir release-assets
+          ( cd release-assets && sha256sum -c SHA256SUMS.txt )
+
+      - name: Write the release notes
+        run: |
+          set -euo pipefail
+          android=()
+          [ "$ANDROID_MODE" = "test-key" ] && android=(--android test-key)
+          node scripts/release/notes.mjs --version "$VERSION" --dir release-assets --signing signing.json "${android[@]}" --out notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+
+      # Checked again here because only a token that may write can see drafts.
+      - name: Refuse to overwrite a published release or move a tag
+        id: guard
+        run: node scripts/release/guard.mjs --tag "$TAG" --sha "$GITHUB_SHA"
+
+      - name: Create the draft release
+        if: steps.guard.outputs.action == 'create-draft'
+        run: |
+          set -euo pipefail
+          flags=(--draft --title "Schola $VERSION" --notes-file notes.md --target "$GITHUB_SHA")
+          [ "$PRERELEASE" = "true" ] && flags+=(--prerelease)
+          gh release create "$TAG" "${flags[@]}" release-assets/*
+
+      - name: Replace the contents of the existing draft
+        if: steps.guard.outputs.action == 'update-draft'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run pages.yml --ref main
+          RELEASE_ID: ${{ steps.guard.outputs.release_id }}
+        run: |
+          set -euo pipefail
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" \
+            -f tag_name="$TAG" -f target_commitish="$GITHUB_SHA" -f name="Schola $VERSION" \
+            -F body=@notes.md -F draft=true -F prerelease="$PRERELEASE" --jq '.html_url'
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" --jq '.[].id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
+          done
+          gh release upload "$TAG" release-assets/* --clobber
+
+      - name: Confirm what the draft holds
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" --json isDraft,name,url,assets \
+            --jq '"\(.name) – draft: \(.isDraft) – \(.url)", (.assets[] | "  \(.name)  \(.size) bytes  \(.state)")' | tee listing.txt
+          expected="$(find release-assets -maxdepth 1 -type f | wc -l)"
+          uploaded="$(grep -c ' uploaded$' listing.txt || true)"
+          [ "$uploaded" = "$expected" ] || { echo "::error::The release holds $uploaded complete files; $expected were expected."; exit 1; }
+          url="$(gh release view "$TAG" --json url --jq .url)"
+          {
+            echo ""
+            echo "### Draft release ready for review"
+            echo "$url"
+            echo ""
+            echo "Nothing is public yet. Review the files and notes, then press **Publish release** (see docs/RELEASING.md)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish (only when asked to)
+        if: env.PUBLISH == 'true'
+        run: |
+          set -euo pipefail
+          if [ "$ANDROID_MODE" = "test-key" ]; then
+            echo "::error::Not publishing automatically: the Android APK is signed with a throwaway test key. The draft is ready; publish it by hand if that is really intended."
+            exit 1
+          fi
+          gh release edit "$TAG" --draft=false
+          # A release published by this workflow does not trigger other workflows, so ask for the site rebuild directly.
+          gh workflow run pages.yml --ref main
+
+      # The files now live on the release; keeping a second copy as run artifacts only uses storage.
+      - name: Remove this run's duplicate copies of the installers
+        if: success()
+        continue-on-error: true
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.name | startswith("schola-")) | .id' \
+          | while read -r id; do gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id" && echo "removed artifact $id"; done

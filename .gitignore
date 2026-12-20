@@ -1,13 +1,19 @@
 # Dependencies
 node_modules/
 
-# Build outputs
-dist/
-release/
+# Build outputs (anchored to the repository root: scripts/release/ is source code)
+/dist/
+/release/
+/release-assets/
+/out/
 
 # Capacitor generated (re-generate with: npx cap add android/ios)
-android/
-ios/
+/android/
+/ios/
+
+# Test output
+/test-results/
+/playwright-report/
 
 # Electron cache
 .electron-builder/
