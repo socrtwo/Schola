@@ -105,7 +105,7 @@
 
   /* Low-emphasis button, e.g. an action inside a table row. */
   .btn-ghost {
-    @apply inline-flex items-center justify-center gap-1.5 min-h-[40px]
+    @apply inline-flex items-center justify-center gap-1.5 min-h-[44px]
            text-blue-800 px-3 py-1.5 rounded-lg font-semibold underline-offset-2
            hover:bg-blue-50 hover:underline transition-colors
            focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300
@@ -143,11 +143,11 @@
   }
 
   .table-header {
-    @apply text-left text-xs font-semibold text-gray-700 uppercase tracking-wider px-4 py-3;
+    @apply text-left text-sm font-semibold text-gray-700 uppercase tracking-wider px-4 py-3;
   }
 
   .table-cell {
-    @apply px-4 py-3 text-sm text-gray-900;
+    @apply px-4 py-3 text-base text-gray-900;
   }
 
   .badge {
