@@ -138,7 +138,7 @@ admin-users --no-verify-jwt`).
     tell you the settings).
 13. **Recommended: password reset links that work on any device.** As
     installed, a password reset link only works in the same web browser where
-    "Forgot password" was chosen. Many people ask on a computer and open the
+    **Forgot password?** was chosen. Many people ask on a computer and open the
     email on a phone, so change the email: open **Authentication → Emails →
     Templates → Reset Password** and change the link to:
     ```
@@ -168,59 +168,146 @@ admin-users --no-verify-jwt`).
 
     The public key is safe to use in Schola: it is public by design and only
     lets people do what the database rules allow.
-16. In Schola's setup wizard, choose **Supabase (online, for several people)**,
-    paste the Project URL and the public key, and choose **Test connection**.
-    - "Connected. Schola's tables are installed..." means all is well.
+16. Which way you connect depends on whether Schola already holds the
+    school's records:
+    - **A new school** (nothing entered in Schola yet): use the setup wizard,
+      below. On a device where Schola has no records yet, Schola says "This
+      school hasn't finished setting up yet": choose **Finish setting up
+      (staff)**.
+    - **Schola already holds the school's records** on this device: do not use
+      the wizard (it will not offer to move them). Go to **Part 6b** instead.
+17. In the setup wizard choose **Guide me step by step**. On the step "Where to
+    keep the school's records" choose **Supabase (online, several staff, public
+    online registration)**, paste the Project URL into **Project URL** and the
+    public key into **Anon public key**, and choose **Test connection**.
+    - "Connected. Schola's tables are installed. Next, create the first
+      administrator account." means all is well.
     - "...does not have Schola's tables yet..." means Part 2 is not done (or
       a newer Schola needs newer tables: see Part 11).
     - "...may be paused..." means the project is paused (Part 9).
     - "Supabase did not accept the key..." means the key was not copied
       completely, or belongs to another project.
+18. Choose **Next**. Schola saves this choice on this device and restarts with
+    Supabase. Your answers so far are kept and the setup carries on there.
 
 ## Part 6. The first administrator
 
-17. Do this right after installing. In the setup wizard choose **Create the
-    first administrator** and enter your name, email address and a password.
-    This works only while the school has no administrator.
-18. If "Confirm email" is on, Schola tells you to check your email. Click the
-    link in the email, then sign in to Schola with the email address and
-    password you chose. Your first sign-in makes you the administrator.
-19. Then turn off public sign-ups: **Authentication → Sign In / Providers →
+Until someone signs in, Supabase shows nobody any of the school's data, so
+nothing about the school can be saved before the administrator account exists.
+The wizard asks for it before it saves anything.
+
+19. Do this right after installing. Carry on through the wizard (your school's
+    name, terms, numbers, registration, kinds) to the step **The first
+    administrator**. Enter **Your name**, **Email address**, **Password** and
+    **Type the password again**, and choose **Create the administrator
+    account**. This works only while the school has no administrator. If it
+    already has one, Schola says so and offers **Sign in instead**: sign in
+    with that administrator account and the setup carries on.
+20. If "Confirm email" is on, Schola says that Supabase has sent an email to
+    confirm the address. Click the link in the email. Then go back to the
+    window where you were setting up, choose **Sign in instead**, and sign in
+    with the email address and password you chose. Your first sign-in makes
+    you the administrator, and the setup carries on with your answers.
+21. Choose **Next** through the remaining steps and **Finish setup**. Everything
+    is saved as you.
+22. Then turn off public sign-ups: **Authentication → Sign In / Providers →
     "Allow new users to sign up"** off. Administrators can still add staff
     through Schola. (A login made by signing up has no access to any of
     Schola's data, but turning sign-ups off keeps the list of logins tidy.)
 
+## Part 6b. Moving records you already have into Supabase
+
+If the school has been using Schola in this web browser (or on this device)
+and you now want everything online, Schola copies the records for you. The
+records where they are now are only read, never changed or removed.
+
+23. Do Parts 1 to 4 first (Part 3 too, so you can add the staff afterwards).
+    Do **not** run the setup wizard in the new project: the move brings the
+    school's settings along.
+24. On the device that has the records, open **Data & storage** (if Schola
+    asks you to sign in, sign in as an administrator). Under **Backups** choose **Download a backup
+    file** and keep the file somewhere safe, just in case.
+25. Under **Move the data somewhere else**, at **Where should Schola keep the
+    data?**, choose **Supabase (online, for several people)**. Enter the
+    Project URL in **Project address (URL)** and the public key in **Public
+    (anon) key**, and choose **Test the connection**.
+26. Under **Your administrator account in that project**:
+    - In a new project, Schola chooses **The project is new: create its first
+      administrator account now**. Enter **Your name**, **Email address**,
+      **Password** and **Type the password again**.
+    - If the project already has an administrator, choose **Sign in with an
+      administrator account that already exists in that project** and enter
+      that account's **Email address** and **Password**.
+
+    Supabase checks who is signed in, so Schola signs in to the project with
+    this account to copy the records. The password is used only for this and
+    is not kept.
+27. Choose **Move the data…**, read the message, and choose **Copy, check and
+    switch**. Keep the window open. Schola copies every record and attached
+    file, reads everything back to check it, and only then switches over and
+    reloads ("Moved and checked"). If anything goes wrong, Schola says so and
+    nothing is switched.
+    - If the project already holds Schola data, Schola asks **Replace the data
+      that is already there?** Choose **Replace it with this data** only if
+      you are sure that data does not matter.
+    - If "Confirm email" is on and you created the first administrator here,
+      Schola stops and says to confirm the address. Click the link in the
+      email, then choose **Move the data…** again, this time with **Sign in
+      with an administrator account that already exists in that project**.
+28. **Staff accounts are not copied.** Online, each person signs in with their
+    own account, so the accounts (and sign-in lock passwords) from the device
+    are left behind. After the move, add the other staff on the **Users &
+    roles** page (Part 7).
+29. Other computers, tablets and phones: see Part 7, step 33.
+
 ## Part 7. Staff members and volunteers
 
-20. In Schola, add each staff member or volunteer with their name, email
-    address and roles. Schola emails them an invitation; the link lets them
-    choose their password. (Or give them a starting password in person and ask
-    them to change it after signing in.)
-21. Give each person only the roles they need. The roles decide what the
+30. In Schola, open **Users & roles** and choose **Add a person**. Enter their
+    **Name** and **Email address**, tick their roles, and choose **Add this
+    person**. If you leave **First password (optional)** empty, Supabase emails
+    them a link to choose their own password. (Or give them a first password in
+    person and ask them to change it after signing in.)
+31. Give each person only the roles they need. The roles decide what the
     database lets them see and change.
-22. When someone leaves, turn their account off in Schola. Their past work
-    stays in the records. The last active administrator cannot be turned off,
-    lose the administrator role or be removed, so the school can never lock
-    itself out.
+32. When someone leaves, choose **Deactivate** next to their name. Their past
+    work stays in the records. The last active administrator cannot be
+    deactivated, lose the administrator role or be removed, so the school can
+    never lock itself out.
+33. **On each person's computer, tablet or phone**, the first time: open
+    Schola. A device with no records of its own says "This school hasn't
+    finished setting up yet": choose **Finish setting up (staff)** to open the
+    setup wizard. Choose **Guide me step by step**, then **Supabase (online,
+    several staff, public online registration)**, enter the same **Project URL** and
+    **Anon public key**, and choose **Next**. Schola restarts, says **This
+    school is already set up**, and offers **Sign in**: the person signs in
+    with their own account. (If a device already holds Schola records of its
+    own, ask for help instead: moving them there would replace the online
+    records.)
 
 ## Part 8. Backups
 
-23. Use Schola's own backup command regularly (for example every week, and
-    before big changes such as the start of registration) and keep the backup
-    files somewhere safe, away from the computer.
-24. Supabase's own backups depend on the plan. Check what your plan includes;
+34. Make a backup regularly (for example every week, and before big changes
+    such as the start of registration): in **Data & storage**, under
+    **Backups**, choose **Download a backup file**. Keep the files somewhere
+    safe, away from the computer.
+35. Supabase's own backups depend on the plan. Check what your plan includes;
     on the free plan, do not count on any.
-25. Restoring a backup replaces the school's data. Ask for help before you
-    restore.
+36. Restoring a backup replaces the school's data. Ask for help before you
+    restore. Under **Restore from a backup file** choose the file at **Backup
+    file**, then **Restore this backup…** and **Replace everything**. Schola
+    reads everything back to check it; if anything goes wrong, the data from
+    before is put back. Online, **staff accounts are not restored**: each
+    person keeps their own account, so the accounts stay as they are. A backup
+    made on a device (or before the move) can be restored online the same way.
 
 ## Part 9. "Schola cannot reach its Supabase database"
 
 If Schola says the project **may be paused**:
 
-26. Sign in at supabase.com, open the project, and choose **Restore project**.
+37. Sign in at supabase.com, open the project, and choose **Restore project**.
     It takes a few minutes. The data is kept, but Supabase does not keep
     paused free projects forever: read the notice on the project page.
-27. Try again in Schola. Nothing was saved while the project was paused, so
+38. Try again in Schola. Nothing was saved while the project was paused, so
     redo the last change if needed.
 
 If it says it **cannot reach** the database, check the internet connection.
@@ -270,11 +357,11 @@ If it says your **sign-in has expired**, sign in again.
 
 ## Part 11. Updating Schola later
 
-28. When a new Schola release adds files to `supabase/migrations`, run only
+39. When a new Schola release adds files to `supabase/migrations`, run only
     the **new** files, in name order, in the SQL Editor (or run `supabase db
     push`). Do not run `schola-install.sql` again: it is for new projects
     only (it stops with "already exists" and changes nothing).
-29. If the release changed `supabase/functions/admin-users`, deploy the
+40. If the release changed `supabase/functions/admin-users`, deploy the
     function again (Part 3).
 
 ---
@@ -301,4 +388,7 @@ If it says your **sign-in has expired**, sign in again.
   the generated files must not be edited by hand.
 - **Tests.** `bash tests/supabase/run-db-tests.sh` runs all of this SQL
   against a temporary local PostgreSQL (and PostgREST, if `POSTGREST_BIN` is
-  set). It never touches a real Supabase project.
+  set), including moving the demonstration school into the database, restoring
+  a backup there (and its rollback), and backing it up again. Supabase's
+  sign-in and file storage services are stood in for by the tests. It never
+  touches a real Supabase project.

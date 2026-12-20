@@ -223,11 +223,11 @@ describe('setup wizard, first run in the online mode (nobody signed in yet)', ()
     expect(store.refusedWrites).toEqual([]);
   });
 
-  it('when the school is already set up, only offers to sign in', async () => {
+  it('when the school is already set up (say, on a new device), only offers to sign in', async () => {
     renderOnline('ready');
-    expect(await screen.findByText('Only an administrator can run the setup')).toBeTruthy();
-    expect(screen.getByText(/Example Learning is already set up/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/signin?next=%2Fsetup');
+    expect(await screen.findByText('This school is already set up')).toBeTruthy();
+    expect(screen.getByText(/Example Learning is already set up here\. Sign in with your own account/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/signin');
     expect(screen.queryByRole('button', { name: /Guide me step by step/ })).toBeNull();
   });
 

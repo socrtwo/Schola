@@ -34,7 +34,7 @@ import { ErrorSummary } from '../admin/settings/fields';
 import { now, reloadApp, today } from './appEnv';
 import { finishSetup, writeManualSetup, type FinishResult } from './commit';
 import { ProfileStep, StartStep, StorageStep } from './steps/BasicsSteps';
-import { AdminStep, adminSituation, DataStep, SIGN_IN_FOR_SETUP, SummaryStep, type ChosenBackup } from './steps/FinishSteps';
+import { AdminStep, adminSituation, DataStep, SummaryStep, type ChosenBackup } from './steps/FinishSteps';
 import { KindsStep, NumberingStep, RegistrationStep, TermsStep } from './steps/ProgramSteps';
 import type { DraftUpdate, WizardContext } from './steps/types';
 import {
@@ -78,12 +78,12 @@ function useHasSchoolData(store: DataStore, userId: string | null, anonymousOnli
   return has;
 }
 
-function SignInToSetUp({ title, children }: { title: string; children: ReactNode }) {
+function SignInToSetUp({ title, tone = 'warning', children }: { title: string; tone?: 'warning' | 'info'; children: ReactNode }) {
   return (
     <Frame>
-      <Notice tone="warning" title={title}>{children}</Notice>
+      <Notice tone={tone} title={title}>{children}</Notice>
       <div className="flex flex-wrap gap-3">
-        <Link to={SIGN_IN_FOR_SETUP} className="btn-xl-primary">Sign in</Link>
+        <Link to="/signin" className="btn-xl-primary">Sign in</Link>
         <Link to="/" className="btn-xl-secondary">Back to the catalog</Link>
       </div>
     </Frame>
@@ -130,9 +130,11 @@ export default function SetupWizard() {
       );
     }
     if (school.state === 'ready') {
+      // For example a new device of a school that is already online: there is nothing to set up.
       return (
-        <SignInToSetUp title="Only an administrator can run the setup">
-          {school.name} is already set up. Sign in with an administrator account to change its setup.
+        <SignInToSetUp tone="info" title="This school is already set up">
+          {school.name} is already set up here. Sign in with your own account to start working. Only an
+          administrator can change the setup (Settings, then Run setup again).
         </SignInToSetUp>
       );
     }

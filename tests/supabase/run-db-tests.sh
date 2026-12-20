@@ -15,7 +15,10 @@
 #   4. if a PostgREST binary is available (POSTGREST_BIN, or "postgrest" on
 #      PATH), starts it and runs the vitest suites that need a database:
 #      the JavaScript-vs-SQL cross-checks, the DataStore conformance suite
-#      against SupabaseStore and the public form's calls with the anon key.
+#      against SupabaseStore, the public form's calls with the anon key, and
+#      moving data in and out (storage switch, backup restore and rollback,
+#      backup back into memory and IndexedDB; Supabase's sign-in and file
+#      storage services are stood in for by the tests).
 #      Without PostgREST, only the cross-checks run. PostgREST is limited to
 #      1000 rows per request, as Supabase is by default.
 #
