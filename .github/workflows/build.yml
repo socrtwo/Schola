@@ -435,14 +435,31 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Publishing a draft from a manual run creates its tag, and that tag push
+      # runs this workflow again. Leave a published release exactly as it is.
+      - name: Stop if this version is already published
+        id: existing
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.version || github.ref_name }}
+        run: |
+          if gh api "repos/${{ github.repository }}/releases/tags/$TAG" --jq .draft 2>/dev/null | grep -qx false; then
+            echo "::notice::Release $TAG is already published; it is left unchanged."
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v4
+        if: steps.existing.outputs.published != 'true'
 
       - name: Download all artifacts
+        if: steps.existing.outputs.published != 'true'
         uses: actions/download-artifact@v4
         with:
           path: artifacts/
 
       - name: Write SHA-256 checksums and release notes
+        if: steps.existing.outputs.published != 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -474,6 +491,7 @@ jobs:
       # published by pressing "Publish release" on GitHub, which also redeploys
       # GitHub Pages (pages.yml runs on "release: published").
       - name: Create the draft release
+        if: steps.existing.outputs.published != 'true'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.version || github.ref_name }}

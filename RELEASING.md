@@ -22,8 +22,11 @@ Releases are built by `.github/workflows/build.yml` and always start as a
    no draft, if any platform build fails or produces no file.
    If the APK name ends in `-debug.apk`, the Android signing secrets were not
    available.
-5. **Publish** the draft. Publishing creates the tag (for a manual run) and
-   triggers *Deploy Pages*, which adds the new version to the web site.
+5. **Publish** the draft. Use a web browser: the GitHub mobile app does not
+   show draft releases. Publishing creates the tag (for a manual run) and
+   triggers *Deploy Pages*, which redeploys the web site from `main` with the
+   new version added. For a manual run, the new tag also starts one more
+   build; it leaves the published release unchanged.
 
 Never delete a published release or move a tag: people may already have
 downloaded it. If something is wrong, fix it and release the next version.
