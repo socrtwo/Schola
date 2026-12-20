@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryStore } from '../../src/core/memoryStore';
 import type { CustomFieldDef, Person } from '../../src/core/model';
-import { applyPeopleImport, planPeopleImport } from '../../src/pages/admin/people/importPeople';
+import { applyPeopleImport, planPeopleImport } from '../../src/pages/admin/people/peopleImport';
 import { peopleExportRows } from '../../src/pages/admin/people/exportPeople';
 import { toCsv } from '../../src/pages/admin/people/csv';
 import { person } from '../helpers/factories';

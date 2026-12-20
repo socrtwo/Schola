@@ -6,7 +6,7 @@ import { useId, useMemo, useState } from 'react';
 import { useAction, useAuth, useQuery, useSettings, useStore } from '../../../core/react';
 import { Modal, Notice, useToast } from '../../../ui';
 import { readTextFile } from './csv';
-import { applyPeopleImport, planPeopleImport, type ImportProblem, type PeopleImportPlan, type PeopleImportResult } from './importPeople';
+import { applyPeopleImport, planPeopleImport, type ImportProblem, type PeopleImportPlan, type PeopleImportResult } from './peopleImport';
 import { plural } from './shared';
 
 interface Props {
