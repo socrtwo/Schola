@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import App from '../../src/app/App';
-import { OpenAccessAuth } from '../../src/core/auth';
+import { OpenAccessAuth, type AuthProvider, type SignedInUser } from '../../src/core/auth';
 import { renderWithSchool } from '../helpers/renderWithSchool';
 import { LocationProbe, renderShell } from './helpers';
 
@@ -62,7 +62,7 @@ describe('route guards', () => {
   });
 
   it('in open access (no lock) lets anyone in, without a sign-out button', async () => {
-    await renderShell(app(), { auth: () => new OpenAccessAuth(), route: '/admin/users' });
+    await renderShell(<App />, { auth: () => new OpenAccessAuth(), route: '/admin/users' });
     expect(await screen.findByRole('heading', { name: 'Users and roles' }, WAIT)).toBeTruthy();
     expect(screen.getAllByText('No sign-in on this device').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: /Sign out/ })).toBeNull();
@@ -141,11 +141,21 @@ describe('setup', () => {
     expect(screen.getByRole('link', { name: /Staff sign-in/ }).getAttribute('href')).toBe('/admin');
   });
 
-  it('lets anyone at the device start setup before there is any account, but asks staff to sign in afterwards', async () => {
-    await renderWithSchool(app(), { roles: null, route: '/setup', withSettings: false });
+  it('with server accounts, lets anyone at the device start setup before there is any account', async () => {
+    const serverAuth: AuthProvider = {
+      enforced: true, methods: ['password'], current: () => null, onChange: () => () => {},
+      signIn: async (): Promise<SignedInUser> => { throw new Error('not used'); }, signOut: async () => {},
+    };
+    await renderShell(<App />, { auth: () => serverAuth, route: '/setup', settings: 'none' });
     await pageLoaded();
     expect(location()).toBe('/setup');
     expect(screen.queryByText(/don't have access/)).toBeNull();
+  });
+
+  it('asks for sign-in or permission for setup otherwise', async () => {
+    // A local lock that is set always has an administrator, who signs in first.
+    await renderWithSchool(app(), { roles: null, route: '/setup', withSettings: false });
+    expect(await screen.findByRole('heading', { name: 'Staff sign-in' }, WAIT)).toBeTruthy();
     cleanup();
     await renderWithSchool(app(), { roles: null, route: '/setup' });
     expect(await screen.findByRole('heading', { name: 'Staff sign-in' }, WAIT)).toBeTruthy();

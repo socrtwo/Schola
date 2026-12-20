@@ -83,7 +83,7 @@ export default function Users() {
       {lockOff && typeof auth.createFirstAdmin === 'function' && <TurnOnLock auth={auth} />}
       {!lock && typeof auth.createUser !== 'function' && (
         <Notice title="Accounts cannot be managed here">
-          In this storage mode ({store.label}) Schola has no sign-in accounts to add or change.
+          Schola has no sign-in accounts to add or change in the current storage mode: {store.label}.
           {!auth.enforced && ' Anyone using Schola here can open every screen.'}
         </Notice>
       )}

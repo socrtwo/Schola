@@ -6,6 +6,7 @@ import { BootProvider } from '../../src/app/BootContext';
 import { bootstrap, type BootOptions, type BootResult } from '../../src/app/bootstrap';
 import { Startup } from '../../src/app/Startup';
 import { OpenAccessAuth } from '../../src/core/auth';
+import { StorageError } from '../../src/core/errors';
 import { MemoryStore } from '../../src/core/memoryStore';
 import { SchoolProvider } from '../../src/core/react';
 import type { StorageConfig, StorageKind } from '../../src/core/store';
@@ -61,6 +62,15 @@ describe('bootstrap', () => {
     if (r.status !== 'ready') return;
     expect(r.store.kind).toBe('memory');
     expect(r.info.notice).toMatchObject({ kind: 'not-kept', reason: 'browser-failed' });
+  });
+
+  it('treats storage the browser blocks (private window) like missing IndexedDB', async () => {
+    class BlockedStore extends MemoryStore {
+      async open(): Promise<void> { throw new StorageError('unavailable', 'IndexedDB is blocked.'); }
+    }
+    const r = await bootstrap({ loadConfig: () => null, hasIndexedDB: () => true,
+      loadConnector: loaderWith({ browser: fakeConnector('browser', { createStore: () => new BlockedStore() }) }) });
+    expect(r.status === 'ready' && r.info.notice).toMatchObject({ kind: 'not-kept', reason: 'no-indexeddb' });
   });
 
   it('opens a working browser connector with its own sign-in provider and no warning', async () => {

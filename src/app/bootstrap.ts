@@ -12,7 +12,7 @@
  *    for now. The saved choice is never changed or deleted here.
  */
 import type { AuthProvider } from '../core/auth';
-import { describeError } from '../core/errors';
+import { describeError, StorageError } from '../core/errors';
 import { nowISO } from '../core/ids';
 import type { PublicRegistrationApi } from '../core/publicRegistration';
 import type { DataStore, StorageConfig, StorageKind } from '../core/store';
@@ -172,7 +172,11 @@ export async function bootstrap(opts: BootOptions = {}): Promise<BootResult> {
       };
     } catch (err) {
       try { await store?.close(); } catch { /* already unusable */ }
-      return runMemory(config, { kind: 'not-kept', reason: 'browser-failed', detail: technical(err) }, load);
+      // "unavailable" = the browser blocks storage (private window, site data blocked).
+      const blocked = err instanceof StorageError && err.code === 'unavailable';
+      return runMemory(config, blocked
+        ? { kind: 'not-kept', reason: 'no-indexeddb', detail: technical(err) }
+        : { kind: 'not-kept', reason: 'browser-failed', detail: technical(err) }, load);
     }
   }
 

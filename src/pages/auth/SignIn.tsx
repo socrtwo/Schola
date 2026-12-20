@@ -35,8 +35,8 @@ export default function SignIn() {
       <div className="max-w-xl mx-auto card space-y-4">
         <h1 className="text-2xl font-bold text-gray-900">No sign-in is needed on this device</h1>
         <p className="text-base text-gray-800">
-          Nobody has turned on a sign-in lock here, so anyone who opens Schola on this device can use every
-          editors' screen. An administrator can turn on a lock in <strong>Users &amp; roles</strong>.
+          There is no sign-in here, so anyone who opens Schola on this device can use every editors' screen.
+          {localLockOf(auth) && <> An administrator can turn on a sign-in lock in <strong>Users &amp; roles</strong>.</>}
         </p>
         <Link to={next} className="btn-primary">Continue to the editors' screens</Link>
       </div>

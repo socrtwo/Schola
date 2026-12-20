@@ -87,17 +87,20 @@ function OfferSetup({ children }: { children: ReactNode }) {
 }
 
 /**
- * The setup wizard (#/setup): for people who may manage settings; and, while
- * the school is not set up yet, for whoever is at the device (first run, when
- * no account can exist yet; the wizard creates the first administrator).
+ * The setup wizard (#/setup): for people who may manage settings; and, in
+ * modes where a server keeps the accounts (Supabase), for whoever is at the
+ * device while the school is not set up yet (first run: no account can exist
+ * yet; the wizard creates the first administrator, which the server refuses
+ * once one exists). With no lock, everyone is already an administrator.
  */
 export function SetupGuard({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { auth, user } = useAuth();
   const setup = useSetupState();
   const { pathname } = useLocation();
   if (user && can(user.roles, 'settings.manage')) return <>{children}</>;
   if (setup.loading) return <PageLoading />;
-  if (!setup.complete && !user) return <>{children}</>;
+  // Only where a server keeps the accounts: a local lock that is set always has an administrator.
+  if (!setup.complete && !user && auth.enforced) return <>{children}</>;
   if (!user) return <Navigate to={signInPath(pathname)} replace />;
   return <NoAccess />;
 }

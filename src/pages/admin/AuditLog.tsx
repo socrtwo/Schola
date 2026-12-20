@@ -62,20 +62,20 @@ export default function AuditLog() {
       />
 
       <form className="card grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Filter the audit trail" onSubmit={e => e.preventDefault()}>
-        <SelectField label="What happened" optional value={filters.action} onChange={e => set('action', e.target.value as AuditAction | '')}>
+        <SelectField label="What happened" value={filters.action} onChange={e => set('action', e.target.value as AuditAction | '')}>
           <option value="">Anything</option>
           {(Object.keys(ACTION_LABELS) as AuditAction[]).map(a => <option key={a} value={a}>{ACTION_LABELS[a]}</option>)}
         </SelectField>
-        <SelectField label="Area" optional value={filters.collection} onChange={e => set('collection', e.target.value)}>
+        <SelectField label="Area" value={filters.collection} onChange={e => set('collection', e.target.value)}>
           <option value="">All areas</option>
           {collections.map(c => <option key={c} value={c}>{collectionLabel(c)}</option>)}
         </SelectField>
-        <SelectField label="Who" optional value={filters.user} onChange={e => set('user', e.target.value)}>
+        <SelectField label="Who" value={filters.user} onChange={e => set('user', e.target.value)}>
           <option value="">Everyone</option>
           {people.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
         </SelectField>
-        <TextField label="From" type="date" optional value={filters.from} onChange={e => set('from', e.target.value)} />
-        <TextField label="To" type="date" optional value={filters.to} onChange={e => set('to', e.target.value)}
+        <TextField label="From" type="date" required={false} value={filters.from} onChange={e => set('from', e.target.value)} />
+        <TextField label="To" type="date" required={false} value={filters.to} onChange={e => set('to', e.target.value)}
           error={rangeBackwards ? 'This is before the "From" date.' : null} />
         <div className="flex items-end">
           <button type="button" className="btn-secondary" disabled={!filtered} onClick={() => { setFilters(NO_FILTERS); setPage(1); }}>

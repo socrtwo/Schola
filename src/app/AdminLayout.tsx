@@ -6,7 +6,7 @@ import { ROLE_INFO } from '../core/roles';
 import { useToast } from '../ui';
 import { LockBanner, SetupBanner, StorageIndicator } from './Banners';
 import { DisplaySettingsButton } from './DisplaySettings';
-import { isOpenAccess } from './localLock';
+import { isOpenAccess, localLockOf } from './localLock';
 import { navSectionsFor, findAdminRoute } from './nav';
 import { useFocusMainOnNavigate, usePageTitle } from './pageChrome';
 import { useSetupState } from './schoolStatus';
@@ -27,6 +27,7 @@ export function AdminLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const main = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
 
   const routePath = pathname.replace(/^\/admin\/?/, '').split('/')[0];
   const route = findAdminRoute(routePath);
@@ -34,10 +35,13 @@ export function AdminLayout() {
   useFocusMainOnNavigate(main);
   usePageTitle(route?.label ?? null, setup.name);
 
-  // The slide-out menu on phones closes on Escape and after choosing a page.
+  // The slide-out menu on phones: focus moves into it when it opens; it closes
+  // on Escape, on its Close button, by tapping outside, and after choosing a page.
   useEffect(() => { setMenuOpen(false); }, [pathname]);
+  const closeMenu = () => { setMenuOpen(false); menuButton.current?.focus(); };
   useEffect(() => {
     if (!menuOpen) return;
+    closeButton.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { setMenuOpen(false); menuButton.current?.focus(); }
     };
@@ -47,6 +51,8 @@ export function AdminLayout() {
 
   const sections = navSectionsFor(user?.roles ?? []);
   const open = isOpenAccess(auth);
+  /** Browser and file modes can turn on a per-device sign-in lock. */
+  const lockable = !!localLockOf(auth);
   const roleNames = (user?.roles ?? []).map(r => ROLE_INFO[r]?.label ?? r).join(', ');
 
   const signOut = async () => {
@@ -64,7 +70,7 @@ export function AdminLayout() {
         <>
           <p className="font-semibold text-white">No sign-in on this device</p>
           <p>Anyone using this device can open every screen.</p>
-          {canManageUsers && (
+          {canManageUsers && lockable && (
             <Link to="/admin/users" className="underline text-white inline-flex items-center min-h-[44px]">Turn on a sign-in lock</Link>
           )}
         </>
@@ -114,7 +120,7 @@ export function AdminLayout() {
 
       <div className="flex flex-1 min-h-0">
         {menuOpen && (
-          <div className="fixed inset-0 bg-black/50 z-20 md:hidden print:hidden" onClick={() => setMenuOpen(false)} aria-hidden="true" />
+          <div className="fixed inset-0 bg-black/50 z-20 md:hidden print:hidden" onClick={closeMenu} aria-hidden="true" />
         )}
         <aside
           id="editors-menu"
@@ -125,6 +131,13 @@ export function AdminLayout() {
           style={{ paddingTop: 'var(--sat)' }}
         >
           <div className="px-4 py-3 md:hidden border-b border-white/20 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-white font-bold text-lg">Menu</span>
+              <button ref={closeButton} type="button" onClick={closeMenu}
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center gap-1 rounded-lg text-white font-semibold hover:bg-white/10 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/70">
+                <X className="w-6 h-6" aria-hidden="true" /> Close<span className="sr-only"> menu</span>
+              </button>
+            </div>
             {userBox}
             {signOutButton}
           </div>
