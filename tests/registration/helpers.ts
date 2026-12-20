@@ -86,6 +86,7 @@ export class FlakyStore implements DataStore {
   removes = 0;
   failInsertAt: number | null = null;
   failRemoves = false;
+  failUpdates = false;
   transaction?: <R>(work: (tx: DataStore) => Promise<R>) => Promise<R>;
 
   constructor(readonly inner: MemoryStore, opts: { transactions?: boolean } = {}) {
@@ -115,7 +116,6 @@ export class FlakyStore implements DataStore {
 
   collection<K extends CollectionName>(name: K): Collection<RecordTypes[K]> {
     const c = this.inner.collection(name);
-    // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
     return {
       name: c.name,
@@ -129,7 +129,10 @@ export class FlakyStore implements DataStore {
         }
         return c.insert(r);
       },
-      update: (id, p, o) => c.update(id, p, o),
+      async update(id, p, o) {
+        if (self.failUpdates) throw new StorageError('write-failed', 'Update refused');
+        return c.update(id, p, o);
+      },
       async remove(id, o) {
         self.removes += 1;
         if (self.failRemoves) throw new StorageError('write-failed', 'Remove refused');

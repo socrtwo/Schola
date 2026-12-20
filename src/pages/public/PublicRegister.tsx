@@ -297,7 +297,7 @@ function StepIndicator({ index }: { index: number }) {
             className={`flex-1 rounded-lg px-2 py-2 text-center text-base border-2 ${i === index ? 'border-blue-700 bg-blue-50 font-bold text-blue-950' : i < index ? 'border-blue-700 bg-blue-700 text-white' : 'border-gray-400 bg-white text-gray-800'}`}>
             {i < index && <Check className="inline w-4 h-4 mr-1" aria-hidden="true" />}
             <span className="sr-only">Step {i + 1}: </span>{s.label}
-            {i < index && <span className="sr-only"> (done)</span>}
+            {i < index && <>{' '}<span className="sr-only">(done)</span></>}
           </li>
         ))}
       </ol>

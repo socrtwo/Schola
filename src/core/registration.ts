@@ -790,6 +790,45 @@ export async function cancelRegistration(
   return { registration, offers };
 }
 
+export type ConfirmationChannel = 'emailed' | 'texted' | 'mailed' | 'printed';
+
+/**
+ * Staff changes to a registration record (notes, status, the confirmation
+ * log), with the version the person saw and an audit entry. Throws
+ * ConflictError when someone else changed it first.
+ */
+export async function updateRegistration(
+  store: DataStore,
+  reg: Pick<Registration, 'id' | 'version' | 'confirmationCode' | 'confirmation'>,
+  change:
+    | { kind: 'notes'; notes: string }
+    | { kind: 'confirm' }
+    | { kind: 'logged'; channel: ConfirmationChannel; at?: string },
+  user: SignedInUser | null,
+): Promise<Registration> {
+  let patch: Partial<Registration>;
+  let summary: string;
+  switch (change.kind) {
+    case 'notes':
+      patch = { notes: change.notes.trim() || undefined };
+      summary = `Changed the notes on registration ${reg.confirmationCode}.`;
+      break;
+    case 'confirm':
+      patch = { status: 'confirmed' };
+      summary = `Marked registration ${reg.confirmationCode} as confirmed.`;
+      break;
+    case 'logged': {
+      const key = `${change.channel}At` as keyof Registration['confirmation'];
+      patch = { confirmation: { ...reg.confirmation, [key]: change.at ?? nowISO() } };
+      summary = `Recorded that the confirmation for ${reg.confirmationCode} was ${change.channel}.`;
+      break;
+    }
+  }
+  const updated = await store.collection('registrations').update(reg.id, patch, { expectedVersion: reg.version });
+  await recordAudit(store, user, { action: 'update', collection: 'registrations', recordId: reg.id, summary });
+  return updated;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // Public API over a local store
 // ─────────────────────────────────────────────────────────────────────────────
