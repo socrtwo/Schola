@@ -3,7 +3,7 @@
  * to a stored Offering. Pure, so the rules can be tested without a screen.
  */
 import type {
-  CustomFieldDef, ID, NewRecord, Offering, OfferingStatus, RegistrationRules,
+  CustomFieldDef, ID, NewRecord, Offering, OfferingStatus,
 } from '../../../core/model';
 import { centsToDecimal, parseMoney } from '../../../core/money';
 import { numberTaken } from '../../../core/numbering';
@@ -109,7 +109,6 @@ export interface DraftContext {
   offerings: readonly Offering[];
   /** The record being edited (null when adding). */
   existing: Offering | null;
-  rules: RegistrationRules | null;
 }
 
 export interface DraftResult {

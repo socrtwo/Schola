@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StorageError } from '../../src/core/errors';
+import { SETTINGS_ID } from '../../src/core/model';
 import type { DataStore } from '../../src/core/store';
 import Offerings from '../../src/pages/admin/Offerings';
 import { renderAs } from './render';
@@ -213,6 +214,45 @@ describe('Adding and editing offerings', () => {
     fireEvent.change(within(dialog).getByLabelText('Start time (optional)'), { target: { value: '11:00' } });
     expect(within(dialog).getByText('Room clash: another offering uses this venue at the same time.')).toBeTruthy();
     expect(within(dialog).getByText(/Sep 15, 2026, 11:00 AM–12:00 PM: 150 “Painting for Beginners”/)).toBeTruthy();
+  });
+});
+
+describe('Registration deadline per offering', () => {
+  async function perOffering(s: DataStore) {
+    const seed = await seedProgram(s);
+    const settings = await s.collection('settings').get(SETTINGS_ID);
+    await s.collection('settings').update(SETTINGS_ID, {
+      registration: { ...settings!.registration, deadlineMode: 'per-offering', daysBeforeFirstSession: 3 },
+    });
+    await s.collection('offerings').update(seed.birds.id, { registrationCloses: '2026-09-01', catalogOrder: 2 });
+    return seed;
+  }
+
+  it('sets a closing date or no deadline, and says so when a cleared setting could not be stored', async () => {
+    const user = userEvent.setup();
+    const { store, seeded } = await open({ seed: perOffering });
+    await user.click(screen.getByRole('button', { name: 'Edit 101 “Birds of the Valley”' }));
+    let dialog = screen.getByRole('dialog');
+    expect((within(dialog).getByLabelText('Last day to register') as HTMLInputElement).value).toBe('2026-09-01');
+    expect(within(dialog).getByRole('radio', { name: 'Follow the school’s rule: close 3 days before the first meeting (Sep 7, 2026)' })).toBeTruthy();
+    await user.click(within(dialog).getByRole('radio', { name: 'No deadline for this offering' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await store.collection('offerings').get(seeded.birds.id))?.registrationCloses).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Edit 101 “Birds of the Valley”' }));
+    dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('radio', { name: /Follow the school’s rule/ }));
+    await user.clear(within(dialog).getByLabelText('Position in the catalog (optional)'));
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    // The in-memory store cannot remove a field with a patch: the screen must not pretend it did.
+    const after = await store.collection('offerings').get(seeded.birds.id);
+    if (after?.registrationCloses !== undefined || after?.catalogOrder !== undefined) {
+      expect(await screen.findByText(/Saved, but this kind of storage could not clear/)).toBeTruthy();
+    } else {
+      expect(screen.queryByText(/could not clear/)).toBeNull();
+    }
   });
 });
 

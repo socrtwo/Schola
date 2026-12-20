@@ -47,7 +47,7 @@ describe('offering form rules', () => {
     { key: 'hours', label: 'Hours', entity: 'offering', type: 'number', order: 2 },
     { key: 'trip', label: 'Bus trip', entity: 'offering', type: 'yesno', order: 3 },
   ];
-  const ctx = { customDefs: defs, offerings: [] as Offering[], existing: null, rules: null };
+  const ctx = { customDefs: defs, offerings: [] as Offering[], existing: null };
   const filled = () => ({
     ...newOfferingDraft({ termId: 't1', kind: 'lecture', recurring: false, number: '105', customDefs: defs }),
     title: '  Stars Tonight ', fee: '20', memberFee: '15.50', doorPrice: '', capacity: '',

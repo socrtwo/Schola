@@ -16,7 +16,7 @@ import { nextNumber, numberTaken, seriesForKind, usedNumbers } from '../../../co
 import { useAuth, usePermission, useStore } from '../../../core/react';
 import { addDays, firstSessionDate, formatShortDate, formatTime } from '../../../core/schedule';
 import {
-  CheckboxField, ConfirmDialog, Modal, MoneyField, Notice, SelectField, TextAreaField, TextField, useSave,
+  CheckboxField, ConfirmDialog, Modal, MoneyField, Notice, SelectField, TextAreaField, TextField, useSave, useToast,
 } from '../../../ui';
 import { offeringLabel, statusChangeText } from './actions';
 import { CustomFieldInputs, customFieldsFor } from './customFields';
@@ -56,6 +56,22 @@ function suggestedNumber(draft: OfferingDraft, data: OfferingFormData, exceptId?
   }
 }
 
+/**
+ * Optional fields the person cleared (set to undefined) that the store kept:
+ * a patch cannot remove a field in every storage mode, so say so instead of
+ * pretending it changed.
+ */
+function notCleared(record: Partial<Offering>, saved: Offering): string[] {
+  const out: string[] = [];
+  if ('registrationCloses' in record && record.registrationCloses === undefined && saved.registrationCloses !== undefined) {
+    out.push('the registration deadline (to follow the school’s rule again)');
+  }
+  if ('catalogOrder' in record && record.catalogOrder === undefined && saved.catalogOrder !== undefined) {
+    out.push('the position in the catalog');
+  }
+  return out;
+}
+
 export function OfferingForm({ mode, data, onClose, onSaved }: {
   mode: OfferingFormMode;
   data: OfferingFormData;
@@ -65,6 +81,7 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
   const store = useStore();
   const { user } = useAuth();
   const save = useSave();
+  const toast = useToast();
   const formId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const canSeeSensitive = usePermission('people.viewContact');
@@ -143,7 +160,7 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
   const dirty = draftChanged(draft, start);
 
   const doSave = async () => {
-    const result = offeringFromDraft(draft, { customDefs, offerings: data.offerings, existing: base, rules });
+    const result = offeringFromDraft(draft, { customDefs, offerings: data.offerings, existing: base });
     if (!result.record) return;
     const record = result.record;
     setSaving(true);
@@ -173,6 +190,11 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
     }, saved => (base ? `Saved the changes to ${offeringLabel(saved)}.` : `Added ${offeringLabel(saved)}.`));
     setSaving(false);
     if (out.ok && out.value) {
+      const kept = base ? notCleared(record, out.value) : [];
+      if (kept.length) {
+        toast.info(`Saved, but this kind of storage could not clear ${kept.join(' or ')}; it is unchanged. `
+          + 'Choose another setting for it instead.');
+      }
       onSaved?.(out.value);
       onClose();
       return;
@@ -184,7 +206,7 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    const result = offeringFromDraft(draft, { customDefs, offerings: data.offerings, existing: base, rules });
+    const result = offeringFromDraft(draft, { customDefs, offerings: data.offerings, existing: base });
     setErrors(result.errors);
     setScheduleErrors(result.scheduleErrors);
     setCustomErrors(result.customErrors);
