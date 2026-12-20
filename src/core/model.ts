@@ -363,6 +363,12 @@ export interface Person extends BaseRecord {
   notes?: string;
   /** Set when a staff member merged this record into another; the record is then hidden. */
   mergedIntoId: ID | null;
+  /**
+   * People a staff member compared with this one and confirmed are different
+   * people, so the pair is not suggested as a possible duplicate again. Kept on
+   * both records. Optional: absent means none.
+   */
+  notDuplicateOfIds?: ID[];
   custom: CustomValues;
 }
 
@@ -426,6 +432,12 @@ export interface Payment extends BaseRecord {
   batchId: ID | null;
   recordedByUserId: ID | null;
   notes?: string;
+  /**
+   * Set on a correcting entry: the payment it cancels out. Money history is
+   * never edited; a mistake is corrected by an offsetting entry that points
+   * at the original. Optional: absent means this is not a correction.
+   */
+  reversesPaymentId?: ID | null;
 }
 
 export type ExpenseKind =
@@ -440,6 +452,8 @@ export interface Expense extends BaseRecord {
   payee: string;
   amountCents: Cents;
   paidOn: ISODate | null;
+  /** How it was paid. Optional: absent on records that never said. */
+  method?: PaymentMethod | null;
   checkNumber?: string;
   notes?: string;
 }
@@ -450,6 +464,11 @@ export interface DepositBatch extends BaseRecord {
   preparedByName: string;
   preparedAt: Timestamp;
   depositedOn: ISODate | null;
+  /**
+   * What was counted when the batch was closed (compared with the total of its
+   * payments). Optional: absent or null while the batch is open.
+   */
+  countedCents?: Cents | null;
   notes?: string;
 }
 
