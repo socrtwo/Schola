@@ -94,14 +94,24 @@ export function DuplicateReview({ onBack, onOpenPerson }: Props) {
                     <span className="text-base text-gray-900">
                       <span className="font-semibold">Record {i === 0 ? 'A' : 'B'}:</span> {personDetail(p, showContact)}
                     </span>
-                    <button type="button" className="btn-ghost" onClick={() => onOpenPerson(p.id)}>
-                      Open record {i === 0 ? 'A' : 'B'}<span className="sr-only"> for {personName(p)}</span>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => onOpenPerson(p.id)}
+                      aria-label={`Open record ${i === 0 ? 'A' : 'B'} for ${personName(p)}`}
+                    >
+                      Open record {i === 0 ? 'A' : 'B'}
                     </button>
                   </li>
                 ))}
               </ul>
-              <button type="button" className="btn-secondary" onClick={() => setOpenKey(pairKey(pair.a, pair.b))}>
-                Compare<span className="sr-only"> {personName(pair.a)} and {personName(pair.b)}</span>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setOpenKey(pairKey(pair.a, pair.b))}
+                aria-label={`Compare ${personName(pair.a)} and ${personName(pair.b)}`}
+              >
+                Compare
               </button>
             </li>
           ))}
@@ -224,7 +234,7 @@ function CompareDialog({ a, b, usage, enrollments, offeringTitle, onClose }: {
       ) : (
         <label className="flex items-start gap-3 min-h-[44px] cursor-pointer">
           <input type="radio" className={radio} name={`choice-${key}`} checked={choice[key] === p.id} onChange={() => pick(key, p.id)} />
-          <span>{text || <span className="text-gray-700">Blank</span>}<span className="sr-only"> ({label(p)})</span></span>
+          <span>{text || <span className="text-gray-700">Blank</span>}<span className="sr-only">{` (${label(p)})`}</span></span>
         </label>
       )}
     </td>
