@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -86,20 +86,38 @@ interface ConfirmProps {
   cancelLabel?: string;
   /** Red confirm button for actions that remove or replace data. */
   destructive?: boolean;
-  onConfirm: () => void;
+  /** May return a promise: the buttons stay disabled until it settles, so a double click acts once. */
+  onConfirm: () => void | Promise<unknown>;
   onCancel: () => void;
 }
 
 /** Ask before doing something that is hard to undo. Replaces window.confirm(). */
 export function ConfirmDialog({ title, children, confirmLabel, cancelLabel = 'Cancel', destructive, onConfirm, onCancel }: ConfirmProps) {
+  const busy = useRef(false);
+  const [working, setWorking] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => () => { mounted.current = false; }, []);
+  const confirm = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setWorking(true);
+    try {
+      await onConfirm();
+    } finally {
+      busy.current = false;
+      if (mounted.current) setWorking(false);
+    }
+  };
   return (
     <Modal
       title={title}
-      onClose={onCancel}
+      onClose={() => { if (!busy.current) onCancel(); }}
       footer={
         <>
-          <button type="button" className="btn-secondary" onClick={onCancel} data-autofocus>{cancelLabel}</button>
-          <button type="button" className={destructive ? 'btn-danger' : 'btn-primary'} onClick={onConfirm}>{confirmLabel}</button>
+          <button type="button" className="btn-secondary" onClick={onCancel} disabled={working} data-autofocus>{cancelLabel}</button>
+          <button type="button" className={destructive ? 'btn-danger' : 'btn-primary'} onClick={() => { void confirm(); }} disabled={working} aria-busy={working || undefined}>
+            {working ? 'Working…' : confirmLabel}
+          </button>
         </>
       }
     >
