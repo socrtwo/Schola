@@ -1,10 +1,53 @@
 'use strict';
 
-const { app, BrowserWindow, Menu, shell } = require('electron');
+const { app, BrowserWindow, Menu, session, shell } = require('electron');
 const path = require('path');
-const url = require('url');
+const policy = require('./policy.cjs');
 
-const isDev = process.env.NODE_ENV === 'development';
+// Development mode loads the Vite dev server; it can never be switched on in a packaged build.
+const isDev = !app.isPackaged && process.env.NODE_ENV === 'development';
+const DEV_ORIGIN = 'http://localhost:5173';
+
+/** Where the app's page lives. Used by every navigation and permission rule. */
+const APP = {
+  indexUrl: policy.appIndexUrl(path.join(__dirname, '..')),
+  devOrigin: isDev ? DEV_ORIGIN : null,
+};
+
+const WEB_PREFERENCES = {
+  preload: path.join(__dirname, 'preload.cjs'),
+  contextIsolation: true,
+  nodeIntegration: false,
+  sandbox: true,
+  webSecurity: true,
+  allowRunningInsecureContent: false,
+  webviewTag: false,
+  spellcheck: true,
+};
+
+// Schola keeps its records in this profile's storage. Two copies of the app
+// writing to one profile could lose data, so a second launch just brings the
+// first window forward.
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    const [win] = BrowserWindow.getAllWindows();
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  });
+
+  app.whenReady().then(() => {
+    lockDownSession(session.defaultSession);
+    buildMenu();
+    createWindow();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    });
+  });
+}
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -14,52 +57,46 @@ function createWindow() {
     minHeight: 600,
     title: 'Schola',
     backgroundColor: '#f9fafb',
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true,
-    },
+    webPreferences: WEB_PREFERENCES,
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     show: false,
   });
 
-  // Load the built Vite app
   if (isDev) {
-    win.loadURL('http://localhost:5173');
+    win.loadURL(DEV_ORIGIN);
     win.webContents.openDevTools();
   } else {
-    win.loadURL(
-      url.format({
-        pathname: path.join(__dirname, '..', 'dist', 'index.html'),
-        protocol: 'file:',
-        slashes: true,
-      }),
-    );
+    // Loaded from file:// on purpose: the records live in this origin's
+    // storage, and changing the origin would hide them after an update.
+    win.loadURL(APP.indexUrl);
   }
 
   win.once('ready-to-show', () => win.show());
-
-  win.webContents.setWindowOpenHandler(({ url: href }) => openTarget(href));
 }
 
-// Schemes the app is allowed to hand to the operating system.
-const EXTERNAL_SCHEMES = new Set(['http:', 'https:', 'mailto:', 'sms:', 'tel:']);
+/** No page gets the camera, microphone, location, notifications or anything else it does not need. */
+function lockDownSession(ses) {
+  ses.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    const from = details?.requestingUrl || webContents?.getURL() || '';
+    callback(policy.allowPermission(permission, from, APP));
+  });
+  ses.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
+    const from = details?.requestingUrl || webContents?.getURL() || requestingOrigin || '';
+    return policy.allowPermission(permission, from, APP);
+  });
+}
 
 /**
  * Decide what a target="_blank" link / window.open does.
- *  - The app's own pages (e.g. the registration screen) open in a new app
- *    window. They live inside the packaged archive, so the system browser
- *    could never load them.
- *  - Web, mail, text-message and phone links go to the default handler.
+ *  - The app's own page (e.g. the registration screen) opens in a new app
+ *    window: it lives inside the packaged archive, so the system browser
+ *    could never load it.
+ *  - Web (https), mail, text-message and phone links go to the default handler.
  *  - Anything else is refused.
  */
 function openTarget(href) {
-  let scheme = '';
-  try { scheme = new URL(href).protocol; } catch { return { action: 'deny' }; }
-
-  const isAppPage = isDev ? href.startsWith('http://localhost:5173') : scheme === 'file:';
-  if (isAppPage) {
+  const kind = policy.classifyTarget(href, APP);
+  if (kind === 'app') {
     return {
       action: 'allow',
       overrideBrowserWindowOptions: {
@@ -67,16 +104,11 @@ function openTarget(href) {
         height: 820,
         title: 'Schola',
         backgroundColor: '#f9fafb',
-        webPreferences: {
-          preload: path.join(__dirname, 'preload.cjs'),
-          contextIsolation: true,
-          nodeIntegration: false,
-          sandbox: true,
-        },
+        webPreferences: WEB_PREFERENCES,
       },
     };
   }
-  if (EXTERNAL_SCHEMES.has(scheme)) shell.openExternal(href);
+  if (kind === 'external') shell.openExternal(href).catch(() => { /* no handler installed for this kind of link */ });
   return { action: 'deny' };
 }
 
@@ -101,6 +133,12 @@ function buildMenu() {
     {
       label: 'File',
       submenu: [
+        {
+          label: 'Print…',
+          accelerator: 'CmdOrCtrl+P',
+          click: (_item, win) => { if (win) win.webContents.print({ printBackground: true }, () => {}); },
+        },
+        { type: 'separator' },
         isMac ? { role: 'close' } : { role: 'quit' },
       ],
     },
@@ -113,7 +151,7 @@ function buildMenu() {
         { role: 'cut' },
         { role: 'copy' },
         { role: 'paste' },
-        ...(isMac ? [{ role: 'selectAll' }] : []),
+        { role: 'selectAll' },
       ],
     },
     {
@@ -143,27 +181,26 @@ function buildMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-app.whenReady().then(() => {
-  buildMenu();
-  createWindow();
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
-  });
-});
-
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
-// Security: restrict navigation, and apply the same link policy to every
-// window (including registration windows opened from the main window).
+// Applied to every window, including registration windows opened from the main one.
 app.on('web-contents-created', (_event, contents) => {
   contents.setWindowOpenHandler(({ url: href }) => openTarget(href));
-  contents.on('will-navigate', (event, navigationUrl) => {
-    const parsedUrl = new URL(navigationUrl);
-    if (parsedUrl.origin !== 'null' && !isDev) {
-      event.preventDefault();
+
+  // A window may only ever show the app's own page. Links to anything else
+  // are handed to the system (if they are web/mail/phone links) or dropped.
+  const guard = (event, href) => {
+    if (policy.allowNavigation(href, APP)) return;
+    event.preventDefault();
+    if (policy.classifyTarget(href, APP) === 'external') {
+      shell.openExternal(href).catch(() => { /* no handler installed for this kind of link */ });
     }
-  });
+  };
+  contents.on('will-navigate', guard);
+  contents.on('will-redirect', guard);
+
+  // Embedded <webview> content is never used.
+  contents.on('will-attach-webview', event => event.preventDefault());
 });

@@ -1,0 +1,118 @@
+# Schola 2 architecture
+
+Schola 2 is one app (web/PWA, Windows/macOS/Linux desktop, Android/iOS) that
+can keep its data in several places and move between them.
+
+## Layers
+
+```
+src/core/      model, rules and contracts; no React screens, no storage code
+src/storage/   one folder per storage mode (connector), backup, switching, imports
+src/ui/        shared UI kit (forms, modals, toasts, layout)
+src/app/       shell: bootstrap, routing, navigation, sign-in guard
+src/pages/     screens (public/, auth/, setup/, admin/)
+supabase/      SQL migrations, policies and functions for the hosted mode
+tests/         conformance suite, helpers, unit and component tests
+```
+
+Screens use only `src/core/react.tsx` hooks (`useQuery`, `useRecord`,
+`useSettings`, `usePermission`, `useSave`/`useAction`) and pure functions in
+`src/core/`. A screen never imports a connector.
+
+## Storage modes
+
+| Mode (`StorageKind`) | Runs in | Many users | Permissions enforced | Public online registration | Scheduled jobs |
+|---|---|---|---|---|---|
+| `browser` (IndexedDB) | every build | no | no (lock only) | no | no |
+| `sqlite-file` (Schola database file) | desktop; browser via OPFS | no | no (lock only) | no | no |
+| `supabase` | every build | yes | **yes** (row-level security) | **yes** | **yes** (pg_cron + Edge Functions) |
+| `google-sheets` | every build | yes | sheet sharing + Google sign-in | yes (Apps Script) | yes (Apps Script triggers) |
+| `postgres`, `mysql` | desktop only | yes | database accounts | only if the server is reachable | only while a desktop runs it |
+| `access` | Windows desktop only | fragile | no | no | no |
+
+Phase 1–2 builds `memory`, `browser` and `supabase`. The others follow the
+same contract (`src/core/store.ts`) and must pass
+`tests/conformance/dataStore.ts`.
+
+**Switching modes** = copy every collection (and attachment) from the current
+store into the new one with `src/storage/switch.ts`, verify counts and the
+checksum, then save the new `StorageConfig`. The old store is never changed or
+deleted. The same code restores a backup file (`src/core/backup.ts`).
+
+## Data rules every part must keep
+
+- **Model:** `src/core/model.ts` is the only definition of records. Do not add
+  fields elsewhere; propose model changes instead.
+- **IDs:** client-made UUIDs (`newId()`); `stableId()` for repeatable imports.
+- **Money:** integer cents (`Cents`); parse with `parseMoney`, show with `formatCents`.
+- **Dates:** `ISODate` strings in local calendar time (`localISODate()`), never `Date` objects in records.
+- **Versions:** pass `expectedVersion` when saving a record the person edited in a form;
+  on `ConflictError` keep their input and ask them to reload.
+- **Honest saves:** show "Saved" only after the store confirms (`useSave`). On failure,
+  keep the person's input and show the reason (`describeError`).
+- **People:** never treat two people as the same because names match
+  (`samePerson`, `possibleDuplicate` in `src/core/people.ts`). Merging is a staff action.
+- **No real personal information** anywhere in the repository: demo and test data use
+  fictional names, `example.org` addresses and 555-01xx phone numbers.
+- **Audit:** create/update/delete of people, registrations, payments, expenses, settings,
+  users, imports, restores and storage switches add an `audit` record.
+
+## Registration rules (the same in the app and in the Supabase function)
+
+1. **Window:** `registrationWindow()` in `src/core/deadlines.ts` decides open / late /
+   closed / not yet open / ended. Late registration adds `lateFeeCents` once per registration.
+2. **Person:** look for an existing person with `samePerson()` (same name AND same email
+   or phone). If none, create a new person. Never attach a registration to someone
+   because only the name matches.
+3. **Price:** `memberFeeCents` when the person is a member and it is set, else `feeCents`.
+4. **Capacity:** counts enrollments with status `enrolled`. When full: waitlist
+   (`status 'waitlisted'`, next `waitlistPosition`) if `waitlistEnabled`, else refuse
+   that offering with a clear message. Capacity `null` = no limit.
+5. **No double enrollment:** the same person cannot hold two non-cancelled enrollments
+   in one offering.
+6. **Records written:** one `registrations` row (with `confirmationCode`, `totalCents` =
+   enrolled prices + late fee), one `enrollments` row per offering, and, when money came
+   with it (paper form, staff entry), one `payments` row. On any failure nothing is kept
+   (transaction, or undo of the rows already written).
+7. **Helpers:** `schedule.ts` (meeting dates, "this week"), `numbering.ts` (offering numbers).
+
+## Roles
+
+`src/core/roles.ts` is the single permission table (12 roles). Screens hide
+what the user may not do; Supabase enforces the same table in SQL generated
+from that file. In browser/file modes sign-in is a convenience lock and the
+UI says so (`AuthProvider.enforced === false`).
+
+## Accessibility (students and volunteers are older adults)
+
+- Base text 18px; targets at least 44×44px; visible focus; WCAG AA contrast.
+- Plain language, no jargon; error messages say what to do next.
+- Every form field has a visible label; errors are announced (`role="alert"`).
+- The shell offers larger text and high-contrast settings, remembered per device.
+
+## Addresses
+
+`#/` public offerings, `#/register` online registration, `#/signin`,
+`#/setup`, and the editors' screens under `#/admin/…` (see `src/app/routes.tsx`).
+
+## Tests
+
+- `npm test` runs everything under `tests/` and `src/**/*.test.ts(x)`.
+- Every connector runs `runDataStoreConformance`.
+- Pure logic gets unit tests; screens get component tests with
+  `tests/helpers/renderWithSchool.tsx` (in-memory store, chosen roles).
+- `npm run typecheck` and `npm run build` must pass.
+
+## Shared entry points (keep these names and signatures)
+
+| Module | Exports | Used by |
+|---|---|---|
+| `src/core/registration.ts` | `createLocalPublicApi(store)` (plus the staff registration service) | memory/browser connectors, staff entry screens |
+| `src/core/publicRegistration.ts` | `PublicRegistrationApi` and its types | public pages (`usePublicApi()`), Supabase connector |
+| `src/core/audit.ts` | `recordAudit(store, user, entry)` | every screen that changes audited records |
+| `src/storage/registry.ts` | `ConnectorModule` (`createStore`, `createAuth`, `createPublicApi`, `testConnection?`), `loadConnector`, `loadStorageConfig`, `saveStorageConfig` | app bootstrap, setup wizard, Data & storage |
+| `src/storage/localAuth.ts` | `createLocalAuth(store)` | browser (and later file) connectors |
+| `src/storage/backup.ts` | `createBackup`, `parseBackup`, `restoreBackup`, `backupFileName` | Data & storage, setup wizard |
+| `src/storage/switch.ts` | `copyAll`, `switchStorage` | Data & storage, setup wizard |
+| `src/storage/demo.ts` | `buildDemoData`, `loadDemoData` | setup wizard, Data & storage, tests |
+| `src/storage/legacyV1.ts` | `hasLegacyV1Data`, `importLegacyV1` | setup wizard, Data & storage |

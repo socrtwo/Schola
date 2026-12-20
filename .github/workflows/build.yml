@@ -49,6 +49,12 @@ jobs:
       - name: Type-check
         run: npx tsc --noEmit
 
+      - name: Unit and screen tests
+        run: npm test
+
+      - name: Desktop window and link policy tests
+        run: npm run test:electron
+
       - name: Build
         run: npm run build:web
 

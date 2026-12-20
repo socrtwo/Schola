@@ -10,50 +10,69 @@
 
 ## Description
 
-Schola is an administration and registration front end for continuing-education
-programs: a large-type registration wizard, paper-form entry for the registrar,
-class rosters with attendance, treasurer check-batch reports, financial reports,
-posters, and reminders. It runs entirely on the device — in a browser, as an
-installable PWA, or as a desktop/mobile app — and works offline.
+Schola runs the administration of a continuing-education program: terms and
+offering numbers, the catalog and online registration, mail-in and door
+registrations, people, payments and deposits, rosters and attendance,
+publicity, and reports. It is built for older students and volunteer staff:
+large type, big buttons, plain language, larger-text and high-contrast settings.
 
-> **Status: single-device demonstration.** There is no server, sign-in, or
-> online payment yet. See [Current limitations](#current-limitations-) before
-> using it with real registrations.
+One code base runs in a browser (installable as an app), as a Windows, macOS or
+Linux desktop app, and on Android and iOS.
+
+> **Status: Schola 2 is in development.** It replaces the single-device 1.x
+> demonstration. What works today and what is still to come are listed below.
 
 ## Features ✨
 
-- **📋 Registration wizard** – senior-friendly four-step flow (large type, 56 px
-  fields, plain-language errors), running total, full-class blocking, printable
-  receipt, pre-filled email/text confirmation
-- **✉️ Mail-in paper forms** – printable Letter-size form generated from the
-  catalog, plus a registrar entry mode that records check/cash, check number,
-  and flags under- and over-payments to the cent
-- **📍 Rosters & attendance** – per-session attendance (who was present), walk-in
-  door counts, door revenue and donations, session history, printable sign-in
-  roster with contact details, CSV export
-- **💰 Check batches** – group paper registrations into a deposit batch and print
-  a signed hand-off report for the treasurer
-- **📊 Reports** – revenue by offering, attendance, donations, and a balances
-  report (owed / credit) covering directory members and new registrants
-- **📚 Offerings** – catalog list and weekly grid, editable descriptions, cover
-  image, door price, dates; any-type file attachments per offering
-- **🖨️ Posters** – print-ready publicity posters in 7 paper sizes and 7 themes
-- **📣 Reminders** – weekly email/text reminder composer, imported walk-in
-  contact list (CSV), sent log
-- **👥 Directory & transactions** – searchable member directory and payment
-  ledger with CSV export
+- **Setup wizard or manual setup** – two, three or four terms a year (with
+  summer), quarters, your own terms, or no terms; registration deadlines per
+  term, per offering, or none; any offering-number scheme (running numbers,
+  year-first, department codes, or patterns such as 100–135 for events and
+  150–160 for courses).
+- **Where the records live** – in this device's browser, or online in your own
+  Supabase project for several staff and public registration from home (see
+  [docs/SUPABASE-SETUP.md](docs/SUPABASE-SETUP.md)). Records can be moved from
+  one place to the other later; nothing is deleted from the old place.
+- **Backups** – one backup file for every mode, checked with record counts and
+  a checksum on restore; import of data saved by Schola 1.x.
+- **Staff roles and sign-in** at `#/admin` – administrator, registrar,
+  assistant registrar, treasurer, program chair, catalog editor, cover editor,
+  publicity, reports, presenter, door volunteer and executive. Online, the
+  server enforces them; on a single device the sign-in is a lock, and Schola
+  says so.
+- **Public catalog and online registration** (`#/`, `#/register`) for phones
+  and tablets, with offering and presenter photos, places left, waitlists,
+  late fees and member prices.
+- **Mail-in, phone and door registrations** entered by staff, and a printable
+  mail-in form with your policy pages.
+- **People** – directory, custom fields, CSV import and export, duplicate
+  review. Two people who share a name are never treated as one; merging is
+  always a staff decision.
+- **Money** – payments and refunds (mistakes corrected by an offsetting entry,
+  never by editing history), deposit batches with counting and closing,
+  expenses, and presenter yearly totals with a W-9 flag.
+- **Offerings** – one-time events and weekly, monthly or listed-date courses,
+  presenters, hosts and venues, a week/month schedule with room-clash
+  warnings, and an Excel-ready grid (number, title, description, presenter and
+  biography, host, image link, cost, presenter pay, registered, maximum, door
+  payers, door price, total attending, profit or loss).
+- **Rosters and attendance** – sign-in sheets with address, phone, email and
+  your own extra columns; attendance and walk-ins per meeting.
+- **Publicity** – a poster for each one-time event, for the coming week or the
+  whole term; the weekly "this week at…" email, ready to paste into your email
+  program.
+- **Reports** – registrations, places and waitlists, attendance and money for a
+  term, and two terms side by side, with charts and CSV downloads.
+- **Audit trail** of who changed what.
 
-## Current limitations ⚠️
+## Not built yet ⚠️
 
-- **No shared database.** Data lives in the browser storage of the device in
-  use. A registration typed on one device is not visible on any other, so the
-  "online" wizard is suitable for a staffed kiosk or registrar's computer, not
-  for the public to register from home.
-- **No sign-in.** Anyone who can open the app can open the admin screens.
-- **No online payment.** Payments are recorded, not collected.
-- **Sample catalog.** The directory, catalog, and ledger are bundled synthetic
-  data; only some offering fields are editable in the app.
-- **No backup/restore** of the stored data yet (CSV exports only).
+- Reports on any field, and PDF and Excel report files (CSV files open in Excel today).
+- Catalog builder, cover editor and cover wizard; emailing posters to the printer.
+- Automatic sending: the Sunday email and confirmation receipts.
+- Online payment (card, PayPal, Stripe, Google Pay). Payments are recorded, not collected.
+- Storage in Google Sheets, a Schola database file, MySQL/MariaDB, PostgreSQL or Microsoft Access.
+- PDFs come from the print window's "Save as PDF" for now.
 
 ## Supported Platforms 🖥️
 
@@ -72,7 +91,7 @@ One React/TypeScript code base, packaged for every platform (see [PLATFORMS.md](
 - **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, Recharts
 - **Desktop**: Electron + electron-builder
 - **Mobile**: Capacitor (Android, iOS)
-- **Data**: bundled synthetic sample data (`src/data/sampleData.ts`); browser `localStorage`/IndexedDB for entered data; CSV export throughout and CSV import of the walk-in contact list (PapaParse)
+- **Data**: one storage contract (`src/core/store.ts`) with IndexedDB in the browser and Supabase (PostgreSQL with row-level security) online; CSV import and export (PapaParse). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Installation 📥
 
@@ -104,19 +123,20 @@ Native desktop and mobile builds are documented in [PLATFORMS.md](PLATFORMS.md).
 
 ## Usage 📖
 
-1. Open the app (it starts on the admin dashboard with sample data)
-2. *Offerings* – adjust descriptions, door prices, and dates; attach handouts
-3. *Walk-in / online registration* or *Enter mail-in paper form* – record registrations
-4. *Class Rosters* – take attendance each session and record door income
-5. *Check Batches* and *Reports* – hand deposits to the treasurer and review the term
+1. Open the app. The first time, staff choose **Finish setting up**, which opens
+   the setup wizard (`#/setup`). To look around first, choose *Load the
+   demonstration school* at the wizard's data step.
+2. Staff screens are at `#/admin`; the public catalog is at `#/` and online
+   registration at `#/register`.
+3. Make a backup regularly from *Data & storage*.
 
 ## Sample Data 🔒
 
-The application ships with **fully synthetic** demo data (`src/data/sampleData.ts`)
-and example import files (`samples/`). Every name, address, email, and phone
-number is randomly generated fiction — no real personal information is stored in
-this repository. Phone numbers use the reserved 555 prefix and email addresses
-use reserved `example.com` domains.
+The demonstration school (`src/storage/demo.ts`) and every test file use
+made-up people only: `example.org` email addresses and 555-01xx phone numbers.
+The Schola 1.x sample directory is kept as a test fixture
+(`tests/fixtures/v1SampleData.ts`, `example.com` addresses) so the 1.x import
+can be checked. No real personal information is stored in this repository.
 
 ## License 📄
 

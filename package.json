@@ -1,16 +1,26 @@
 {
   "name": "schola",
+  "private": true,
   "version": "1.4.0",
-  "description": "Schola – Continuing Education Administration",
+  "description": "Schola \u2013 Continuing Education Administration",
   "author": {
     "name": "Paul D Pruitt",
     "email": "socrtwo@s2services.com"
   },
-  "private": true,
+  "homepage": "https://github.com/socrtwo/Schola",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/socrtwo/Schola.git"
+  },
+  "license": "MIT",
+  "desktopName": "schola.desktop",
   "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "build:web": "npm run build",
@@ -24,42 +34,55 @@
     "electron:dev": "npm run build && electron electron/main.cjs",
     "electron:build:win": "npm run build && electron-builder --win --publish never",
     "electron:build:mac": "npm run build && electron-builder --mac --publish never",
-    "electron:build:linux": "npm run build && electron-builder --linux --publish never"
+    "electron:build:linux": "npm run build && electron-builder --linux --publish never",
+    "typecheck": "tsc --noEmit",
+    "test:electron": "node --test electron/policy.test.cjs",
+    "test:supabase-db": "bash tests/supabase/run-db-tests.sh",
+    "gen:supabase": "node scripts/gen-supabase-permissions.mjs",
+    "electron:pack": "npm run build && electron-builder --dir --publish never"
   },
   "dependencies": {
-    "@capacitor/android": "^6.0.0",
-    "@capacitor/core": "^6.0.0",
-    "@capacitor/ios": "^6.0.0",
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
+    "@capacitor/filesystem": "^6.0.4",
+    "@capacitor/ios": "^6.2.4",
+    "@capacitor/share": "^6.0.4",
+    "@fontsource-variable/inter": "^5.2.8",
+    "@supabase/supabase-js": "^2.0.0",
     "lucide-react": "^0.378.0",
-    "papaparse": "^5.4.1",
+    "papaparse": "^5.7.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.22.3",
-    "recharts": "^2.12.2"
+    "react-router-dom": "^7.18.8",
+    "recharts": "^2.15.4"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.0.0",
+    "@capacitor/cli": "^6.2.4",
     "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.3.3",
-    "@types/papaparse": "^5.3.14",
-    "@types/react": "^18.3.1",
-    "@types/react-dom": "^18.3.0",
-    "@vitejs/plugin-react": "^4.3.0",
-    "autoprefixer": "^10.4.19",
-    "electron": "^31.0.0",
-    "electron-builder": "^24.13.3",
-    "jsdom": "^26.1.0",
-    "postcss": "^8.4.38",
-    "tailwindcss": "^3.4.4",
-    "typescript": "^5.4.5",
-    "vite": "^5.3.1",
-    "vite-plugin-pwa": "^0.20.1",
-    "vitest": "^3.2.7"
+    "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^22.10.0",
+    "@types/papaparse": "^5.5.3",
+    "@types/react": "^18.3.28",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^5.2.0",
+    "autoprefixer": "^10.7.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.3.0",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8",
+    "vite-plugin-pwa": "^1.3.0",
+    "vitest": "^5.1.2"
   },
   "build": {
     "appId": "com.scholaapp.schola",
     "productName": "Schola",
-    "copyright": "Copyright © 2026 Paul D Pruitt",
+    "copyright": "Copyright \u00a9 2026 Paul D Pruitt",
     "directories": {
       "buildResources": "electron/resources",
       "output": "release"
@@ -67,7 +90,9 @@
     "files": [
       "dist/**/*",
       "electron/main.cjs",
-      "electron/preload.cjs"
+      "electron/preload.cjs",
+      "electron/policy.cjs",
+      "!node_modules/**/*"
     ],
     "extraMetadata": {
       "main": "electron/main.cjs"
@@ -130,7 +155,22 @@
       ],
       "icon": "electron/resources/icons",
       "category": "Education",
-      "maintainer": "Paul D Pruitt <socrtwo@s2services.com>"
+      "maintainer": "Paul D Pruitt <socrtwo@s2services.com>",
+      "syncDesktopName": true
+    },
+    "publish": null,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "onlyLoadAppFromAsar": true
+    },
+    "rpm": {
+      "fpm": [
+        "--rpm-rpmbuild-define",
+        "_rpmformat 4",
+        "--rpm-digest",
+        "sha256"
+      ]
     }
   }
 }

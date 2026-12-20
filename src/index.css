@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -15,8 +13,17 @@
     padding: 0;
   }
 
+  /*
+   * Text size. Everything is sized in rem, so changing the root size scales
+   * the whole interface. The default is slightly larger than the browser
+   * default; Settings offers two larger steps.
+   */
+  html { font-size: 106.25%; }
+  html[data-text-scale='large'] { font-size: 118.75%; }
+  html[data-text-scale='xlarge'] { font-size: 131.25%; }
+
   body {
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
     @apply bg-gray-50 text-gray-900;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -37,6 +44,23 @@
     border-radius: 6px;
   }
 
+  /* First thing a keyboard user reaches: jump past the menu. */
+  .skip-link {
+    @apply sr-only;
+  }
+  .skip-link:focus {
+    @apply not-sr-only fixed top-2 left-2 z-[80] bg-white text-blue-900 font-semibold
+           px-4 py-3 rounded-lg shadow-lg underline;
+  }
+
+  @media print {
+    html { font-size: 100% !important; }
+    /* Let documents run to as many pages as they need instead of being cut at one screen. */
+    html, body, #root { height: auto !important; }
+    body { background: white !important; }
+    @page { margin: 0.5in; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;
@@ -50,16 +74,68 @@
     @apply bg-white rounded-xl shadow-sm border border-gray-100 p-6;
   }
 
+  /*
+   * Buttons. All are at least 44px tall (comfortable for touch and for
+   * unsteady hands) and keep 4.5:1 text contrast.
+   */
   .btn-primary {
-    @apply bg-schola-blue text-white px-4 py-2 rounded-lg font-medium
-           hover:bg-blue-700 active:bg-blue-800 transition-colors
-           focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2;
+    @apply inline-flex items-center justify-center gap-2 min-h-[44px]
+           bg-blue-700 text-white px-4 py-2 rounded-lg font-semibold
+           hover:bg-blue-800 active:bg-blue-900 transition-colors
+           focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300
+           disabled:bg-gray-300 disabled:text-gray-600 disabled:cursor-not-allowed;
   }
 
   .btn-secondary {
-    @apply bg-white text-gray-700 px-4 py-2 rounded-lg font-medium border border-gray-300
-           hover:bg-gray-50 active:bg-gray-100 transition-colors
-           focus:outline-none focus:ring-2 focus:ring-gray-400 focus:ring-offset-2;
+    @apply inline-flex items-center justify-center gap-2 min-h-[44px]
+           bg-white text-gray-900 px-4 py-2 rounded-lg font-semibold border border-gray-500
+           hover:bg-gray-100 active:bg-gray-200 transition-colors
+           focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300
+           disabled:bg-gray-100 disabled:text-gray-500 disabled:border-gray-300 disabled:cursor-not-allowed;
+  }
+
+  /* For actions that remove or replace data. */
+  .btn-danger {
+    @apply inline-flex items-center justify-center gap-2 min-h-[44px]
+           bg-red-700 text-white px-4 py-2 rounded-lg font-semibold
+           hover:bg-red-800 active:bg-red-900 transition-colors
+           focus:outline-none focus-visible:ring-4 focus-visible:ring-red-300
+           disabled:bg-gray-300 disabled:text-gray-600 disabled:cursor-not-allowed;
+  }
+
+  /* Low-emphasis button, e.g. an action inside a table row. */
+  .btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 min-h-[44px]
+           text-blue-800 px-3 py-1.5 rounded-lg font-semibold underline-offset-2
+           hover:bg-blue-50 hover:underline transition-colors
+           focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300
+           disabled:text-gray-500 disabled:no-underline disabled:cursor-not-allowed;
+  }
+
+  /* Standard form controls for the staff screens. */
+  .field-label {
+    @apply block text-base font-semibold text-gray-900 mb-1;
+  }
+  .field-help {
+    @apply text-sm text-gray-700 mb-1.5;
+  }
+  .field-error {
+    @apply mt-1.5 text-sm text-red-700 font-semibold flex items-center gap-1.5;
+  }
+  .input {
+    @apply block w-full min-h-[44px] px-3 py-2 text-base bg-white text-gray-900
+           border border-gray-500 rounded-lg
+           placeholder:text-gray-500
+           focus:outline-none focus:border-blue-700 focus:ring-4 focus:ring-blue-200
+           disabled:bg-gray-100 disabled:text-gray-600;
+  }
+  .input-error {
+    @apply border-red-600 border-2 focus:border-red-700 focus:ring-red-200;
+  }
+  .checkbox {
+    @apply h-6 w-6 shrink-0 rounded border-gray-500 text-blue-700 cursor-pointer
+           focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300;
+    accent-color: #1d4ed8;
   }
 
   .stat-card {
@@ -67,11 +143,11 @@
   }
 
   .table-header {
-    @apply text-left text-xs font-semibold text-gray-500 uppercase tracking-wider px-4 py-3;
+    @apply text-left text-sm font-semibold text-gray-700 uppercase tracking-wider px-4 py-3;
   }
 
   .table-cell {
-    @apply px-4 py-3 text-sm text-gray-700;
+    @apply px-4 py-3 text-base text-gray-900;
   }
 
   .badge {
@@ -79,15 +155,16 @@
   }
 
   .nav-item {
-    @apply flex items-center gap-3 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors;
+    @apply flex items-center gap-3 px-4 min-h-[44px] rounded-lg text-sm font-medium transition-colors
+           focus:outline-none focus-visible:ring-4 focus-visible:ring-white/70;
   }
 
   .nav-item-active {
-    @apply bg-blue-600 text-white;
+    @apply bg-blue-700 text-white;
   }
 
   .nav-item-inactive {
-    @apply text-gray-300 hover:bg-white/10 hover:text-white;
+    @apply text-gray-100 hover:bg-white/10 hover:text-white;
   }
 
   /* -------- Senior-friendly registration design system -------- */
@@ -100,54 +177,54 @@
   /* Generous input field: 56px tall, 18px text, thick border, strong focus. */
   .input-lg {
     @apply w-full h-14 px-4 text-lg bg-white text-gray-900
-           border-2 border-gray-300 rounded-xl
-           placeholder:text-gray-400
+           border-2 border-gray-500 rounded-xl
+           placeholder:text-gray-500
            focus:outline-none focus:border-blue-600 focus:ring-4 focus:ring-blue-100
            disabled:bg-gray-100 disabled:text-gray-500;
   }
 
   .input-lg-error {
-    @apply border-red-500 focus:border-red-600 focus:ring-red-100;
+    @apply border-red-600 focus:border-red-700 focus:ring-red-100;
   }
 
   /* Big primary button, roomy for imprecise taps. */
   .btn-xl-primary {
     @apply inline-flex items-center justify-center gap-2
-           bg-schola-blue text-white text-lg font-semibold
-           px-8 h-14 rounded-xl shadow-sm
-           hover:bg-blue-700 active:bg-blue-800 transition-colors
-           focus:outline-none focus:ring-4 focus:ring-blue-200
-           disabled:bg-gray-300 disabled:cursor-not-allowed;
+           bg-blue-700 text-white text-lg font-semibold
+           px-8 min-h-[3.5rem] rounded-xl shadow-sm
+           hover:bg-blue-800 active:bg-blue-900 transition-colors
+           focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300
+           disabled:bg-gray-300 disabled:text-gray-600 disabled:cursor-not-allowed;
   }
 
   .btn-xl-secondary {
     @apply inline-flex items-center justify-center gap-2
-           bg-white text-gray-800 text-lg font-semibold
-           px-8 h-14 rounded-xl border-2 border-gray-300
-           hover:bg-gray-50 active:bg-gray-100 transition-colors
-           focus:outline-none focus:ring-4 focus:ring-gray-200;
+           bg-white text-gray-900 text-lg font-semibold
+           px-8 min-h-[3.5rem] rounded-xl border-2 border-gray-500
+           hover:bg-gray-100 active:bg-gray-200 transition-colors
+           focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300;
   }
 
   /* Helper/error text beneath fields. */
   .help-text {
-    @apply mt-1.5 text-sm text-gray-500;
+    @apply mt-1.5 text-base text-gray-700;
   }
 
   .error-text {
-    @apply mt-1.5 text-sm text-red-600 font-medium flex items-center gap-1;
+    @apply mt-1.5 text-base text-red-700 font-semibold flex items-center gap-1;
   }
 
   /* Course "choose" card — large, visually selectable tile. */
   .course-tile {
     @apply relative block w-full text-left
-           bg-white border-2 border-gray-200 rounded-2xl p-5
+           bg-white border-2 border-gray-400 rounded-2xl p-5
            transition-all cursor-pointer
            hover:border-blue-400 hover:shadow-md
            focus:outline-none focus:ring-4 focus:ring-blue-200;
   }
 
   .course-tile-selected {
-    @apply border-blue-600 bg-blue-50 shadow-md;
+    @apply border-blue-700 bg-blue-50 shadow-md;
   }
 
   .course-tile-full {
@@ -157,15 +234,15 @@
 
 /* Scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 12px;
+  height: 12px;
 }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  @apply bg-gray-300 rounded-full;
+  @apply bg-gray-400 rounded-full border-2 border-solid border-transparent bg-clip-content;
 }
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-gray-400;
+  @apply bg-gray-500;
 }
 
 /* Capacitor/mobile-specific overrides */
@@ -173,4 +250,52 @@
   .card { @apply p-4; }
   .table-cell { @apply px-3 py-2; }
   .table-header { @apply px-3 py-2; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   App shell (src/app/): display preferences chosen under "Text size" and
+   remembered per device (localStorage `schola:display`, src/app/display.ts).
+   Applied as classes on <html>. Keep this section at the end of the file.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Larger text: everything is sized in rem, so the root size scales the page. */
+html.schola-text-large { font-size: 118.75%; }
+html.schola-text-larger { font-size: 131.25%; }
+html.schola-text-largest { font-size: 150%; }
+
+/* High contrast: black on white, darker borders, underlined links, strong focus. */
+html.schola-high-contrast body { background: #fff; color: #000; }
+html.schola-high-contrast .bg-gray-50,
+html.schola-high-contrast .bg-gray-100 { background-color: #fff; }
+html.schola-high-contrast .text-gray-500,
+html.schola-high-contrast .text-gray-600,
+html.schola-high-contrast .text-gray-700,
+html.schola-high-contrast .text-gray-800,
+html.schola-high-contrast .text-gray-900 { color: #000; }
+html.schola-high-contrast .border-gray-100,
+html.schola-high-contrast .border-gray-200,
+html.schola-high-contrast .border-gray-300,
+html.schola-high-contrast .border-gray-400,
+html.schola-high-contrast .border-gray-500 { border-color: #000; }
+html.schola-high-contrast .card { border: 2px solid #000; box-shadow: none; }
+html.schola-high-contrast .input,
+html.schola-high-contrast .input-lg { border: 2px solid #000; color: #000; }
+html.schola-high-contrast .input::placeholder { color: #333; }
+html.schola-high-contrast a { text-decoration: underline; text-underline-offset: 3px; }
+html.schola-high-contrast .btn-primary { background-color: #000; color: #fff; border: 2px solid #000; }
+html.schola-high-contrast .btn-primary:hover { background-color: #1f2937; }
+html.schola-high-contrast .btn-secondary { background-color: #fff; color: #000; border: 2px solid #000; }
+html.schola-high-contrast .btn-ghost { color: #000; text-decoration: underline; }
+html.schola-high-contrast .btn-danger { background-color: #8b0000; color: #fff; border: 2px solid #000; }
+html.schola-high-contrast .bg-schola-navy { background-color: #000; }
+html.schola-high-contrast .text-blue-100 { color: #fff; }
+html.schola-high-contrast .nav-item-inactive { color: #fff; }
+html.schola-high-contrast .nav-item-active { background-color: #fff; color: #000; outline: 2px solid #fff; }
+html.schola-high-contrast .field-error,
+html.schola-high-contrast .text-red-700 { color: #8b0000; }
+html.schola-high-contrast .badge { border: 1px solid #000; }
+html.schola-high-contrast :focus-visible {
+  outline: 3px solid #000;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px #ffd400;
 }
