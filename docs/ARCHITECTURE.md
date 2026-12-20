@@ -1,0 +1,85 @@
+# Schola 2 architecture
+
+Schola 2 is one app (web/PWA, Windows/macOS/Linux desktop, Android/iOS) that
+can keep its data in several places and move between them.
+
+## Layers
+
+```
+src/core/      model, rules and contracts; no React screens, no storage code
+src/storage/   one folder per storage mode (connector), backup, switching, imports
+src/ui/        shared UI kit (forms, modals, toasts, layout)
+src/app/       shell: bootstrap, routing, navigation, sign-in guard
+src/pages/     screens (public/, auth/, setup/, admin/)
+supabase/      SQL migrations, policies and functions for the hosted mode
+tests/         conformance suite, helpers, unit and component tests
+```
+
+Screens use only `src/core/react.tsx` hooks (`useQuery`, `useRecord`,
+`useSettings`, `usePermission`, `useSave`/`useAction`) and pure functions in
+`src/core/`. A screen never imports a connector.
+
+## Storage modes
+
+| Mode (`StorageKind`) | Runs in | Many users | Permissions enforced | Public online registration | Scheduled jobs |
+|---|---|---|---|---|---|
+| `browser` (IndexedDB) | every build | no | no (lock only) | no | no |
+| `sqlite-file` (Schola database file) | desktop; browser via OPFS | no | no (lock only) | no | no |
+| `supabase` | every build | yes | **yes** (row-level security) | **yes** | **yes** (pg_cron + Edge Functions) |
+| `google-sheets` | every build | yes | sheet sharing + Google sign-in | yes (Apps Script) | yes (Apps Script triggers) |
+| `postgres`, `mysql` | desktop only | yes | database accounts | only if the server is reachable | only while a desktop runs it |
+| `access` | Windows desktop only | fragile | no | no | no |
+
+Phase 1–2 builds `memory`, `browser` and `supabase`. The others follow the
+same contract (`src/core/store.ts`) and must pass
+`tests/conformance/dataStore.ts`.
+
+**Switching modes** = copy every collection (and attachment) from the current
+store into the new one with `src/storage/switch.ts`, verify counts and the
+checksum, then save the new `StorageConfig`. The old store is never changed or
+deleted. The same code restores a backup file (`src/core/backup.ts`).
+
+## Data rules every part must keep
+
+- **Model:** `src/core/model.ts` is the only definition of records. Do not add
+  fields elsewhere; propose model changes instead.
+- **IDs:** client-made UUIDs (`newId()`); `stableId()` for repeatable imports.
+- **Money:** integer cents (`Cents`); parse with `parseMoney`, show with `formatCents`.
+- **Dates:** `ISODate` strings in local calendar time (`localISODate()`), never `Date` objects in records.
+- **Versions:** pass `expectedVersion` when saving a record the person edited in a form;
+  on `ConflictError` keep their input and ask them to reload.
+- **Honest saves:** show "Saved" only after the store confirms (`useSave`). On failure,
+  keep the person's input and show the reason (`describeError`).
+- **People:** never treat two people as the same because names match
+  (`samePerson`, `possibleDuplicate` in `src/core/people.ts`). Merging is a staff action.
+- **No real personal information** anywhere in the repository: demo and test data use
+  fictional names, `example.org` addresses and 555-01xx phone numbers.
+- **Audit:** create/update/delete of people, registrations, payments, expenses, settings,
+  users, imports, restores and storage switches add an `audit` record.
+
+## Roles
+
+`src/core/roles.ts` is the single permission table (12 roles). Screens hide
+what the user may not do; Supabase enforces the same table in SQL generated
+from that file. In browser/file modes sign-in is a convenience lock and the
+UI says so (`AuthProvider.enforced === false`).
+
+## Accessibility (students and volunteers are older adults)
+
+- Base text 18px; targets at least 44×44px; visible focus; WCAG AA contrast.
+- Plain language, no jargon; error messages say what to do next.
+- Every form field has a visible label; errors are announced (`role="alert"`).
+- The shell offers larger text and high-contrast settings, remembered per device.
+
+## Addresses
+
+`#/` public offerings, `#/register` online registration, `#/signin`,
+`#/setup`, and the editors' screens under `#/admin/…` (see `src/app/routes.tsx`).
+
+## Tests
+
+- `npm test` runs everything under `tests/` and `src/**/*.test.ts(x)`.
+- Every connector runs `runDataStoreConformance`.
+- Pure logic gets unit tests; screens get component tests with
+  `tests/helpers/renderWithSchool.tsx` (in-memory store, chosen roles).
+- `npm run typecheck` and `npm run build` must pass.

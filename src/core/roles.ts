@@ -1,0 +1,155 @@
+/**
+ * Roles and permissions.
+ *
+ * This table is the single source of truth. The browser screens use it to show
+ * and hide actions; storage modes with a server (Supabase, MySQL, PostgreSQL)
+ * enforce the same table on the server side. The Supabase SQL is generated
+ * from this file (scripts/gen-supabase-permissions.mjs), so the two cannot drift.
+ *
+ * A person may hold several roles; their permissions are the union.
+ */
+
+export const ROLES = [
+  'admin',
+  'registrar',
+  'assistant-registrar',
+  'treasurer',
+  'program-chair',
+  'catalog-editor',
+  'cover-editor',
+  'publicity',
+  'reports',
+  'presenter',
+  'door-volunteer',
+  'executive',
+] as const;
+export type Role = typeof ROLES[number];
+
+export const PERMISSIONS = [
+  // administration
+  'settings.manage', 'users.manage', 'storage.manage', 'audit.view',
+  // programme
+  'terms.edit', 'offerings.view', 'offerings.edit', 'presenters.edit', 'hosts.edit', 'venues.edit',
+  // people
+  'people.view', 'people.viewContact', 'people.edit', 'people.merge',
+  // registration
+  'registrations.view', 'registrations.enter', 'registrations.edit',
+  // money
+  'payments.view', 'payments.record', 'batches.manage', 'expenses.view', 'expenses.edit',
+  // meetings
+  'rosters.view', 'attendance.record',
+  // publishing
+  'catalog.edit', 'catalog.cover.edit', 'publicity.edit', 'communications.send',
+  // reports and data
+  'reports.view', 'reports.finance', 'reports.export', 'data.export', 'data.import',
+] as const;
+export type Permission = typeof PERMISSIONS[number];
+
+export interface RoleInfo {
+  label: string;
+  description: string;
+  permissions: readonly Permission[];
+  /**
+   * Row-level limit: 'own-offerings' = only offerings where the signed-in user's
+   * presenterId is listed, and only their rosters.
+   */
+  scope?: 'own-offerings';
+}
+
+const ALL: readonly Permission[] = PERMISSIONS;
+
+export const ROLE_INFO: Record<Role, RoleInfo> = {
+  admin: {
+    label: 'Administrator',
+    description: 'Everything, including settings, user accounts, storage mode, backups and the audit trail.',
+    permissions: ALL,
+  },
+  registrar: {
+    label: 'Registrar',
+    description: 'People, registrations (online and paper), confirmations, rosters and attendance.',
+    permissions: [
+      'offerings.view', 'people.view', 'people.viewContact', 'people.edit', 'people.merge',
+      'registrations.view', 'registrations.enter', 'registrations.edit',
+      'payments.view', 'payments.record', 'rosters.view', 'attendance.record',
+      'communications.send', 'reports.view', 'reports.export', 'data.export',
+    ],
+  },
+  'assistant-registrar': {
+    label: 'Assistant registrar',
+    description: 'Enters mailed-in paper registrations and the payments enclosed.',
+    permissions: [
+      'offerings.view', 'people.view', 'people.viewContact', 'people.edit',
+      'registrations.view', 'registrations.enter', 'payments.view', 'payments.record',
+    ],
+  },
+  treasurer: {
+    label: 'Treasurer',
+    description: 'Payments, deposit batches, expenses and presenter pay, and the financial reports.',
+    permissions: [
+      'offerings.view', 'people.view', 'registrations.view',
+      'payments.view', 'payments.record', 'batches.manage', 'expenses.view', 'expenses.edit',
+      'reports.view', 'reports.finance', 'reports.export', 'data.export',
+    ],
+  },
+  'program-chair': {
+    label: 'Program chair',
+    description: 'Terms, offerings, numbering, presenters, hosts, venues and the schedule.',
+    permissions: [
+      'terms.edit', 'offerings.view', 'offerings.edit', 'presenters.edit', 'hosts.edit', 'venues.edit',
+      'registrations.view', 'rosters.view', 'expenses.view', 'reports.view', 'reports.export',
+    ],
+  },
+  'catalog-editor': {
+    label: 'Catalog editor',
+    description: 'Catalog text, policy pages, offering descriptions and pictures, and the catalog layout.',
+    permissions: ['offerings.view', 'catalog.edit', 'presenters.edit'],
+  },
+  'cover-editor': {
+    label: 'Catalog cover editor',
+    description: 'The catalog cover only (manual editor and cover wizard).',
+    permissions: ['offerings.view', 'catalog.cover.edit'],
+  },
+  publicity: {
+    label: 'Publicity',
+    description: 'Posters, the weekly email and announcements.',
+    permissions: ['offerings.view', 'publicity.edit', 'communications.send', 'people.view'],
+  },
+  reports: {
+    label: 'Reports',
+    description: 'All reports, including finance, with charts, PDF and Excel export. Read-only.',
+    permissions: [
+      'offerings.view', 'people.view', 'registrations.view', 'payments.view', 'expenses.view',
+      'rosters.view', 'reports.view', 'reports.finance', 'reports.export',
+    ],
+  },
+  presenter: {
+    label: 'Presenter',
+    description: 'Their own offerings: rosters, attendance and materials.',
+    permissions: ['offerings.view', 'rosters.view', 'attendance.record'],
+    scope: 'own-offerings',
+  },
+  'door-volunteer': {
+    label: 'Door volunteer',
+    description: 'On the day: attendance, walk-ins and door payments.',
+    permissions: ['offerings.view', 'rosters.view', 'attendance.record', 'payments.record'],
+  },
+  executive: {
+    label: 'Executive (read-only)',
+    description: 'Views offerings, registrations and reports; changes nothing.',
+    permissions: ['offerings.view', 'registrations.view', 'reports.view', 'reports.finance'],
+  },
+};
+
+export function permissionsFor(roles: readonly Role[]): Set<Permission> {
+  const out = new Set<Permission>();
+  for (const r of roles) for (const p of ROLE_INFO[r]?.permissions ?? []) out.add(p);
+  return out;
+}
+
+export function can(roles: readonly Role[], permission: Permission): boolean {
+  return permissionsFor(roles).has(permission);
+}
+
+export function isRole(value: unknown): value is Role {
+  return typeof value === 'string' && (ROLES as readonly string[]).includes(value);
+}
