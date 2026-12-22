@@ -69,6 +69,29 @@ describe('Users and roles', () => {
     await waitFor(() => expect(within(card('Bea Sample')).getByText('Registrar, Treasurer')).toBeTruthy());
   });
 
+  it('lets an administrator allow one catalog editor to change prices and dates, only together with that role', async () => {
+    const { store } = await renderUsers(async s => (await withLock(s)).auth);
+    await named('Bea Sample');
+    fireEvent.click(within(card('Bea Sample')).getByRole('button', { name: /Change roles/ }));
+    const dialog = await screen.findByRole('dialog');
+    const editor = within(dialog).getByRole('checkbox', { name: 'Catalog editor' }) as HTMLInputElement;
+    const extra = within(dialog).getByRole('checkbox', { name: 'Catalog prices and dates' }) as HTMLInputElement;
+    expect(extra.disabled).toBe(true);
+    expect(within(dialog).getByText(/Tick “Catalog editor” first/)).toBeTruthy();
+    fireEvent.click(editor);
+    expect([extra.disabled, extra.checked]).toEqual([false, false]); // off unless the administrator ticks it
+    fireEvent.click(extra);
+    fireEvent.click(editor); // taking the main role away takes the add-on away too
+    expect([extra.disabled, extra.checked]).toEqual([true, false]);
+    fireEvent.click(editor);
+    expect(extra.checked).toBe(false);
+    fireEvent.click(extra);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save roles' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), WAIT);
+    const bea = (await store.collection('users').list()).find(u => u.email === 'bea@example.org')!;
+    expect(bea.roles).toEqual(['registrar', 'catalog-editor', 'catalog-details']);
+  });
+
   it('links a presenter record for the presenter role', async () => {
     let presenterId = '';
     const { store } = await renderUsers(async s => {

@@ -41,6 +41,9 @@ export function RoleTable() {
                     {info.scope === 'own-offerings' && (
                       <p className="mt-1 font-semibold">Only for their own offerings.</p>
                     )}
+                    {info.addOnTo && (
+                      <p className="mt-1 font-semibold">Added to the {ROLE_INFO[info.addOnTo].label} role; does nothing on its own.</p>
+                    )}
                   </td>
                 </tr>
               );

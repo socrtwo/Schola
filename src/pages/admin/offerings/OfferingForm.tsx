@@ -6,7 +6,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { recordAudit } from '../../../core/audit';
-import { conflictsFor } from '../../../core/conflicts';
 import { ConflictError } from '../../../core/errors';
 import type {
   Host, NumberingSeries, Offering, OfferingStatus, Presenter, Settings, Term, Venue,
@@ -14,7 +13,7 @@ import type {
 import { centsToDecimal, formatCents } from '../../../core/money';
 import { nextNumber, numberTaken, seriesForKind, usedNumbers } from '../../../core/numbering';
 import { useAuth, usePermission, useStore } from '../../../core/react';
-import { addDays, firstSessionDate, formatShortDate, formatTime } from '../../../core/schedule';
+import { addDays, firstSessionDate, formatShortDate } from '../../../core/schedule';
 import {
   CheckboxField, ConfirmDialog, Modal, MoneyField, Notice, SelectField, TextAreaField, TextField, useSave, useToast,
 } from '../../../ui';
@@ -24,6 +23,7 @@ import {
   draftChanged, draftFromOffering, newOfferingDraft, offeringFromDraft, type OfferingDraft, type OfferingErrors,
 } from './formModel';
 import { PresenterPicker } from './PresenterPicker';
+import { RoomClashNotice } from './RoomClashNotice';
 import { ScheduleEditor } from './ScheduleEditor';
 import type { ScheduleErrors } from './scheduleDraft';
 import { scheduleFromDraft } from './scheduleDraft';
@@ -138,11 +138,9 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
   const venue = data.venues.find(v => v.id === draft.venueId) ?? null;
   const roomTooSmall = venue?.capacity && Number.isInteger(capacityNow) && capacityNow > venue.capacity ? venue.capacity : null;
   const preview = scheduleFromDraft(draft.schedule).schedule;
-  const clashes = useMemo(() => {
-    if (!preview || !draft.venueId) return [];
-    const candidate = { ...(base ?? {}), id: base?.id ?? '__new__', number: draft.number, title: draft.title || 'This offering', status: draft.status, venueId: draft.venueId, schedule: preview } as Offering;
-    return conflictsFor(candidate, data.offerings);
-  }, [preview && JSON.stringify(preview), draft.venueId, draft.number, draft.title, draft.status, base, data.offerings]);
+  const candidate = useMemo<Offering | null>(() => (preview && draft.venueId
+    ? { ...(base ?? {}), id: base?.id ?? '__new__', number: draft.number, title: draft.title || 'This offering', status: draft.status, venueId: draft.venueId, schedule: preview } as Offering
+    : null), [preview && JSON.stringify(preview), draft.venueId, draft.number, draft.title, draft.status, base]);
 
   const rules = settings?.registration ?? null;
   const showDeadline = rules?.deadlineMode === 'per-offering' || (base !== null && base.registrationCloses !== undefined);
@@ -361,22 +359,8 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
 
           <ScheduleEditor draft={draft.schedule} onChange={s => set('schedule', s)} errors={scheduleErrors} />
 
-          {clashes.length > 0 && (
-            <Notice tone="warning" title="Room clash: another offering uses this venue at the same time.">
-              <ul className="list-disc pl-5">
-                {clashes.slice(0, 5).map(c => {
-                  const other = c.first.id === (base?.id ?? '__new__') ? c.second : c.first;
-                  return (
-                    <li key={`${c.date}-${other.id}`}>
-                      {formatShortDate(c.date)}, {formatTime(c.overlapStart)}–{formatTime(c.overlapEnd)}: {offeringLabel(other)}
-                    </li>
-                  );
-                })}
-              </ul>
-              {clashes.length > 5 && <p>…and {clashes.length - 5} more.</p>}
-              <p className="mt-1">You can still save; change the venue or the time if this is a mistake.</p>
-            </Notice>
-          )}
+          <RoomClashNotice candidate={candidate} offerings={data.offerings}
+            advice="You can still save; change the venue or the time if this is a mistake." />
 
           <fieldset className="border border-gray-300 rounded-xl p-4">
             <legend className="px-1 text-base font-semibold text-gray-900">Seats and money</legend>

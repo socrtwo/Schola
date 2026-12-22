@@ -16,6 +16,7 @@ export const ROLES = [
   'treasurer',
   'program-chair',
   'catalog-editor',
+  'catalog-details',
   'cover-editor',
   'publicity',
   'reports',
@@ -39,7 +40,7 @@ export const PERMISSIONS = [
   // meetings
   'rosters.view', 'attendance.record',
   // publishing
-  'catalog.edit', 'catalog.cover.edit', 'publicity.edit', 'communications.send',
+  'catalog.edit', 'catalog.details.edit', 'catalog.cover.edit', 'publicity.edit', 'communications.send',
   // reports and data
   'reports.view', 'reports.finance', 'reports.export', 'data.export', 'data.import',
 ] as const;
@@ -54,6 +55,11 @@ export interface RoleInfo {
    * presenterId is listed, and only their rosters.
    */
   scope?: 'own-offerings';
+  /**
+   * This role only adds to another one: the Users screen shows it as a
+   * tick-box under that role, and it does nothing without it.
+   */
+  addOnTo?: Role;
 }
 
 const ALL: readonly Permission[] = PERMISSIONS;
@@ -104,6 +110,12 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
     description: 'Catalog text, policy pages, offering titles, descriptions and pictures, and the catalog layout.',
     permissions: ['offerings.view', 'catalog.edit', 'presenters.edit'],
   },
+  'catalog-details': {
+    label: 'Catalog prices and dates',
+    description: 'Lets this catalog editor also change prices, dates and times, class sizes and offering numbers.',
+    permissions: ['catalog.details.edit'],
+    addOnTo: 'catalog-editor',
+  },
   'cover-editor': {
     label: 'Catalog cover editor',
     description: 'The catalog cover only (manual editor and cover wizard).',
@@ -146,16 +158,34 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
  * catalog prints about it. The database allows exactly these (the trigger
  * schola_guard_offerings in supabase/migrations; tests/supabase/schema.test.ts
  * checks that the two lists agree).
- *
- * PENDING: whether a catalog editor may also change prices, fees, presenter
- * pay, places, dates and times, the meeting schedule, numbering, status, the
- * venue or the host is still being asked of the school. Until then they are
- * left to offerings.edit (the program chair).
  */
 export const CATALOG_OFFERING_FIELDS = [
   'title', 'subtitle', 'description', 'catalogBlurb', 'imageUrl', 'imageAttachmentId', 'imageCredit', 'catalogOrder', 'featured',
 ] as const;
 export type CatalogOfferingField = typeof CATALOG_OFFERING_FIELDS[number];
+
+/**
+ * The further parts of an offering a catalog editor may change when an
+ * administrator allows it for that person (the 'catalog-details' add-on:
+ * catalog.details.edit together with catalog.edit): prices, dates and times,
+ * class size and number. Off by default. The same trigger checks this list.
+ *
+ * Never part of it: presenter pay, other costs, status, term, kind, category,
+ * presenters, venue, host, the registration deadline and custom fields; those
+ * need offerings.edit (the program chair).
+ */
+export const CATALOG_DETAIL_FIELDS = [
+  'number', 'schedule', 'capacity', 'feeCents', 'memberFeeCents', 'doorPriceCents',
+] as const;
+export type CatalogDetailField = typeof CATALOG_DETAIL_FIELDS[number];
+
+/** The roles in table order, without add-ons whose main role is missing. */
+export function tidyRoles(roles: readonly Role[]): Role[] {
+  return ROLES.filter(r => {
+    const main = ROLE_INFO[r].addOnTo;
+    return roles.includes(r) && (!main || roles.includes(main));
+  });
+}
 
 export function permissionsFor(roles: readonly Role[]): Set<Permission> {
   const out = new Set<Permission>();

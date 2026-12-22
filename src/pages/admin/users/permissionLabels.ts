@@ -33,6 +33,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'rosters.view': 'See class lists',
   'attendance.record': 'Take attendance',
   'catalog.edit': 'Edit the catalog',
+  'catalog.details.edit': 'Change offering prices, dates and times, class sizes and numbers (with the Catalog editor role)',
   'catalog.cover.edit': 'Edit the catalog cover',
   'publicity.edit': 'Make posters and announcements',
   'communications.send': 'Send emails and texts',

@@ -29,6 +29,8 @@ select schola_test.make_user('assistant@example.org', '["assistant-registrar"]')
 select schola_test.make_user('treasurer@example.org', '["treasurer"]') as treasurer \gset
 select schola_test.make_user('chair@example.org', '["program-chair"]') as chair \gset
 select schola_test.make_user('catalog@example.org', '["catalog-editor"]') as catalog \gset
+select schola_test.make_user('catalogplus@example.org', '["catalog-editor", "catalog-details"]') as catalogplus \gset
+select schola_test.make_user('addononly@example.org', '["catalog-details", "executive"]') as addononly \gset
 select schola_test.make_user('publicity@example.org', '["publicity"]') as publicity \gset
 select schola_test.make_user('presenter@example.org', '["presenter"]', '00000000-0000-4000-8000-00000000a001') as presenter \gset
 select schola_test.make_user('door@example.org', '["door-volunteer"]') as door \gset
@@ -69,14 +71,14 @@ select schola_test.login(:'admin');
 select schola_test.ok(schola_test.count_rows('select * from public.people') = 3
   and schola_test.count_rows('select * from public.payments') = 1
   and schola_test.count_rows('select * from public.expenses') = 1
-  and schola_test.count_rows('select * from public.app_users') = 11,
+  and schola_test.count_rows('select * from public.app_users') = 13,
   'an administrator reads everything');
 select schola_test.ok((select email = 'ann@example.org' and custom ? 'medical' and extra ? '+favorite'
                        from public.people_visible where id = :'pa'),
   'an administrator sees contact details and sensitive fields');
 insert into public.hosts (name) values ('Example Library');
 select schola_test.ok(true, 'an administrator adds a host');
-select schola_test.ok((select count(*) = 35 from public.schola_my_permissions()), 'an administrator holds all 35 permissions');
+select schola_test.ok((select count(*) = 36 from public.schola_my_permissions()), 'an administrator holds all 36 permissions');
 
 -- ── Registrar ─────────────────────────────────────────────────────────────
 select schola_test.login(:'registrar');
@@ -175,6 +177,40 @@ select schola_test.fails(format($sql$update public.offerings set title = 'X', ca
   'a catalog change that also touches the places is refused as a whole');
 select schola_test.ok((select title = 'Watercolour for Everyone' and capacity = 12 from public.offerings where id = :'o1'),
   'nothing of a refused change was kept');
+
+-- ── Catalog editor allowed to change prices and dates (catalog-details) ───
+select fee_cents as fee0, coalesce(member_fee_cents::text, 'null') as member0, coalesce(door_price_cents::text, 'null') as door0,
+  number as number0, schedule::text as schedule0, capacity as capacity0 from public.offerings where id = :'o1' \gset
+select schola_test.login(:'catalogplus');
+select schola_test.ok(schola_test.affected(format(
+  $sql$update public.offerings set title = 'Watercolour, Part 1', number = '777', capacity = 15, fee_cents = 9100, member_fee_cents = 8100,
+    door_price_cents = 1000, schedule = '{"kind": "single", "date": "2030-01-08", "start": "10:00", "end": null}' where id = %L$sql$, :'o1')) = 1,
+  'a catalog editor who is allowed to changes the number, class size, dates and prices');
+select schola_test.ok((select title = 'Watercolour, Part 1' and number = '777' and capacity = 15 and fee_cents = 9100 and member_fee_cents = 8100
+    and door_price_cents = 1000 and schedule ->> 'date' = '2030-01-08' from public.offerings where id = :'o1'),
+  'those changes are saved');
+select schola_test.fails(format('update public.offerings set presenter_fee_cents = 1 where id = %L', :'o1'), '42501',
+  'even then, a catalog editor cannot change presenter pay');
+select schola_test.fails(format('update public.offerings set other_cost_cents = 1 where id = %L', :'o1'), '42501',
+  'even then, a catalog editor cannot change other costs');
+select schola_test.fails(format($sql$update public.offerings set status = 'cancelled' where id = %L$sql$, :'o1'), '42501',
+  'even then, a catalog editor cannot change the status');
+select schola_test.fails(format('update public.offerings set venue_id = gen_random_uuid(), fee_cents = 1 where id = %L', :'o1'), '42501',
+  'even then, a change that also touches the venue is refused as a whole');
+select schola_test.fails(format($sql$update public.offerings set registration_closes = '2030-01-01' where id = %L$sql$, :'o1'), '42501',
+  'even then, a catalog editor cannot change the registration deadline');
+select schola_test.fails(format('update public.settings set registration = registration || %L', '{"publicFormEnabled": false}'), '42501',
+  'even then, a catalog editor cannot change the registration rules');
+select schola_test.ok((select fee_cents = 9100 and status <> 'cancelled' from public.offerings where id = :'o1'),
+  'nothing of those refused changes was kept');
+select schola_test.login(:'addononly');
+select schola_test.ok(schola_test.affected(format('update public.offerings set fee_cents = 1 where id = %L', :'o1')) = 0,
+  'the add-on role does nothing without the catalog editor role');
+select schola_test.login(:'catalogplus');
+select schola_test.ok(schola_test.affected(format(
+  'update public.offerings set title = %L, number = %L, schedule = %L, capacity = %L, fee_cents = %L, member_fee_cents = %s, door_price_cents = %s where id = %L',
+  'Watercolour for Everyone', :'number0', :'schedule0', :'capacity0', :'fee0', :'member0', :'door0', :'o1')) = 1,
+  'a catalog editor who is allowed to puts the details back');
 
 -- ── Publicity ─────────────────────────────────────────────────────────────
 select schola_test.login(:'publicity');

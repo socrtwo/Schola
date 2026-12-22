@@ -3,7 +3,9 @@ import type { CustomFieldDef, Enrollment, NumberingSeries, Offering, Payment, Pe
 import { possibleDuplicatePeople, seatStats, undepositedChecks } from '../../src/pages/admin/dashboard/stats';
 import { copiedOffering, numberInTerm, shiftSchedule, weeksBetweenTerms } from '../../src/pages/admin/offerings/copy';
 import { customDraft, customFromDraft } from '../../src/pages/admin/offerings/customFields';
-import { catalogPatchFromDraft, draftFromOffering, newOfferingDraft, offeringFromDraft } from '../../src/pages/admin/offerings/formModel';
+import {
+  catalogPatchFromDraft, detailsChangeText, detailsDraft, detailsPatchFromDraft, draftFromOffering, newOfferingDraft, offeringFromDraft,
+} from '../../src/pages/admin/offerings/formModel';
 import { draftFromSchedule, emptyScheduleDraft, scheduleFromDraft } from '../../src/pages/admin/offerings/scheduleDraft';
 import { datesText, seesOnlyOwnOfferings, visibleOfferings } from '../../src/pages/admin/offerings/shared';
 import { addMonths, meetingsBetween, monthWeeks, visibleRange } from '../../src/pages/admin/schedule/calendar';
@@ -90,6 +92,37 @@ describe('offering form rules', () => {
     const bad = catalogPatchFromDraft({ ...d, title: ' ', imageUrl: 'javascript:alert(1)', catalogOrder: 'first' }, o);
     expect(bad.patch).toBeNull();
     expect(Object.keys(bad.errors).sort()).toEqual(['catalogOrder', 'imageUrl', 'title']);
+  });
+  it('the details change holds only the prices, dates, size and number that changed', () => {
+    const o = mkOffering({
+      id: 'o', termId: 't1', number: '105', capacity: 20, feeCents: 8500, memberFeeCents: null, doorPriceCents: null,
+      schedule: { kind: 'single', date: '2026-10-01', start: '10:00', end: '12:00' },
+    });
+    const d = detailsDraft(o);
+    expect(detailsPatchFromDraft(d, o, [o])).toEqual({ patch: {}, errors: {}, scheduleErrors: {} });
+    // The same values typed another way are not a change.
+    expect(detailsPatchFromDraft({ ...d, number: ' 105 ', fee: '85', capacity: ' 20 ' }, o, [o]).patch).toEqual({});
+    const r = detailsPatchFromDraft({ ...d, number: '106', fee: '95', memberFee: '80', capacity: '', schedule: { ...d.schedule, date: '2026-10-08' } }, o, [o]);
+    expect(r.patch).toEqual({
+      number: '106', feeCents: 9500, memberFeeCents: 8000, capacity: null,
+      schedule: { kind: 'single', date: '2026-10-08', start: '10:00', end: '12:00' },
+    });
+    expect(detailsChangeText(o, r.patch!)).toBe(
+      'number from 105 to 106; dates and times; class size from 20 to no limit; fee from $85.00 to $95.00; member fee from none to $80.00');
+    expect(detailsChangeText(o, {})).toBe('');
+  });
+  it('the details change is refused for a bad value, but an old problem in an untouched box does not block it', () => {
+    const o = mkOffering({ id: 'o', termId: 't1', number: '105', capacity: 20 });
+    const twin = mkOffering({ id: 'twin', termId: 't1', number: '105', title: 'Moon Walk' });
+    const other = mkOffering({ id: 'other', termId: 't1', number: '107', title: 'Star Walk' });
+    const d = detailsDraft(o);
+    const bad = detailsPatchFromDraft({ ...d, number: '107', fee: '', memberFee: 'abc', capacity: '0', schedule: { ...d.schedule, kind: 'single', date: '' } }, o, [o, twin, other]);
+    expect(bad.patch).toBeNull();
+    expect(Object.keys(bad.errors).sort()).toEqual(['capacity', 'fee', 'memberFee', 'number']);
+    expect(bad.errors.number).toMatch(/already used by “Star Walk”/);
+    expect(Object.keys(bad.scheduleErrors)).toEqual(['date']);
+    // Two offerings already share number 105; the fee can still be corrected.
+    expect(detailsPatchFromDraft({ ...d, fee: '12' }, o, [o, twin]).patch).toEqual({ feeCents: 1200 });
   });
   it('custom yes/no fields start unticked', () => {
     expect(customDraft(defs, undefined)).toEqual({ level: '', hours: '', trip: false });
