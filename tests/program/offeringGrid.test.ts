@@ -69,6 +69,38 @@ describe('offeringGridRows', () => {
     expect(r.imageUrl).toBe('https://example.org/birds.jpg');
   });
 
+  it('uses the planned presenter fee until a presenter-fee expense is recorded, then that instead', () => {
+    const o = mkOffering({ id: 'o1', feeCents: 40000, doorPriceCents: null, presenterFeeCents: 15000, otherCostCents: 0 });
+    const row = (expenses: Expense[]) => offeringGridRows(input({ offerings: [o], enrollments: [enr('e1', 'o1', 40000)], expenses }))[0];
+    const figures = (expenses: Expense[]) => { const r = row(expenses); return [r.presenterPayCents, r.expensesCents, r.profitCents]; };
+
+    expect(figures([])).toEqual([15000, 0, 25000]);
+    // The same $150 recorded when it is paid is counted once, not twice.
+    expect(figures([exp('x1', 'o1', 15000, 'presenter-fee')])).toEqual([15000, 0, 25000]);
+    // The recorded amount wins when it differs from the plan, including nothing at all.
+    expect(figures([exp('x1', 'o1', 12000, 'presenter-fee')])).toEqual([12000, 0, 28000]);
+    expect(figures([exp('x1', 'o1', 0, 'presenter-fee')])).toEqual([0, 0, 40000]);
+    // Two presenters paid separately are added up; other expenses still count.
+    expect(figures([
+      exp('x1', 'o1', 10000, 'presenter-fee'), exp('x2', 'o1', 8000, 'presenter-fee'), exp('x3', 'o1', 500, 'printing'),
+    ])).toEqual([18000, 500, 21500]);
+    // Other kinds of expense, and another offering's presenter fee, leave the planned fee in place.
+    expect(figures([exp('x1', 'o1', 500, 'printing'), exp('x2', 'o2', 9900, 'presenter-fee'), exp('x3', null, 9900, 'presenter-fee')]))
+      .toEqual([15000, 500, 24500]);
+    expect(offeringGridTable([row([exp('x1', 'o1', 12000, 'presenter-fee')])])[1][8]).toBe('120.00');
+  });
+
+  it('leaves figures blank, never wrong, when the viewer may not see the records behind them', () => {
+    const door = mkOffering({ id: 'a', number: '1', feeCents: 1000, doorPriceCents: 500, presenterFeeCents: 300, otherCostCents: 0 });
+    const noDoor = mkOffering({ id: 'b', number: '2', feeCents: 1000, doorPriceCents: null, presenterFeeCents: 300, otherCostCents: 0 });
+    const offerings = [door, noDoor];
+    const cells = (over: Partial<OfferingGridInput>) => offeringGridTable(offeringGridRows(input({ offerings, ...over }))).slice(1)
+      .map(r => [r[8], r[11], r[13], r[14]]);
+    expect(cells({ expenses: null })).toEqual([['3.00', 0, 0, ''], ['3.00', 0, 0, '']]);
+    // Without a door price nothing depends on the walk-ins, so the profit is still known.
+    expect(cells({ sessions: null, attendance: null })).toEqual([['3.00', '', '', ''], ['3.00', 0, '', '-3.00']]);
+  });
+
   it('walk-ins pay nothing when there is no door price, but still attend', () => {
     const free = mkOffering({ id: 'f', doorPriceCents: null, feeCents: 0, presenterFeeCents: 0, otherCostCents: 0 });
     const zero = mkOffering({ id: 'z', number: '102', doorPriceCents: 0, feeCents: 0, presenterFeeCents: 0, otherCostCents: 0 });

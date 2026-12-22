@@ -176,6 +176,12 @@ export function ExpenseForm({ expense, offerings, presenters, terms, onClose, on
                 Use the planned fee ({formatCents(plannedFee)})
               </button>
             )}
+            {kind === 'presenter-fee' && offering && offering.presenterFeeCents > 0 && (
+              <p className="text-base text-gray-700 mt-1">
+                In the offerings grid this replaces the planned fee of {formatCents(offering.presenterFeeCents)}.
+                {offering.presenterIds.length > 1 && ' There is more than one presenter: record a fee for each.'}
+              </p>
+            )}
           </div>
           <SelectField label="Term" optional value={termId} onChange={e => setTermId(e.target.value)}>
             <option value="">No term</option>

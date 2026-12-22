@@ -10,7 +10,7 @@ import {
   markDifferentPeople, mergePeople, type MergeField,
 } from '../../../core/merge';
 import type { CustomFieldDef, Enrollment, ID, Person } from '../../../core/model';
-import { useAction, useAuth, usePermission, useQuery, useSettings, useStore } from '../../../core/react';
+import { useAction, useAuth, useCanSeeEmail, usePermission, useQuery, useSettings, useStore } from '../../../core/react';
 import { formatDate, formatPhone } from '../../../core/text';
 import { ConfirmDialog, EmptyState, Modal, Notice, PageHeader, useToast } from '../../../ui';
 import { customDisplay } from './CustomFields';
@@ -26,6 +26,7 @@ interface Usage { registrations: number; enrollments: number; payments: number; 
 export function DuplicateReview({ onBack, onOpenPerson }: Props) {
   const canMerge = usePermission('people.merge');
   const showContact = usePermission('people.viewContact');
+  const showEmail = useCanSeeEmail();
   const people = useQuery('people');
   const regs = useQuery('registrations');
   const enrolls = useQuery('enrollments');
@@ -92,7 +93,7 @@ export function DuplicateReview({ onBack, onOpenPerson }: Props) {
                 {[pair.a, pair.b].map((p, i) => (
                   <li key={p.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
                     <span className="text-base text-gray-900">
-                      <span className="font-semibold">Record {i === 0 ? 'A' : 'B'}:</span> {personDetail(p, showContact)}
+                      <span className="font-semibold">Record {i === 0 ? 'A' : 'B'}:</span> {personDetail(p, showContact, showEmail)}
                     </span>
                     <button
                       type="button"
@@ -156,9 +157,11 @@ function CompareDialog({ a, b, usage, enrollments, offeringTitle, onClose }: {
   const toast = useToast();
   const run = useAction();
   const showContact = usePermission('people.viewContact');
+  const showEmail = useCanSeeEmail();
   const { data: settings } = useSettings();
   const customDefs: CustomFieldDef[] = visibleCustomFields(settings, 'person', showContact);
-  const fields = MERGE_FIELDS.filter(f => showContact || !f.contact);
+  // Email addresses only for people.viewEmail; other contact details need people.viewContact.
+  const fields = MERGE_FIELDS.filter(f => showContact || !f.contact || (f.key === 'email' && showEmail));
 
   const [keepId, setKeepId] = useState<ID>(a.id);
   // Which record's value each field takes, by record id (independent of which record is kept).
@@ -314,7 +317,7 @@ function CompareDialog({ a, b, usage, enrollments, offeringTitle, onClose }: {
             {[a, b].map(p => (
               <label key={p.id} className="flex min-h-[44px] items-center gap-3 text-base text-gray-900 cursor-pointer">
                 <input type="radio" name="keep-record" className={radio} checked={keepId === p.id} onChange={() => setKeepId(p.id)} />
-                <span>Keep {label(p)} ({personDetail(p, showContact)})</span>
+                <span>Keep {label(p)} ({personDetail(p, showContact, showEmail)})</span>
               </label>
             ))}
           </fieldset>

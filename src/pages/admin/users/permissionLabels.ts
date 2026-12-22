@@ -18,8 +18,10 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'venues.edit': 'Add and change venues',
   'people.view': 'See people (students and contacts)',
   'people.viewContact': 'See contact details and private notes',
+  'people.viewEmail': 'See email addresses',
   'people.edit': 'Add and change people',
   'people.merge': 'Merge duplicate people',
+  'people.import': 'Add people from a CSV file',
   'registrations.view': 'See registrations',
   'registrations.enter': 'Enter paper, phone and door registrations',
   'registrations.edit': 'Change and cancel registrations',
@@ -38,7 +40,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'reports.finance': 'See financial reports',
   'reports.export': 'Export reports (PDF, Excel)',
   'data.export': 'Make backups and export data',
-  'data.import': 'Import data',
+  'data.import': 'Restore backups, load sample data and bring in Schola 1 records',
 };
 
 /** Permissions in the order of the table in roles.ts. */

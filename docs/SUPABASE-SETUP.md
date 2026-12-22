@@ -58,7 +58,9 @@ any data.
 
 4. Get the file **`supabase/schola-install.sql`** from the same Schola release
    as the app you use. (It is in the `supabase` folder of the Schola source
-   code.)
+   code.) Until Schola 2.0.0 is released, take it from the `main` branch:
+   https://github.com/socrtwo/Schola/blob/main/supabase/schola-install.sql
+   (on that page, the **Raw** button shows the plain text to copy).
 5. In the Supabase dashboard, open **SQL Editor** and choose **New query**.
 6. Open `schola-install.sql` in a plain text editor, select everything, copy
    it, and paste it into the query box. Make sure you copied all of it: it is
@@ -120,12 +122,14 @@ admin-users --no-verify-jwt`).
 ## Part 4. Sign-in and email settings
 
 11. Open **Authentication → URL Configuration**.
-    - **Site URL:** the address where people use Schola on the web:
-      `https://socrtwo.github.io/Schola/` (or the address of the school's own
-      copy, if it has one).
+    - **Site URL:** the address where people use Schola on the web. Until
+      Schola 2.0.0 is released, that is `https://socrtwo.github.io/Schola/main/`;
+      after the release it is `https://socrtwo.github.io/Schola/` (or, either
+      way, the address of the school's own copy, if it has one).
     - **Redirect URLs:** add `https://socrtwo.github.io/Schola/**` (or your own
-      copy's address followed by `**`). If someone tests Schola on their own
-      computer, also add `http://localhost:5173/**`.
+      copy's address followed by `**`). This one line covers both addresses
+      above, so it does not need changing after the release. If someone tests
+      Schola on their own computer, also add `http://localhost:5173/**`.
 
     Email links (invitations, password resets) open the web version of
     Schola. This is also true for people who use the desktop or phone app:
@@ -142,9 +146,14 @@ admin-users --no-verify-jwt`).
     email on a phone, so change the email: open **Authentication → Emails →
     Templates → Reset Password** and change the link to:
     ```
+    https://socrtwo.github.io/Schola/main/#/reset-password?token_hash={{ .TokenHash }}&type=recovery
+    ```
+    That is the address until Schola 2.0.0 is released. After the release,
+    take out `main/`:
+    ```
     https://socrtwo.github.io/Schola/#/reset-password?token_hash={{ .TokenHash }}&type=recovery
     ```
-    (with your own copy's address instead, if the school has one). In the
+    (If the school has its own copy, use its address instead.) In the
     template that is the `href="..."` of the link; keep the rest of the email
     as you like it.
 14. **"Confirm email"** (under **Authentication → Sign In / Providers →
@@ -326,6 +335,8 @@ If it says your **sign-in has expired**, sign in again.
   with email addresses, phone numbers, addresses, birth dates, emergency
   contacts, accessibility needs, notes and sensitive custom fields left out,
   by the database, not just hidden on the screen.
+- The publicity role is the one exception: it sees people's email addresses
+  (for the weekly email), and nothing else from that list.
 - Presenters see only their own offerings and rosters.
 - Visitors to the public registration page can only read the school's public
   information and published catalog, and submit a registration. They cannot

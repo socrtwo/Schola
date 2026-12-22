@@ -40,7 +40,9 @@ export function ClassList({ offering, roster, extraColumns }: Props) {
             </p>
             {!roster.contactVisible && (
               <p className="text-base text-gray-700 mt-1">
-                Addresses, phone numbers and email addresses are not shown: your account is not allowed to see contact details.
+                {roster.emailVisible
+                  ? 'Addresses and phone numbers are not shown: your account may see only email addresses.'
+                  : 'Addresses, phone numbers and email addresses are not shown: your account is not allowed to see contact details.'}
               </p>
             )}
           </div>
@@ -88,7 +90,7 @@ function RosterTable({ roster, rows, caption, numberHeader, waitlist = false }: 
             <th scope="col" className={TH}>Name</th>
             {roster.contactVisible && <th scope="col" className={TH}>Address</th>}
             {roster.contactVisible && <th scope="col" className={TH}>Phone</th>}
-            {roster.contactVisible && <th scope="col" className={TH}>Email</th>}
+            {roster.emailVisible && <th scope="col" className={TH}>Email</th>}
             {roster.columns.map(c => (
               <th key={c.key} scope="col" className={TH}>
                 {c.label}
@@ -111,7 +113,7 @@ function RosterTable({ roster, rows, caption, numberHeader, waitlist = false }: 
               </th>
               {roster.contactVisible && <td className={TD}>{r.contact?.address || <NotOnFile />}</td>}
               {roster.contactVisible && <td className={`${TD} whitespace-nowrap`}>{r.contact?.phone || <NotOnFile />}</td>}
-              {roster.contactVisible && <td className={`${TD} break-all`}>{r.contact?.email || <NotOnFile />}</td>}
+              {roster.emailVisible && <td className={`${TD} break-all`}>{r.contact?.email || <NotOnFile />}</td>}
               {roster.columns.map(c => <td key={c.key} className={TD}>{r.custom[c.key] ?? ''}</td>)}
             </tr>
           ))}

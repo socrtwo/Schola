@@ -25,6 +25,7 @@ insert into public.expenses (kind, payee, amount_cents) values ('venue', 'Exampl
 
 select schola_test.make_user('admin@example.org', '["admin"]') as admin \gset
 select schola_test.make_user('registrar@example.org', '["registrar"]') as registrar \gset
+select schola_test.make_user('assistant@example.org', '["assistant-registrar"]') as assistant \gset
 select schola_test.make_user('treasurer@example.org', '["treasurer"]') as treasurer \gset
 select schola_test.make_user('chair@example.org', '["program-chair"]') as chair \gset
 select schola_test.make_user('catalog@example.org', '["catalog-editor"]') as catalog \gset
@@ -68,14 +69,14 @@ select schola_test.login(:'admin');
 select schola_test.ok(schola_test.count_rows('select * from public.people') = 3
   and schola_test.count_rows('select * from public.payments') = 1
   and schola_test.count_rows('select * from public.expenses') = 1
-  and schola_test.count_rows('select * from public.app_users') = 10,
+  and schola_test.count_rows('select * from public.app_users') = 11,
   'an administrator reads everything');
 select schola_test.ok((select email = 'ann@example.org' and custom ? 'medical' and extra ? '+favorite'
                        from public.people_visible where id = :'pa'),
   'an administrator sees contact details and sensitive fields');
 insert into public.hosts (name) values ('Example Library');
 select schola_test.ok(true, 'an administrator adds a host');
-select schola_test.ok((select count(*) = 33 from public.schola_my_permissions()), 'an administrator holds all 33 permissions');
+select schola_test.ok((select count(*) = 35 from public.schola_my_permissions()), 'an administrator holds all 35 permissions');
 
 -- ── Registrar ─────────────────────────────────────────────────────────────
 select schola_test.login(:'registrar');
@@ -84,6 +85,18 @@ select schola_test.ok((select email = 'ann@example.org' from public.people_visib
 select schola_test.ok(schola_test.affected(format('update public.people set phone = %L where id = %L', '555-0199', :'pb')) = 1,
   'a registrar changes a person');
 select schola_test.ok(schola_test.count_rows('select * from public.expenses') = 0, 'a registrar does not see expenses');
+-- Importing people from a CSV file (people.import): ordinary inserts and updates, no restore header.
+select schola_test.ok(exists (select 1 from public.schola_my_permissions() where permission = 'people.import'),
+  'a registrar holds people.import');
+insert into public.people (first_name, last_name, email, member_status, contact_prefs, custom)
+values ('Imported', 'Person', 'imported@example.org', 'non-member', '{"email": true, "sms": false, "mail": true}', '{}');
+select schola_test.ok(schola_test.affected(format('update public.people set city = %L where id = %L and city is null', 'Springfield', :'pc')) = 1
+  and schola_test.affected($sql$delete from public.people where email = 'imported@example.org'$sql$) = 1,
+  'a registrar adds people, fills in missing details and can take an addition back (what the CSV import and its undo do)');
+select schola_test.raw_header(true);
+select schola_test.fails(format($sql$insert into public.people (id, first_name, last_name) values (%L, 'Raw', 'Copy')$sql$,
+  '00000000-0000-4000-8000-00000000b0b0'), '42501', 'a registrar still cannot restore-style write people (administrators only)');
+select schola_test.raw_header(false);
 select schola_test.fails($sql$insert into public.hosts (name) values ('Elsewhere')$sql$, '42501', 'a registrar cannot add hosts');
 select schola_test.fails(format('update public.settings set registration = registration || %L', '{"lateFeeCents": 1}'), '42501',
   'a registrar cannot change the registration rules');
@@ -142,12 +155,48 @@ select schola_test.ok(schola_test.affected(format('update public.settings set po
 select schola_test.fails(format('update public.settings set registration = registration || %L', '{"publicFormEnabled": false}'), '42501',
   'a catalog editor cannot change the registration rules');
 select schola_test.ok(schola_test.count_rows('select * from public.people_visible') = 0, 'a catalog editor sees no people');
+select schola_test.ok(schola_test.affected(format(
+  'update public.offerings set title = %L, subtitle = %L, catalog_blurb = %L, image_url = %L, image_credit = %L, catalog_order = 2 where id = %L',
+  'Watercolour for Everyone', 'Corrected', 'Paint along.', 'https://example.org/paint.jpg', 'Photo: A. Example', :'o1')) = 1,
+  'a catalog editor corrects an offering''s title, text and picture');
+select schola_test.ok((select title = 'Watercolour for Everyone' and image_credit = 'Photo: A. Example' from public.offerings where id = :'o1'),
+  'the corrected title is saved');
+select schola_test.fails(format('update public.offerings set capacity = 99 where id = %L', :'o1'), '42501',
+  'a catalog editor cannot change the number of places');
+select schola_test.fails(format($sql$update public.offerings set schedule = jsonb_set(schedule, '{date}', '"2030-01-01"') where id = %L$sql$, :'o1'), '42501',
+  'a catalog editor cannot change the dates');
+select schola_test.fails(format('update public.offerings set member_fee_cents = 1, presenter_fee_cents = 1 where id = %L', :'o1'), '42501',
+  'a catalog editor cannot change fees or presenter pay');
+select schola_test.fails(format($sql$update public.offerings set number = '999', status = 'cancelled' where id = %L$sql$, :'o1'), '42501',
+  'a catalog editor cannot change the number or the status');
+select schola_test.fails(format('update public.offerings set venue_id = gen_random_uuid() where id = %L', :'o1'), '42501',
+  'a catalog editor cannot change the venue');
+select schola_test.fails(format($sql$update public.offerings set title = 'X', capacity = 1 where id = %L$sql$, :'o1'), '42501',
+  'a catalog change that also touches the places is refused as a whole');
+select schola_test.ok((select title = 'Watercolour for Everyone' and capacity = 12 from public.offerings where id = :'o1'),
+  'nothing of a refused change was kept');
 
 -- ── Publicity ─────────────────────────────────────────────────────────────
 select schola_test.login(:'publicity');
 select schola_test.ok(schola_test.affected(format('update public.settings set communications = communications || %L',
   '{"weeklyEmailEnabled": true}')) = 1, 'publicity changes the weekly email settings');
-select schola_test.ok((select bool_and(email is null) from public.people_visible), 'publicity sees people without contact details');
+select schola_test.ok((select email = 'ann@example.org' from public.people_visible where id = :'pa')
+  and (select bool_and(email is not null) from public.people_visible),
+  'publicity sees email addresses (people.viewEmail)');
+select schola_test.ok((select phone is null and street is null and city is null and birth_date is null and notes is null
+                              and emergency_contact_name is null and accessibility_needs is null
+                              and custom = '{"tshirt": "L"}'::jsonb and extra = '{}'::jsonb
+                       from public.people_visible where id = :'pa')
+  and (select bool_and(phone is null) from public.people_visible),
+  'publicity does not see phone numbers, addresses, birth dates, notes or sensitive fields');
+select schola_test.ok(schola_test.count_rows('select * from public.people') = 0, 'publicity cannot read the people table itself');
+select schola_test.ok(schola_test.affected(format('update public.people set email = %L', 'x@example.org')) = 0,
+  'publicity cannot change people');
+
+-- ── Assistant registrar: no CSV import ────────────────────────────────────
+select schola_test.login(:'assistant');
+select schola_test.ok(not exists (select 1 from public.schola_my_permissions() where permission in ('people.import', 'data.import')),
+  'an assistant registrar may not import people or restore data');
 
 -- ── Presenter: their own offerings only ───────────────────────────────────
 select schola_test.login(:'presenter');

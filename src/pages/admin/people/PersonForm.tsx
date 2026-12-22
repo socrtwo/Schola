@@ -1,14 +1,15 @@
 /**
  * Add or change a person. Contact details (address, phone, email, emergency
- * contact) and sensitive custom fields appear only for staff with
- * people.viewContact; anything they cannot see is left as it was.
+ * contact), the birth date, accessibility needs, notes and sensitive custom
+ * fields appear only for staff with people.viewContact (people.viewEmail: the
+ * email address only); anything they cannot see is left as it was.
  */
 import { useMemo, useState, type FormEvent } from 'react';
 import { recordAudit } from '../../../core/audit';
 import { ConflictError } from '../../../core/errors';
 import type { MemberStatus, NewRecord, Person, RecordPatch } from '../../../core/model';
 import { personName as corePersonName, possibleDuplicate, samePerson } from '../../../core/people';
-import { useAction, useAuth, usePermission, useSettings, useStore } from '../../../core/react';
+import { useAction, useAuth, useCanSeeEmail, usePermission, useSettings, useStore } from '../../../core/react';
 import { isISODate, isValidEmail, localISODate, phoneDigits } from '../../../core/text';
 import { CheckboxField, Modal, Notice, SelectField, TextAreaField, TextField, useToast } from '../../../ui';
 import { CustomFieldInput, collectCustom, customToText } from './CustomFields';
@@ -48,6 +49,8 @@ export function PersonForm({ person, people, onClose, onSaved, onOpenPerson }: P
   const toast = useToast();
   const run = useAction();
   const showContact = usePermission('people.viewContact');
+  // Email addresses only, for people.viewEmail without people.viewContact.
+  const showEmail = useCanSeeEmail();
   const { data: settings } = useSettings();
   const fields = useMemo(() => visibleCustomFields(settings, 'person', showContact), [settings, showContact]);
 
@@ -79,8 +82,8 @@ export function PersonForm({ person, people, onClose, onSaved, onOpenPerson }: P
     const e: Record<string, string> = {};
     if (!d.firstName.trim()) e.firstName = 'Enter the first name.';
     if (!d.lastName.trim()) e.lastName = 'Enter the last name.';
+    if (showEmail && d.email.trim() && !isValidEmail(d.email)) e.email = 'This is not an email address. It should look like name@example.org.';
     if (showContact) {
-      if (d.email.trim() && !isValidEmail(d.email)) e.email = 'This is not an email address. It should look like name@example.org.';
       if (d.phone.trim() && phoneDigits(d.phone).length < 7) e.phone = 'Enter the whole phone number, with the area code.';
       if (d.emergencyContactPhone.trim() && phoneDigits(d.emergencyContactPhone).length < 7) {
         e.emergencyContactPhone = 'Enter the whole phone number, with the area code.';
@@ -110,15 +113,15 @@ export function PersonForm({ person, people, onClose, onSaved, onOpenPerson }: P
     const opt = (s: string): string | undefined => (s.trim() ? s.trim() : editing ? '' : undefined);
     const common = {
       firstName: d.firstName.trim(), lastName: d.lastName.trim(),
-      birthDate: d.birthDate || null, memberStatus: d.memberStatus, memberSince: d.memberSince || null,
-      accessibilityNeeds: opt(d.accessibilityNeeds), howHeard: opt(d.howHeard), notes: opt(d.notes),
+      memberStatus: d.memberStatus, memberSince: d.memberSince || null, howHeard: opt(d.howHeard),
       contactPrefs: { email: d.prefEmail, sms: d.prefSms, mail: d.prefMail },
       custom: v.custom.values,
     };
     const contact = showContact ? {
       email: opt(d.email), phone: opt(d.phone), street: opt(d.street), city: opt(d.city), state: opt(d.state), zip: opt(d.zip),
       emergencyContactName: opt(d.emergencyContactName), emergencyContactPhone: opt(d.emergencyContactPhone),
-    } : {};
+      birthDate: d.birthDate || null, accessibilityNeeds: opt(d.accessibilityNeeds), notes: opt(d.notes),
+    } : showEmail ? { email: opt(d.email) } : {};
 
     setSaving(true);
     setFailure(null);
@@ -135,7 +138,7 @@ export function PersonForm({ person, people, onClose, onSaved, onOpenPerson }: P
         await recordAudit(store, user, { action: 'update', collection: 'people', recordId: saved.id, summary: `Changed the details of ${corePersonName(saved)}.` });
         return saved;
       }
-      const rec: NewRecord<Person> = { ...common, ...contact, mergedIntoId: null };
+      const rec: NewRecord<Person> = { birthDate: null, ...common, ...contact, mergedIntoId: null };
       for (const k of Object.keys(rec) as (keyof typeof rec)[]) if (rec[k] === undefined) delete rec[k];
       const saved = await store.collection('people').insert(rec);
       await recordAudit(store, user, { action: 'create', collection: 'people', recordId: saved.id, summary: `Added ${corePersonName(saved)}.` });
@@ -199,14 +202,14 @@ export function PersonForm({ person, people, onClose, onSaved, onOpenPerson }: P
             title="This person is already in the directory"
             action={onOpenPerson ? <button type="button" className="btn-secondary" onClick={() => onOpenPerson(already.id)}>Open {personName(already)}</button> : undefined}
           >
-            {personName(already)} ({personDetail(already, showContact)}) has the same name and the same email or phone.
+            {personName(already)} ({personDetail(already, showContact, showEmail)}) has the same name and the same email or phone.
             Open that record instead of adding them again.
           </Notice>
         )}
         {lookAlikes && lookAlikes.length > 0 && (
           <Notice tone="warning" title="Someone similar is already in the directory">
             <ul className="list-disc pl-6">
-              {lookAlikes.map(p => <li key={p.id}>{personName(p)} ({personDetail(p, showContact)})</li>)}
+              {lookAlikes.map(p => <li key={p.id}>{personName(p)} ({personDetail(p, showContact, showEmail)})</li>)}
             </ul>
             <p className="mt-1">
               If this is a different person, press “Add as a different person”. If it is the same person, cancel and
@@ -223,6 +226,12 @@ export function PersonForm({ person, people, onClose, onSaved, onOpenPerson }: P
           </div>
         </fieldset>
 
+        {!showContact && showEmail && (
+          <fieldset className="space-y-4">
+            <legend className="text-lg font-semibold text-gray-900">Email address</legend>
+            <TextField label="Email" type="email" optional autoComplete="off" value={d.email} onChange={e => set('email', e.target.value)} error={errors.email} />
+          </fieldset>
+        )}
         {showContact && (
           <fieldset className="space-y-4">
             <legend className="text-lg font-semibold text-gray-900">Contact details</legend>
@@ -257,11 +266,11 @@ export function PersonForm({ person, people, onClose, onSaved, onOpenPerson }: P
               {(Object.keys(MEMBER_STATUS_LABELS) as MemberStatus[]).map(s => <option key={s} value={s}>{MEMBER_STATUS_LABELS[s]}</option>)}
             </SelectField>
             <TextField label="Member since" type="date" optional value={d.memberSince} onChange={e => set('memberSince', e.target.value)} error={errors.memberSince} />
-            <TextField label="Date of birth" type="date" optional value={d.birthDate} onChange={e => set('birthDate', e.target.value)} error={errors.birthDate} />
+            {showContact && <TextField label="Date of birth" type="date" optional value={d.birthDate} onChange={e => set('birthDate', e.target.value)} error={errors.birthDate} />}
             <TextField label="How they heard about us" optional value={d.howHeard} onChange={e => set('howHeard', e.target.value)} />
           </div>
-          <TextAreaField label="Accessibility needs" optional help="For example: needs a ground-floor room, or large-print handouts." value={d.accessibilityNeeds} onChange={e => set('accessibilityNeeds', e.target.value)} />
-          <TextAreaField label="Notes" optional value={d.notes} onChange={e => set('notes', e.target.value)} />
+          {showContact && <TextAreaField label="Accessibility needs" optional help="For example: needs a ground-floor room, or large-print handouts." value={d.accessibilityNeeds} onChange={e => set('accessibilityNeeds', e.target.value)} />}
+          {showContact && <TextAreaField label="Notes" optional value={d.notes} onChange={e => set('notes', e.target.value)} />}
         </fieldset>
 
         {fields.length > 0 && (

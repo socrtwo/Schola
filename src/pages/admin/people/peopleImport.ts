@@ -267,6 +267,11 @@ export interface PeopleImportResult {
 /**
  * Save an import plan: everything or nothing. A record changed by someone
  * else since the preview stops the import (ConflictError) and nothing is kept.
+ *
+ * Every write is an ordinary insert or update, which people.edit allows (the
+ * registrar's role), never a restore-style write that only administrators may
+ * make. Online (no transactions), a failure part way removes the people
+ * already added and writes back the details already filled in, the same way.
  */
 export async function applyPeopleImport(
   store: DataStore, user: SignedInUser | null, plan: PeopleImportPlan, fileName: string,

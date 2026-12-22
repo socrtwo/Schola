@@ -3,7 +3,7 @@ import type { CustomFieldDef, Enrollment, NumberingSeries, Offering, Payment, Pe
 import { possibleDuplicatePeople, seatStats, undepositedChecks } from '../../src/pages/admin/dashboard/stats';
 import { copiedOffering, numberInTerm, shiftSchedule, weeksBetweenTerms } from '../../src/pages/admin/offerings/copy';
 import { customDraft, customFromDraft } from '../../src/pages/admin/offerings/customFields';
-import { draftFromOffering, newOfferingDraft, offeringFromDraft } from '../../src/pages/admin/offerings/formModel';
+import { catalogPatchFromDraft, draftFromOffering, newOfferingDraft, offeringFromDraft } from '../../src/pages/admin/offerings/formModel';
 import { draftFromSchedule, emptyScheduleDraft, scheduleFromDraft } from '../../src/pages/admin/offerings/scheduleDraft';
 import { datesText, seesOnlyOwnOfferings, visibleOfferings } from '../../src/pages/admin/offerings/shared';
 import { addMonths, meetingsBetween, monthWeeks, visibleRange } from '../../src/pages/admin/schedule/calendar';
@@ -80,6 +80,16 @@ describe('offering form rules', () => {
     expect(d.closesMode).toBe('none');
     expect(offeringFromDraft(d, { ...ctx, customDefs: defs.slice(0, 1), existing: o }).record?.custom).toEqual({ secret: 'kept', level: 'Advanced' });
     expect(draftFromOffering({ ...o, registrationCloses: '2026-09-01' }, []).closesMode).toBe('date');
+  });
+  it('the catalog-only change holds only the catalog boxes that changed', () => {
+    const o = mkOffering({ id: 'o', title: 'Watercolr Basics', subtitle: undefined, imageCredit: '', catalogOrder: undefined, featured: false });
+    const d = draftFromOffering(o, []);
+    expect(catalogPatchFromDraft(d, o)).toEqual({ patch: {}, errors: {} });
+    const r = catalogPatchFromDraft({ ...d, title: ' Watercolor Basics ', imageCredit: 'Photo: Sample Studio', catalogOrder: '2', featured: true }, o);
+    expect(r.patch).toEqual({ title: 'Watercolor Basics', imageCredit: 'Photo: Sample Studio', catalogOrder: 2, featured: true });
+    const bad = catalogPatchFromDraft({ ...d, title: ' ', imageUrl: 'javascript:alert(1)', catalogOrder: 'first' }, o);
+    expect(bad.patch).toBeNull();
+    expect(Object.keys(bad.errors).sort()).toEqual(['catalogOrder', 'imageUrl', 'title']);
   });
   it('custom yes/no fields start unticked', () => {
     expect(customDraft(defs, undefined)).toEqual({ level: '', hours: '', trip: false });

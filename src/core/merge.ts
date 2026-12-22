@@ -19,12 +19,12 @@
  */
 import type { SignedInUser } from './auth';
 import { recordAudit } from './audit';
-import { ConflictError, DomainError, NotFoundError } from './errors';
+import { ConflictError, DomainError, NotFoundError, PermissionError } from './errors';
 import type {
-  Attendance, CollectionName, CustomValue, ID, NewRecord, Person, RecordPatch, RecordTypes,
+  Attendance, BaseRecord, CollectionName, CustomValue, ID, NewRecord, Person, RecordPatch, RecordTypes,
 } from './model';
 import { personName, phoneKey, possibleDuplicate, samePerson } from './people';
-import type { DataStore } from './store';
+import type { Collection, DataStore } from './store';
 import { normalizeEmail, normalizeName } from './text';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -34,7 +34,9 @@ import { normalizeEmail, normalizeName } from './text';
 /**
  * Writes made through Ops are undone (in reverse order) if the work fails and
  * the store has no transactions. Undo puts back the exact earlier record
- * (same version) with putMany.
+ * (same version) with putMany. Where the signed-in account may not use
+ * putMany (online, only administrators may), an undone update writes the
+ * earlier values back with an ordinary update instead.
  */
 export interface Ops {
   store: DataStore;
@@ -74,6 +76,26 @@ export async function runAllOrNothing<R>(store: DataStore, work: (ops: Ops) => P
   }
 }
 
+/**
+ * Undo one update. putMany puts back the exact earlier record, but online it
+ * is for administrators only (it is how backups are restored). For anyone
+ * else, the fields the update changed get their earlier values back through
+ * an ordinary update, which their role allows; it stops, and the failure is
+ * reported, if someone else has changed the record in the meantime.
+ */
+async function putBack<T extends BaseRecord>(
+  col: Collection<T>, before: T, after: T, patch: Record<string, unknown>,
+): Promise<void> {
+  try {
+    await col.putMany([before]);
+  } catch (err) {
+    if (!(err instanceof PermissionError)) throw err;
+    const earlier: Record<string, unknown> = {};
+    for (const key of Object.keys(patch)) earlier[key] = (before as unknown as Record<string, unknown>)[key];
+    await col.update(before.id, earlier as RecordPatch<T>, { expectedVersion: after.version });
+  }
+}
+
 function makeOps(store: DataStore, undo: UndoStep[] | null): Ops {
   return {
     store,
@@ -87,7 +109,7 @@ function makeOps(store: DataStore, undo: UndoStep[] | null): Ops {
       const before = undo ? await col.get(id) : null;
       if (undo && !before) throw new NotFoundError(name, id);
       const after = await col.update(id, patch as never, expectedVersion === undefined ? {} : { expectedVersion });
-      if (undo && before) undo.push(() => col.putMany([before as never]));
+      if (undo && before) undo.push(() => putBack(col, before, after, patch as Record<string, unknown>));
       return after as never;
     },
     async remove(name, id) {
@@ -216,6 +238,7 @@ export type MergeField =
   | 'memberStatus' | 'memberSince' | 'emergencyContactName' | 'emergencyContactPhone'
   | 'accessibilityNeeds' | 'contactPrefs' | 'howHeard' | 'notes';
 
+/** `contact`: shown only to staff with people.viewContact (email also with people.viewEmail). */
 export const MERGE_FIELDS: readonly { key: MergeField; label: string; contact?: boolean }[] = [
   { key: 'firstName', label: 'First name' },
   { key: 'lastName', label: 'Last name' },
@@ -225,15 +248,15 @@ export const MERGE_FIELDS: readonly { key: MergeField; label: string; contact?: 
   { key: 'city', label: 'City', contact: true },
   { key: 'state', label: 'State', contact: true },
   { key: 'zip', label: 'ZIP code', contact: true },
-  { key: 'birthDate', label: 'Date of birth' },
+  { key: 'birthDate', label: 'Date of birth', contact: true },
   { key: 'memberStatus', label: 'Membership' },
   { key: 'memberSince', label: 'Member since' },
   { key: 'emergencyContactName', label: 'Emergency contact', contact: true },
   { key: 'emergencyContactPhone', label: 'Emergency contact phone', contact: true },
-  { key: 'accessibilityNeeds', label: 'Accessibility needs' },
+  { key: 'accessibilityNeeds', label: 'Accessibility needs', contact: true },
   { key: 'contactPrefs', label: 'How they like to be contacted' },
   { key: 'howHeard', label: 'How they heard about us' },
-  { key: 'notes', label: 'Notes' },
+  { key: 'notes', label: 'Notes', contact: true },
 ];
 
 export type Side = 'keep' | 'other';

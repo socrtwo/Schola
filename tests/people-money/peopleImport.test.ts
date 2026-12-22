@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryStore } from '../../src/core/memoryStore';
 import type { CustomFieldDef, Person } from '../../src/core/model';
-import { applyPeopleImport, planPeopleImport } from '../../src/pages/admin/people/importPeople';
+import { applyPeopleImport, planPeopleImport } from '../../src/pages/admin/people/peopleImport';
 import { peopleExportRows } from '../../src/pages/admin/people/exportPeople';
 import { toCsv } from '../../src/pages/admin/people/csv';
 import { person } from '../helpers/factories';
@@ -55,6 +55,32 @@ describe('planPeopleImport', () => {
     expect(plan.matched).toEqual([]);
     expect(plan.toAdd).toEqual([]);
     expect(plan.problems[0].message).toMatch(/matches 2 people/);
+  });
+
+  it('exports email addresses, and no other contact details, for viewers who may see only email', () => {
+    const rows = peopleExportRows(existing, [shirt, { ...shirt, key: 'med', label: 'Medical', sensitive: true, order: 2 }], false, true);
+    expect(rows[0].slice(0, 3)).toEqual(['First Name', 'Last Name', 'Email']);
+    expect(rows[0]).not.toContain('Phone');
+    expect(rows[0]).not.toContain('Street');
+    expect(rows[0]).not.toContain('Medical');
+    for (const h of ['Birth Date', 'Accessibility Needs', 'Notes']) {
+      expect(rows[0], h).not.toContain(h);
+      expect(peopleExportRows(existing, [], false)[0], h).not.toContain(h);
+      expect(peopleExportRows(existing, [], true)[0], h).toContain(h);
+    }
+    expect(rows.slice(1).map(r => r[2])).toEqual(['ann@example.org', 'bo@example.org']);
+    // Leaving columns out must not shift the others: every row lines up with the header.
+    const priv = [P('9', { firstName: 'Di', lastName: 'Ode', birthDate: '1950-03-14', accessibilityNeeds: 'Ramp', notes: 'Private', howHeard: 'Friend' })];
+    const asObject = (t: unknown[][]) => Object.fromEntries(t[0].map((h, i) => [h, t[1][i]]));
+    for (const [contact, email] of [[true, true], [false, true], [false, false]] as const) {
+      const t = peopleExportRows(priv, [], contact, email);
+      expect(t[1]).toHaveLength(t[0].length);
+      expect(asObject(t)).toMatchObject({ 'First Name': 'Di', 'Member Status': 'Member', 'Contact by Email': 'Yes', 'How Heard': 'Friend' });
+      if (contact) expect(asObject(t)).toMatchObject({ 'Birth Date': '1950-03-14', 'Accessibility Needs': 'Ramp', Notes: 'Private' });
+      else expect(t.flat().join('|')).not.toMatch(/1950|Ramp|Private/);
+    }
+    expect(rows.flat().join(' ')).not.toContain('555-0102');
+    expect(peopleExportRows(existing, [], false)[0]).not.toContain('Email');
   });
 
   it('reads back its own export', () => {

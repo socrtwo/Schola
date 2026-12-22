@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SignedInUser } from '../../src/core/auth';
-import { ConflictError, DomainError } from '../../src/core/errors';
+import { ConflictError, DomainError, PermissionError } from '../../src/core/errors';
 import {
   defaultMergeChoices, duplicateCandidates, markDifferentPeople, markedDifferent, mergePeople, planMerge, runAllOrNothing,
 } from '../../src/core/merge';
@@ -211,6 +211,28 @@ describe('mergePeople', () => {
     await mergePeople(tx, staff, { keepId: keep.id, otherId: other.id });
     expect(used).toBe(1);
     expect((await inner.collection('people').get(other.id))!.mergedIntoId).toBe(keep.id);
+  });
+
+  it('undoes a change with an ordinary update when the account may not write whole records back', async () => {
+    // On Supabase only administrators may put whole records back (putMany),
+    // so a registrar's undo has to change the edited fields back instead.
+    const inner = await open();
+    const a = await inner.collection('people').insert(person({ firstName: 'Ann', notes: 'first note' }));
+    const failing: DataStore = Object.assign(Object.create(inner) as DataStore, {
+      collection: (n: CollectionName) => {
+        const c = inner.collection(n);
+        return n === 'people' ? Object.assign(Object.create(c), { putMany: async () => { throw new PermissionError(); } }) : c;
+      },
+    });
+    const err = await runAllOrNothing(failing, async ops => {
+      await ops.update('people', a.id, { firstName: 'Zed', notes: 'second note' });
+      throw new Error('disk full');
+    }).catch(x => x);
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toBe('disk full');
+    const back = (await inner.collection('people').get(a.id))!;
+    expect(back.firstName).toBe('Ann');
+    expect(back.notes).toBe('first note');
   });
 
   it('says plainly when undoing also fails', async () => {

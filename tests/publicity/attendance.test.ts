@@ -94,6 +94,20 @@ describe('assembleRoster', () => {
     expect(r.enrolled.find(x => x.personId === 'p1')!.custom).not.toHaveProperty('medical');
   });
 
+  it('shows only email addresses to viewers who may see email but not other contact details', () => {
+    const r = assembleRoster({ offeringId: 'o1', enrollments, people, registrations, customFields: FIELDS, canViewContact: false, canViewEmail: true });
+    expect(r.contactVisible).toBe(false);
+    expect(r.emailVisible).toBe(true);
+    expect(r.enrolled.find(x => x.personId === 'p2')!.contact).toEqual({ address: '', street: '', city: '', state: '', zip: '', phone: '', email: 'bo@example.org' });
+    expect(r.columns.map(c => c.key)).toEqual(['parking', 'lunch']);
+    const t = rosterTable(r);
+    expect(t[0]).toEqual(['No.', 'Last name, first name', 'Status', 'Email', 'Parking permit', 'Lunch choice']);
+    const text = t.flat().join(' ');
+    expect(text).toContain('bo@example.org');
+    expect(text).not.toContain('Elm St');
+    expect(text).not.toContain('555');
+  });
+
   it('follows a staff merge to the kept record and never lists one person twice', () => {
     const r = assembleRoster({
       offeringId: 'o1', people, canViewContact: false,

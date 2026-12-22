@@ -390,7 +390,7 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
               <MoneyField label="Member fee" optional help="Leave blank to charge members the same fee." value={draft.memberFee} onChange={text('memberFee')} error={errors.memberFee} />
               <MoneyField label="Price at the door" optional help="Leave blank if people cannot pay at the door." value={draft.doorPrice} onChange={text('doorPrice')} error={errors.doorPrice} />
               <div>
-                <MoneyField label="Presenter’s fee" optional help="What the presenter will be paid." value={draft.presenterFee} onChange={text('presenterFee')} error={errors.presenterFee} />
+                <MoneyField label="Presenter’s fee" optional help="What the presenter will be paid. Once a presenter fee is recorded under Expenses, that amount is used instead." value={draft.presenterFee} onChange={text('presenterFee')} error={errors.presenterFee} />
                 {firstPresenter && firstPresenter.defaultFeeCents > 0 && !draft.presenterFee.trim() && (
                   <button type="button" className="btn-ghost" onClick={() => set('presenterFee', centsToDecimal(firstPresenter.defaultFeeCents))}>
                     Use {firstPresenter.name}&rsquo;s usual fee ({formatCents(firstPresenter.defaultFeeCents)})

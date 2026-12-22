@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COLLECTIONS } from '../../src/core/model';
-import { PERMISSIONS, ROLES, ROLE_INFO } from '../../src/core/roles';
+import { CATALOG_OFFERING_FIELDS, PERMISSIONS, ROLES, ROLE_INFO } from '../../src/core/roles';
 import { BASE_COLUMNS, TABLE_SPECS, type ColumnType } from '../../src/storage/supabase/fields';
 import { PERMISSIONS_MIGRATION_SUFFIX, installSql, permissionsSql } from '../../src/storage/supabase/permissionsSql';
 
@@ -61,10 +61,35 @@ describe('Supabase schema matches the field tables', () => {
     }
   });
 
-  it('people_visible has every column of people', () => {
-    const view = /create or replace view public\.people_visible[\s\S]*?from public\.people p/.exec(allSql)![0];
-    for (const col of [...BASE_COLUMNS, ...TABLE_SPECS.people.columns.map(c => c.column)]) {
-      expect(view, col).toMatch(new RegExp(`(p\\.${col}\\b|end as ${col}\\b|as ${col}\\b)`));
+  it('people_visible has every column of people (in every migration that defines it)', () => {
+    const views = [...allSql.matchAll(/create or replace view public\.people_visible[\s\S]*?from public\.people p/g)].map(m => m[0]);
+    expect(views.length).toBeGreaterThan(0);
+    for (const view of views) {
+      for (const col of [...BASE_COLUMNS, ...TABLE_SPECS.people.columns.map(c => c.column)]) {
+        expect(view, col).toMatch(new RegExp(`(p\\.${col}\\b|end as ${col}\\b|as ${col}\\b)`));
+      }
+    }
+  });
+
+  it('the newest people_visible gives email addresses to people.viewEmail and nothing else of the contact details', () => {
+    const view = [...allSql.matchAll(/create or replace view public\.people_visible[\s\S]*?from public\.people p/g)].pop()![0];
+    expect(view).toMatch(/schola_has_permission\('people\.viewEmail'\)/);
+    expect(view).toMatch(/case when a\.email_ok then p\.email end as email/);
+    for (const col of ['phone', 'street', 'city', 'state', 'zip', 'birth_date', 'emergency_contact_name', 'emergency_contact_phone',
+      'accessibility_needs', 'notes']) {
+      expect(view, col).toMatch(new RegExp(`case when a\\.contact then p\\.${col} end as ${col}\\b`));
+    }
+  });
+
+  it('the database lets catalog.edit change exactly the offering fields of CATALOG_OFFERING_FIELDS', () => {
+    const fn = [...allSql.matchAll(/create or replace function public\.schola_guard_offerings\(\)[\s\S]*?\$\$;/g)].pop()![0];
+    const list = /has_permission\('catalog\.edit'\) and f in \(([\s\S]*?)\)\)/.exec(fn)![1];
+    const columns = [...list.matchAll(/'([a-z_]+)'/g)].map(m => m[1]).sort();
+    const byField = new Map(TABLE_SPECS.offerings.columns.map(c => [c.field, c.column]));
+    expect(columns).toEqual(CATALOG_OFFERING_FIELDS.map(f => byField.get(f)).sort());
+    expect(columns).toContain('title');
+    for (const never of ['fee_cents', 'member_fee_cents', 'door_price_cents', 'presenter_fee_cents', 'capacity', 'schedule', 'number', 'status', 'venue_id', 'host_id']) {
+      expect(columns).not.toContain(never);
     }
   });
 

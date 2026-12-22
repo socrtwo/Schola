@@ -5,7 +5,7 @@ import { MemoryStore } from '../../src/core/memoryStore';
 import { COLLECTIONS } from '../../src/core/model';
 import { possibleDuplicate, samePerson } from '../../src/core/people';
 import { applyQuery } from '../../src/core/query';
-import { can, PERMISSIONS, ROLE_INFO, ROLES } from '../../src/core/roles';
+import { can, canSeeEmail, PERMISSIONS, ROLE_INFO, ROLES } from '../../src/core/roles';
 import { runDataStoreConformance } from '../conformance/dataStore';
 
 runDataStoreConformance('MemoryStore', async () => new MemoryStore());
@@ -30,6 +30,25 @@ describe('roles', () => {
   it('the cover editor can edit the cover but not the catalog text', () => {
     expect(can(['cover-editor'], 'catalog.cover.edit')).toBe(true);
     expect(can(['cover-editor'], 'catalog.edit')).toBe(false);
+  });
+  it('publicity sees email addresses, and no other contact details', () => {
+    expect(can(['publicity'], 'people.viewEmail')).toBe(true);
+    expect(can(['publicity'], 'people.viewContact')).toBe(false);
+    expect(canSeeEmail(['publicity'])).toBe(true);
+    expect(canSeeEmail(['registrar'])).toBe(true);
+    expect(canSeeEmail(['treasurer'])).toBe(false);
+    expect(canSeeEmail(['executive'])).toBe(false);
+  });
+  it('registrars import people from a CSV file; restoring data stays with administrators', () => {
+    expect(can(['registrar'], 'people.import')).toBe(true);
+    expect(can(['assistant-registrar'], 'people.import')).toBe(false);
+    expect(ROLES.filter(r => can([r], 'people.import'))).toEqual(['admin', 'registrar']);
+    expect(ROLES.filter(r => can([r], 'data.import'))).toEqual(['admin']);
+  });
+  it('the catalog editor role can be held by any number of people and keeps presenter bios and pictures', () => {
+    expect(can(['catalog-editor'], 'catalog.edit')).toBe(true);
+    expect(can(['catalog-editor'], 'presenters.edit')).toBe(true);
+    expect(can(['catalog-editor'], 'offerings.edit')).toBe(false);
   });
   it('permissions are the union of roles; executive is read-only', () => {
     expect(can(['publicity', 'treasurer'], 'batches.manage')).toBe(true);

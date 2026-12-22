@@ -4,7 +4,7 @@ import { Download } from 'lucide-react';
 import { recordAudit } from '../../../core/audit';
 import type { Offering } from '../../../core/model';
 import { offeringGridCsv, offeringGridFileName, offeringGridRows } from '../../../core/offeringGrid';
-import { useAction, useAuth, useStore } from '../../../core/react';
+import { useAction, useAuth, usePermission, useStore } from '../../../core/react';
 import { Modal, Notice, useToast } from '../../../ui';
 import { downloadText } from './download';
 
@@ -20,6 +20,9 @@ export function GridExportButton({ offerings, label, onDownload = downloadText }
   const { user } = useAuth();
   const run = useAction();
   const toast = useToast();
+  // Records this account may not see are left out of the sums, not counted as zero.
+  const seeExpenses = usePermission('expenses.view');
+  const seeMeetings = usePermission('rosters.view');
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -34,9 +37,9 @@ export function GridExportButton({ offerings, label, onDownload = downloadText }
         store.collection('presenters').list(),
         store.collection('hosts').list(),
         store.collection('enrollments').list(byOffering),
-        store.collection('sessions').list(byOffering),
-        store.collection('attendance').list(byOffering),
-        store.collection('expenses').list(byOffering),
+        seeMeetings ? store.collection('sessions').list(byOffering) : null,
+        seeMeetings ? store.collection('attendance').list(byOffering) : null,
+        seeExpenses ? store.collection('expenses').list(byOffering) : null,
       ]);
       const rows = offeringGridRows({ offerings, presenters, hosts, enrollments, sessions, attendance, expenses });
       const fileName = offeringGridFileName(label);
@@ -85,12 +88,33 @@ export function GridExportButton({ offerings, label, onDownload = downloadText }
                 <li>Paying at the door: walk-ins recorded at each meeting, when there is a door price.</li>
                 <li>Total attending: people marked present at each meeting plus walk-ins, added up over all meetings.</li>
                 <li>
-                  Profit or loss: registration fees + door admissions − presenter&rsquo;s fee − other costs − expenses
-                  recorded against the offering. If the presenter&rsquo;s pay is also entered as an expense for this
-                  offering, it is counted twice.
+                  Presenter&rsquo;s pay: the planned fee, until a presenter fee is recorded under Expenses for the
+                  offering. After that, the amount recorded there is used instead.
+                </li>
+                <li>
+                  Profit or loss: registration fees + door admissions − presenter&rsquo;s pay − other costs − other
+                  expenses recorded for the offering.
                 </li>
               </ul>
             </Notice>
+            {(!seeExpenses || !seeMeetings) && (
+              <Notice tone="warning" title="Some columns will be blank">
+                <ul className="list-disc pl-5 space-y-1">
+                  {!seeExpenses && (
+                    <li>
+                      Your account may not see expenses, so profit or loss is left blank and presenter&rsquo;s pay is the
+                      planned fee.
+                    </li>
+                  )}
+                  {!seeMeetings && (
+                    <li>
+                      Your account may not see meetings and attendance, so total attending is left blank. For offerings
+                      with a door price, so are the number paying at the door and profit or loss.
+                    </li>
+                  )}
+                </ul>
+              </Notice>
+            )}
             {problem && <Notice tone="danger" title="The file was not made.">{problem}</Notice>}
           </div>
         </Modal>

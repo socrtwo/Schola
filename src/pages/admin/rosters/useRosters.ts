@@ -21,7 +21,13 @@ export interface RostersState {
  */
 export function useRosters(
   offeringIds: readonly ID[],
-  opts: { canViewContact: boolean; customFields: readonly CustomFieldDef[] | undefined; extraPersonIds?: readonly ID[] },
+  opts: {
+    canViewContact: boolean;
+    /** Email addresses only (people.viewEmail). */
+    canViewEmail?: boolean;
+    customFields: readonly CustomFieldDef[] | undefined;
+    extraPersonIds?: readonly ID[];
+  },
 ): RostersState {
   const ids = useMemo(() => unique([...offeringIds]), [offeringIds]);
   const enrollments = useKeyedQuery('enrollments', { where: { offeringId: { in: ids } } });
@@ -54,10 +60,11 @@ export function useRosters(
         registrations: registrations.data,
         customFields: opts.customFields,
         canViewContact: opts.canViewContact,
+        canViewEmail: opts.canViewEmail,
       }));
     }
     return { rosters, people: new Map(allPeople.map(p => [p.id, p])) };
-  }, [ids, enrollments.data, people.data, mergedInto.data, registrations.data, opts.customFields, opts.canViewContact]);
+  }, [ids, enrollments.data, people.data, mergedInto.data, registrations.data, opts.customFields, opts.canViewContact, opts.canViewEmail]);
 
   return {
     ...rostersAndPeople,

@@ -18,7 +18,8 @@ function lit(s: string | null | undefined): string {
 
 export function permissionsSql(): string {
   const lines: string[] = [];
-  lines.push('-- Schola 2 on Supabase, part 3 of 5: which role grants which permission.');
+  lines.push('-- Schola 2 on Supabase: which role grants which permission (the whole list,');
+  lines.push('-- replacing the one in any earlier *_role_permissions.sql file).');
   lines.push('--');
   lines.push('-- GENERATED from src/core/roles.ts by src/storage/supabase/permissionsSql.ts');
   lines.push('-- (run: node scripts/gen-supabase-permissions.mjs). Do not edit by hand;');

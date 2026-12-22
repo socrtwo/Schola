@@ -3,8 +3,9 @@
  * to a stored Offering. Pure, so the rules can be tested without a screen.
  */
 import type {
-  CustomFieldDef, ID, NewRecord, Offering, OfferingStatus,
+  CustomFieldDef, ID, NewRecord, Offering, OfferingStatus, RecordPatch,
 } from '../../../core/model';
+import type { CatalogOfferingField } from '../../../core/roles';
 import { centsToDecimal, parseMoney } from '../../../core/money';
 import { numberTaken } from '../../../core/numbering';
 import { isISODate } from '../../../core/text';
@@ -220,4 +221,53 @@ export function offeringFromDraft(d: OfferingDraft, ctx: DraftContext): DraftRes
 /** True when the draft differs from where it started (to ask before throwing changes away). */
 export function draftChanged(a: OfferingDraft, b: OfferingDraft): boolean {
   return JSON.stringify(a) !== JSON.stringify(b);
+}
+
+/** The catalog boxes of the form: what a catalog editor may change (CATALOG_OFFERING_FIELDS). */
+export type CatalogDraft = Pick<OfferingDraft, 'title' | 'subtitle' | 'description' | 'catalogBlurb' | 'imageUrl' | 'imageCredit' | 'catalogOrder' | 'featured'>;
+
+export interface CatalogResult {
+  /** Only the catalog fields that changed; null when a box has a problem. */
+  patch: RecordPatch<Offering> | null;
+  errors: OfferingErrors;
+}
+
+const blankToUndefined = (v: string | undefined) => (v === undefined || v === '' ? undefined : v);
+
+/**
+ * The catalog-only change (catalog editor): the catalog fields that differ
+ * from the stored offering, and nothing else, so that prices, places, dates,
+ * numbering, status, venue and host are never written.
+ */
+export function catalogPatchFromDraft(d: CatalogDraft, existing: Offering): CatalogResult {
+  const errors: OfferingErrors = {};
+  const title = d.title.trim();
+  if (!title) errors.title = 'Enter a title for the offering.';
+  if (!isWebAddress(d.imageUrl)) {
+    errors.imageUrl = 'The picture address must be a web address starting with https:// — or leave it blank.';
+  }
+  let catalogOrder: number | undefined;
+  if (d.catalogOrder.trim()) {
+    const n = parseWhole(d.catalogOrder);
+    if (n === null) errors.catalogOrder = 'Enter a whole number such as 1, 2, 3, or leave it blank.';
+    else catalogOrder = n;
+  }
+  if (Object.keys(errors).length > 0) return { patch: null, errors };
+
+  const patch: Partial<Record<CatalogOfferingField, unknown>> = {};
+  const text = (key: 'title' | 'description', value: string) => {
+    if (value !== existing[key]) patch[key] = value;
+  };
+  const optionalText = (key: 'subtitle' | 'catalogBlurb' | 'imageUrl' | 'imageCredit', value: string) => {
+    if (blankToUndefined(value) !== blankToUndefined(existing[key])) patch[key] = value;
+  };
+  text('title', title);
+  optionalText('subtitle', d.subtitle.trim());
+  text('description', d.description.trim());
+  optionalText('catalogBlurb', d.catalogBlurb.trim());
+  optionalText('imageUrl', d.imageUrl.trim());
+  optionalText('imageCredit', d.imageCredit.trim());
+  if (catalogOrder !== (existing.catalogOrder ?? undefined)) patch.catalogOrder = catalogOrder;
+  if (d.featured !== !!existing.featured) patch.featured = d.featured;
+  return { patch: patch as RecordPatch<Offering>, errors };
 }

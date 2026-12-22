@@ -73,6 +73,50 @@ describe('Offerings list', () => {
   });
 });
 
+describe('The catalog editor (catalog text only)', () => {
+  it('corrects the title, text and picture of an offering and cannot change anything else there', async () => {
+    const user = userEvent.setup();
+    const { store, seeded } = await open({ roles: ['catalog-editor'] });
+    expect(screen.queryByRole('button', { name: /Add an offering/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Edit 101/ })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Edit the catalog text of 101 “Birds of the Valley”' }));
+    const dialog = screen.getByRole('dialog', { name: /Catalog text: 101/ });
+    for (const notHere of ['Fee', 'Member fee', 'Most people who can enroll', 'Number', 'Status', 'Venue', 'Host', 'Term']) {
+      expect(within(dialog).queryByLabelText(notHere), notHere).toBeNull();
+    }
+    const title = within(dialog).getByLabelText('Title') as HTMLInputElement;
+    await user.clear(title);
+    await user.type(title, 'Birds of the Whole Valley');
+    await user.type(within(dialog).getByLabelText(/Picture credit/), 'Photo: A. Example');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const saved = (await store.collection('offerings').get(seeded.birds.id))!;
+    expect(saved).toMatchObject({ title: 'Birds of the Whole Valley', imageCredit: 'Photo: A. Example' });
+    expect({ ...saved, title: seeded.birds.title, imageCredit: seeded.birds.imageCredit, version: 1, updatedAt: '' })
+      .toEqual({ ...seeded.birds, version: 1, updatedAt: '' });
+    const [audit] = await store.collection('audit').list();
+    expect(audit.summary).toBe('Edited the catalog text of offering 101 “Birds of the Whole Valley”.');
+  });
+
+  it('saves only the catalog boxes, so a store that refuses other fields still accepts the change', async () => {
+    const user = userEvent.setup();
+    const { store, seeded } = await open({ roles: ['catalog-editor'] });
+    const update = vi.spyOn(store.collection('offerings'), 'update');
+    await user.click(screen.getByRole('button', { name: 'Edit the catalog text of 150 “Painting for Beginners”' }));
+    const dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText(/Description/), ' Bring an apron.');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(Object.keys(update.mock.calls[0][1])).toEqual(['description']);
+    expect(update.mock.calls[0][2]).toEqual({ expectedVersion: seeded.painting.version });
+  });
+
+  it('is not offered to roles without catalog.edit', async () => {
+    await open({ roles: ['executive'] });
+    expect(screen.queryByRole('button', { name: /Edit the catalog text/ })).toBeNull();
+  });
+});
+
 describe('Adding and editing offerings', () => {
   it('adds an offering with a suggested number and records it in the audit trail', async () => {
     const user = userEvent.setup();
@@ -349,5 +393,22 @@ describe('Status, copying and the grid', () => {
     expect(lines[1].endsWith(',15.00,50.00,1,,0,20.00,0,-35.00')).toBe(true);
     expect(lines[2]).toContain('Example Public Library');
     expect(await screen.findByText('Downloaded offerings-fall-2026.csv. Look for it in your Downloads folder.')).toBeTruthy();
+  });
+
+  it('says which grid columns are blank for a role that may not see the records behind them', async () => {
+    const user = userEvent.setup();
+    const blobs: Blob[] = [];
+    URL.createObjectURL = vi.fn((b: Blob) => { blobs.push(b); return 'blob:grid'; }) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await open({ roles: ['registrar'] });
+    await user.click(screen.getByRole('button', { name: /Download grid for Excel/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/may not see expenses, so profit or loss is left blank/)).toBeTruthy();
+    expect(within(dialog).queryByText(/may not see meetings/)).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Download 2 offerings' }));
+    await waitFor(() => expect(blobs).toHaveLength(1));
+    const lines = (await blobs[0].text()).trim().split('\r\n');
+    expect(lines[1].endsWith(',15.00,50.00,1,,0,20.00,0,')).toBe(true);
   });
 });

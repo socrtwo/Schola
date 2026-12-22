@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StorageError } from '../../src/core/errors';
@@ -7,6 +7,7 @@ import { MemoryStore } from '../../src/core/memoryStore';
 import { SETTINGS_ID, type CustomFieldDef } from '../../src/core/model';
 import type { DataStore } from '../../src/core/store';
 import People from '../../src/pages/admin/People';
+import { personDetail } from '../../src/pages/admin/people/shared';
 import { offering, person } from '../helpers/factories';
 import { renderWithSchool } from '../helpers/renderWithSchool';
 import { attendance, enrollment, payment, registration } from './fixtures';
@@ -54,7 +55,10 @@ describe('People list', () => {
       roles: ['treasurer'],
       seed: async s => {
         await withFields(s);
-        await s.collection('people').insert(person({ firstName: 'Ann', lastName: 'Zed', email: 'ann@example.org', phone: '555-0142', custom: { medical: 'Private note', shirt: 'M' } }));
+        await s.collection('people').insert(person({
+          firstName: 'Ann', lastName: 'Zed', email: 'ann@example.org', phone: '555-0142', birthDate: '1950-03-14',
+          accessibilityNeeds: 'Needs a ramp', notes: 'Prefers mornings', custom: { medical: 'Private note', shirt: 'M' },
+        }));
       },
     });
     await screen.findByText('1 person in the directory.');
@@ -71,7 +75,67 @@ describe('People list', () => {
     expect(screen.queryByText('Medical notes')).not.toBeInTheDocument();
     expect(screen.queryByText('Private note')).not.toBeInTheDocument();
     expect(screen.queryByText('ann@example.org')).not.toBeInTheDocument();
-    expect(screen.getByText(/Contact details are hidden/)).toBeInTheDocument();
+    for (const hidden of ['Date of birth', /1950/, 'Accessibility needs', /ramp/, 'Notes', /mornings/]) {
+      expect(screen.queryByText(hidden), String(hidden)).not.toBeInTheDocument();
+    }
+    expect(screen.getByText(/Contact details and private notes are hidden/)).toBeInTheDocument();
+  });
+});
+
+describe('Publicity: email addresses only (people.viewEmail)', () => {
+  it('shows and searches email addresses, but not phone numbers, addresses or sensitive fields', async () => {
+    const user = userEvent.setup();
+    await renderWithSchool(<People />, {
+      roles: ['publicity'],
+      seed: async s => {
+        await withFields(s);
+        await s.collection('people').insert(person({
+          firstName: 'Ann', lastName: 'Zed', email: 'ann@example.org', phone: '555-0142', street: '1 Example Way', city: 'Springfield',
+          birthDate: '1950-03-14', accessibilityNeeds: 'Needs a ramp', notes: 'Prefers mornings',
+          emergencyContactName: 'Bo Zed', custom: { medical: 'Private note', shirt: 'M' },
+        }));
+      },
+    });
+    await screen.findByText('1 person in the directory.');
+    expect(screen.getByRole('columnheader', { name: 'Email' })).toBeInTheDocument();
+    expect(screen.getByText('ann@example.org')).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Phone' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/555/)).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Search people/), 'ann@exam');
+    expect(screen.getByText(/1 person matches/)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText(/Search people/));
+    await user.type(screen.getByLabelText(/Search people/), '0142');
+    expect(screen.getByText(/0 people match/)).toBeInTheDocument();
+    await user.clear(screen.getByLabelText(/Search people/));
+
+    await user.click(screen.getByRole('button', { name: /Zed, Ann/ }));
+    await screen.findByRole('heading', { name: 'Ann Zed', level: 1 });
+    expect(screen.getByText('ann@example.org')).toBeInTheDocument();
+    for (const hidden of [/555/, /Example Way/, /Springfield/, /Bo Zed/, /^Private note$/, /1950/, /ramp/, /mornings/, 'Medical notes', 'Date of birth', 'Notes', 'Phone', 'Address', 'Emergency contact']) {
+      expect(screen.queryByText(hidden), String(hidden)).not.toBeInTheDocument();
+    }
+    expect(screen.getByText(/your account may see only email addresses/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Import from CSV/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Private details (people.viewContact)', () => {
+  it('are shown to a registrar', async () => {
+    const user = userEvent.setup();
+    await renderWithSchool(<People />, {
+      roles: ['registrar'],
+      seed: async s => { await s.collection('people').insert(person({ firstName: 'Ann', lastName: 'Zed', birthDate: '1950-03-14', accessibilityNeeds: 'Needs a ramp', notes: 'Prefers mornings' })); },
+    });
+    await user.click(await screen.findByRole('button', { name: /Zed, Ann/ }));
+    await screen.findByRole('heading', { name: 'Ann Zed', level: 1 });
+    for (const shown of [/1950/, 'Needs a ramp', 'Prefers mornings']) expect(screen.getByText(shown)).toBeInTheDocument();
+  });
+
+  it('a birth date never tells two people apart for someone who may not see it', () => {
+    const p = { ...person({ email: '', phone: '', city: '', birthDate: '1950-03-14' }), id: 'p', version: 1, createdAt: '2026-01-05T00:00:00.000Z', updatedAt: '' };
+    expect(personDetail(p, true)).toMatch(/^born .*1950/);
+    expect(personDetail(p, false)).toMatch(/^added /);
+    expect(personDetail(p, false, true)).toMatch(/^added /);
   });
 });
 
@@ -245,6 +309,32 @@ describe('Export', () => {
     await renderWithSchool(<People />, { roles: ['assistant-registrar'] });
     await screen.findByText(/in the directory/);
     expect(screen.queryByRole('button', { name: /Export people/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Import from CSV/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Import from CSV (people.import)', () => {
+  it('is offered to a registrar, who can import a file', async () => {
+    const user = userEvent.setup();
+    const { store } = await renderWithSchool(<People />, { roles: ['registrar'] });
+    await screen.findByText(/in the directory/);
+    await user.click(screen.getByRole('button', { name: /Import from CSV/ }));
+    const dialog = screen.getByRole('dialog', { name: 'Import people from a CSV file' });
+    const file = new File(['First Name,Last Name,Email\nCy,Ng,cy@example.org\n'], 'people.csv', { type: 'text/csv' });
+    fireEvent.change(within(dialog).getByLabelText('CSV file of people'), { target: { files: [file] } });
+    await user.click(await within(dialog).findByRole('button', { name: 'Import 1 person' }));
+    expect(await within(dialog).findByText('Import finished')).toBeInTheDocument();
+    expect((await store.collection('people').list()).map(p => p.email)).toEqual(['cy@example.org']);
+  });
+
+  it('is not offered to an assistant registrar (no people.import), or to anyone who cannot add people', async () => {
+    await renderWithSchool(<People />, { roles: ['assistant-registrar'] });
+    await screen.findByText(/in the directory/);
+    expect(screen.getByRole('button', { name: /Add a person/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Import from CSV/ })).not.toBeInTheDocument();
+    cleanup();
+    await renderWithSchool(<People />, { roles: ['treasurer'] });
+    await screen.findByText(/in the directory/);
     expect(screen.queryByRole('button', { name: /Import from CSV/ })).not.toBeInTheDocument();
   });
 });

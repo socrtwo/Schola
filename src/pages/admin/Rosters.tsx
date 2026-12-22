@@ -3,7 +3,8 @@
  *
  * Choose a term, an offering and a meeting date, then:
  *  - Class list: enrolled people with address, phone and email (only for
- *    people.viewContact) and the custom columns marked for attendance sheets;
+ *    people.viewContact; the email alone for people.viewEmail) and the custom
+ *    columns marked for attendance sheets;
  *    the waitlist on its own; CSV download.
  *  - Attendance: tick who came, whether the meeting was held, walk-ins and
  *    notes (attendance.record); every meeting's totals so far.
@@ -16,7 +17,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ClipboardCheck, ClipboardList, Printer, Users } from 'lucide-react';
 import { defaultMeetingDate } from '../../core/attendance';
 import type { ID, ISODate, Offering } from '../../core/model';
-import { useAuth, usePermission, useQuery, useSettings } from '../../core/react';
+import { useAuth, useCanSeeEmail, usePermission, useQuery, useSettings } from '../../core/react';
 import { describeSchedule, sessionDates } from '../../core/schedule';
 import { localISODate } from '../../core/text';
 import { ConfirmDialog, EmptyState, Notice, PageHeader, SelectField, TabPanel, Tabs, type TabDef } from '../../ui';
@@ -39,6 +40,7 @@ export default function Rosters() {
   const canView = usePermission('rosters.view');
   const canRecord = usePermission('attendance.record');
   const canViewContact = usePermission('people.viewContact');
+  const canViewEmail = useCanSeeEmail();
   const settings = useSettings();
   const terms = useQuery('terms');
   const offerings = useQuery('offerings');
@@ -77,7 +79,7 @@ export default function Rosters() {
   const markedPeople = useMemo(() => [...new Set(attendance.data.map(a => a.personId))], [attendance.data]);
   const offeringIds = useMemo(() => (offering ? [offering.id] : []), [offering]);
   const customFields = settings.data?.customFields;
-  const rosterData = useRosters(offeringIds, { canViewContact, customFields, extraPersonIds: markedPeople });
+  const rosterData = useRosters(offeringIds, { canViewContact, canViewEmail, customFields, extraPersonIds: markedPeople });
   const roster = offering ? rosterData.rosters.get(offering.id) : undefined;
 
   /** Changing what is open would throw away unsaved ticks: ask first. */

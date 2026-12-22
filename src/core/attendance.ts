@@ -5,7 +5,8 @@
  *  - assembleRoster() turns enrollments + people into the class list, with
  *    the custom columns that Settings marks "print on attendance sheets".
  *    Contact details and `sensitive` custom fields are only filled in for
- *    viewers allowed to see contact details (people.viewContact).
+ *    viewers allowed to see contact details (people.viewContact); viewers
+ *    with people.viewEmail get the email address and nothing else.
  *  - meetingAttendance() / offeringAttendance() count who came. A meeting
  *    whose SessionLog says it was not held is never counted as absences.
  *  - attendanceChanges() works out the smallest set of writes that brings
@@ -85,7 +86,10 @@ export interface RosterRow {
   lastFirst: string;
   status: Enrollment['status'];
   waitlistPosition: number | null;
-  /** null when the viewer may not see contact details. */
+  /**
+   * null when the viewer may not see contact details. For viewers who may see
+   * email addresses only, everything but `email` is blank.
+   */
   contact: RosterContact | null;
   /** Display text of each custom column, by field key. */
   custom: Record<string, string>;
@@ -101,7 +105,10 @@ export interface Roster {
   waitlisted: RosterRow[];
   /** The custom columns, in order (already filtered for the viewer). */
   columns: CustomFieldDef[];
+  /** Addresses, phone numbers and email addresses (people.viewContact). */
   contactVisible: boolean;
+  /** Email addresses (people.viewContact or people.viewEmail). */
+  emailVisible: boolean;
 }
 
 export interface RosterInput {
@@ -111,6 +118,8 @@ export interface RosterInput {
   registrations?: readonly Registration[];
   customFields?: readonly CustomFieldDef[];
   canViewContact: boolean;
+  /** Email addresses only (people.viewEmail); implied by canViewContact. */
+  canViewEmail?: boolean;
 }
 
 /** "Sample, Pat" (or whichever part is on file). */
@@ -145,6 +154,7 @@ const sortKey = (r: RosterRow) => `${normalizeName(r.lastFirst)}\u0000${r.person
  * over waitlisted). People are identified by record id, never by name.
  */
 export function assembleRoster(input: RosterInput): Roster {
+  const emailVisible = input.canViewContact || !!input.canViewEmail;
   const columns = attendanceSheetFields(input.customFields, { canViewContact: input.canViewContact });
   const peopleById = new Map(input.people.map(p => [p.id, p]));
   const regById = new Map((input.registrations ?? []).map(r => [r.id, r]));
@@ -176,7 +186,7 @@ export function assembleRoster(input: RosterInput): Roster {
       address: oneLineAddress(person),
       phone: person.phone ? formatPhone(person.phone) : '',
       email: person.email?.trim() ?? '',
-    } : null;
+    } : emailVisible && person ? { ...emptyContact(), email: person.email?.trim() ?? '' } : null;
     return {
       enrollmentId: enrollment.id,
       personId,
@@ -184,7 +194,7 @@ export function assembleRoster(input: RosterInput): Roster {
       lastFirst: person ? lastFirst(person) || '(no name on file)' : '(person record missing)',
       status: enrollment.status,
       waitlistPosition: enrollment.waitlistPosition,
-      contact: input.canViewContact ? contact ?? emptyContact() : null,
+      contact: emailVisible ? contact ?? emptyContact() : null,
       custom,
       missingPerson: !person,
     };
@@ -194,7 +204,7 @@ export function assembleRoster(input: RosterInput): Roster {
   const waitlisted = rows.filter(r => r.status === 'waitlisted').sort((a, b) =>
     (a.waitlistPosition ?? Number.MAX_SAFE_INTEGER) - (b.waitlistPosition ?? Number.MAX_SAFE_INTEGER)
     || (sortKey(a) < sortKey(b) ? -1 : 1));
-  return { offeringId: input.offeringId, enrolled, waitlisted, columns, contactVisible: input.canViewContact };
+  return { offeringId: input.offeringId, enrolled, waitlisted, columns, contactVisible: input.canViewContact, emailVisible };
 }
 
 function emptyContact(): RosterContact {
@@ -209,13 +219,14 @@ export interface RosterTableOptions {
 
 /**
  * The roster as a plain table (header row first), for CSV export. Contact
- * columns appear only when the roster carries contact details.
+ * columns appear only when the roster carries contact details (only the
+ * email column for viewers who may see email addresses only).
  */
 export function rosterTable(roster: Roster, opts: RosterTableOptions = {}): string[][] {
   const extra = (opts.extraColumns ?? []).map(c => c.trim()).filter(Boolean);
   const header = [
     'No.', 'Last name, first name', 'Status',
-    ...(roster.contactVisible ? ['Street', 'City', 'State', 'ZIP', 'Phone', 'Email'] : []),
+    ...(roster.contactVisible ? ['Street', 'City', 'State', 'ZIP', 'Phone', 'Email'] : roster.emailVisible ? ['Email'] : []),
     ...roster.columns.map(c => c.label),
     ...extra,
   ];
@@ -223,7 +234,8 @@ export function rosterTable(roster: Roster, opts: RosterTableOptions = {}): stri
     n, r.lastFirst, status,
     ...(roster.contactVisible && r.contact
       ? [r.contact.street, r.contact.city, r.contact.state, r.contact.zip, r.contact.phone, r.contact.email]
-      : roster.contactVisible ? ['', '', '', '', '', ''] : []),
+      : roster.contactVisible ? ['', '', '', '', '', '']
+      : roster.emailVisible ? [r.contact?.email ?? ''] : []),
     ...roster.columns.map(c => r.custom[c.key] ?? ''),
     ...extra.map(() => ''),
   ];
