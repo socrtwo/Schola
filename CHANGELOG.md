@@ -26,6 +26,7 @@ browser can be imported from *Data & storage* or the setup wizard.
 
 ### Changed
 - Offerings grid: once a presenter fee is recorded under Expenses for an offering, it replaces the planned fee in *Presenter's remuneration* and *Profit or loss*, so the pay is counted once. Figures that need records the person may not see (expenses, or meetings and attendance) are left blank instead of being worked out without them.
+- The setup wizard no longer says demonstration records can be cleared from *Data & storage*; it explains how to take them out by restoring a backup made before adding them.
 - On phones, the Offerings, Payments, Registrations and Expenses screens no longer slide sideways into empty space; only the table scrolls.
 - The Offerings screen shows “—” instead of a count of 0 under *Enrolled* to roles that may not see registrations or class lists.
 - Birth dates, accessibility needs and notes are shown and exported only to staff who may see contact details, on a single device as well as online.

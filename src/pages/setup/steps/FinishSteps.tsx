@@ -173,7 +173,7 @@ export function DataStep({ draft, update, ctx, errors, backup, onBackup }: StepP
       value: 'demo', label: 'Load the demonstration school',
       description: occupied
         ? 'Only possible while the school has no offerings or people yet.'
-        : 'For trying Schola out: made-up offerings and people, each marked "Demo". You can clear them later from Data & storage.',
+        : 'For trying Schola out: made-up offerings and people, each marked "Demo". There is no button to remove them again. If you will use this school for real later, choose Start empty, download a backup, and then add the demonstration data from Data & storage; restoring that backup takes it out.',
       disabled: occupied && draft.startData !== 'demo',
     },
   ];
