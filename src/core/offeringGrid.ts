@@ -19,13 +19,20 @@
  *  - Registration income: the sum of priceCents of the 'enrolled' enrollments,
  *    i.e. what each person was charged (member or non-member price).
  *  - Door income: number paying at the door × door price.
- *  - Linked expenses: Expense records whose offeringId is the offering.
+ *  - Presenter's pay: the planned fee (Offering.presenterFeeCents) until a
+ *    'presenter-fee' Expense is recorded for the offering, paid or not yet
+ *    paid. From then on it is the sum of those expenses, and the planned fee is
+ *    not counted. (The school's decision, December 2026.) With several
+ *    presenters the first one recorded already replaces the whole planned fee.
+ *  - Linked expenses: the offering's other Expense records.
  *  - Profit or loss = registration income + door income
- *                     − presenter fee (Offering.presenterFeeCents, the planned pay)
+ *                     − presenter's pay
  *                     − other cost (Offering.otherCostCents)
  *                     − linked expenses.
- *    If the presenter's pay is ALSO entered as an Expense linked to the
- *    offering, it is subtracted twice: record it in one place only.
+ *
+ * Someone whose role may not see expenses, or meetings and attendance, passes
+ * null for them. Figures that need those records are then null and left blank
+ * in the file, never worked out from half the records.
  */
 import type {
   Attendance, Cents, Enrollment, Expense, Host, ID, Offering, Presenter, SessionLog,
@@ -37,9 +44,12 @@ export interface OfferingGridInput {
   presenters: readonly Presenter[];
   hosts: readonly Host[];
   enrollments: readonly Enrollment[];
-  sessions: readonly SessionLog[];
-  attendance: readonly Attendance[];
-  expenses: readonly Expense[];
+  /** null = this viewer may not see meetings. */
+  sessions: readonly SessionLog[] | null;
+  /** null = this viewer may not see attendance. */
+  attendance: readonly Attendance[] | null;
+  /** null = this viewer may not see expenses. */
+  expenses: readonly Expense[] | null;
 }
 
 export interface OfferingGridRow {
@@ -55,21 +65,23 @@ export interface OfferingGridRow {
   imageUrl: string;
   /** What a registrant pays (Offering.feeCents). */
   costCents: Cents;
-  /** Planned presenter pay (Offering.presenterFeeCents). */
+  /** The presenter-fee expenses once any is recorded, otherwise the planned fee. */
   presenterPayCents: Cents;
   registered: number;
   /** null = no enrollment limit. */
   capacity: number | null;
-  walkIns: number;
-  doorPayers: number;
+  /** null here and below = needs records this viewer may not see. */
+  walkIns: number | null;
+  doorPayers: number | null;
   /** null = no door admission. */
   doorPriceCents: Cents | null;
-  totalAttending: number;
+  totalAttending: number | null;
   registrationIncomeCents: Cents;
-  doorIncomeCents: Cents;
+  doorIncomeCents: Cents | null;
   otherCostCents: Cents;
-  expensesCents: Cents;
-  profitCents: Cents;
+  /** Linked expenses other than presenter fees (those are in presenterPayCents). */
+  expensesCents: Cents | null;
+  profitCents: Cents | null;
 }
 
 /** Natural order for offering numbers: "9" < "10" < "105" < "ART-2" < "ART-10". */
@@ -88,29 +100,36 @@ function groupBy<T>(items: readonly T[], key: (t: T) => string | null): Map<stri
   return out;
 }
 
+const sumCents = (list: readonly Expense[]): Cents => list.reduce((sum, e) => sum + e.amountCents, 0);
+
 /** One row per offering, sorted by offering number. */
 export function offeringGridRows(input: OfferingGridInput): OfferingGridRow[] {
   const presenters = new Map(input.presenters.map(p => [p.id, p]));
   const hosts = new Map(input.hosts.map(h => [h.id, h]));
   const enrollments = groupBy(input.enrollments, e => (e.status === 'enrolled' ? e.offeringId : null));
-  const sessions = groupBy(input.sessions, s => s.offeringId);
-  const attendance = groupBy(input.attendance, a => (a.present ? a.offeringId : null));
-  const expenses = groupBy(input.expenses, e => e.offeringId);
+  const sessions = input.sessions && groupBy(input.sessions, s => s.offeringId);
+  const attendance = input.attendance && groupBy(input.attendance, a => (a.present ? a.offeringId : null));
+  const expenses = input.expenses && groupBy(input.expenses, e => e.offeringId);
 
   const rows = input.offerings.map((o): OfferingGridRow => {
     const people = o.presenterIds.map(id => presenters.get(id)).filter((p): p is Presenter => !!p);
     const enrolled = enrollments.get(o.id) ?? [];
-    const logs = sessions.get(o.id) ?? [];
+    const logs = sessions?.get(o.id) ?? [];
     const notHeld = new Set(logs.filter(s => !s.held).map(s => s.date));
-    const walkIns = logs.filter(s => s.held).reduce((n, s) => n + Math.max(0, Math.floor(s.walkInCount || 0)), 0);
-    const present = (attendance.get(o.id) ?? []).filter(a => !notHeld.has(a.date)).length;
+    const walkIns = sessions
+      ? logs.filter(s => s.held).reduce((n, s) => n + Math.max(0, Math.floor(s.walkInCount || 0)), 0)
+      : null;
+    const present = (attendance?.get(o.id) ?? []).filter(a => !notHeld.has(a.date)).length;
     const doorPrice = o.doorPriceCents;
     const doorPayers = doorPrice !== null && doorPrice > 0 ? walkIns : 0;
     const registrationIncomeCents = enrolled.reduce((sum, e) => sum + e.priceCents, 0);
-    const doorIncomeCents = doorPayers * (doorPrice ?? 0);
-    const expensesCents = (expenses.get(o.id) ?? []).reduce((sum, e) => sum + e.amountCents, 0);
-    const profitCents = registrationIncomeCents + doorIncomeCents
-      - o.presenterFeeCents - o.otherCostCents - expensesCents;
+    const doorIncomeCents = doorPayers === null ? null : doorPayers * (doorPrice ?? 0);
+    const linked = expenses?.get(o.id) ?? [];
+    const fees = linked.filter(e => e.kind === 'presenter-fee');
+    const presenterPayCents = fees.length > 0 ? sumCents(fees) : o.presenterFeeCents;
+    const expensesCents = expenses ? sumCents(linked.filter(e => e.kind !== 'presenter-fee')) : null;
+    const profitCents = doorIncomeCents === null || expensesCents === null ? null
+      : registrationIncomeCents + doorIncomeCents - presenterPayCents - o.otherCostCents - expensesCents;
     return {
       offeringId: o.id,
       number: o.number,
@@ -123,13 +142,13 @@ export function offeringGridRows(input: OfferingGridInput): OfferingGridRow[] {
       host: o.hostId ? hosts.get(o.hostId)?.name ?? '' : '',
       imageUrl: o.imageUrl ?? '',
       costCents: o.feeCents,
-      presenterPayCents: o.presenterFeeCents,
+      presenterPayCents,
       registered: enrolled.length,
       capacity: o.capacity,
       walkIns,
       doorPayers,
       doorPriceCents: doorPrice,
-      totalAttending: present + walkIns,
+      totalAttending: attendance && walkIns !== null ? present + walkIns : null,
       registrationIncomeCents,
       doorIncomeCents,
       otherCostCents: o.otherCostCents,
@@ -153,10 +172,10 @@ export const OFFERING_GRID_COLUMNS: readonly { label: string; value: (r: Offerin
   { label: "Presenter's remuneration", value: r => centsToDecimal(r.presenterPayCents) },
   { label: 'Number registered', value: r => r.registered },
   { label: 'Enrollment maximum', value: r => (r.capacity === null ? '' : r.capacity) },
-  { label: 'Number paying at the door', value: r => r.doorPayers },
+  { label: 'Number paying at the door', value: r => r.doorPayers ?? '' },
   { label: 'Door price', value: r => (r.doorPriceCents === null ? '' : centsToDecimal(r.doorPriceCents)) },
-  { label: 'Total attending', value: r => r.totalAttending },
-  { label: 'Profit or loss', value: r => centsToDecimal(r.profitCents) },
+  { label: 'Total attending', value: r => r.totalAttending ?? '' },
+  { label: 'Profit or loss', value: r => (r.profitCents === null ? '' : centsToDecimal(r.profitCents)) },
 ];
 
 /** Header row plus one row per offering, as spreadsheet cells. */

@@ -24,6 +24,8 @@ browser can be imported from *Data & storage* or the setup wizard.
 - Catalog editors can correct an offering's title and its catalog text (subtitle, description, short catalog text, picture, picture credit, position, featured) from the Offerings screen. Prices, places, dates and the other offering details stay with the program chair for now.
 
 ### Changed
+- Offerings grid: once a presenter fee is recorded under Expenses for an offering, it replaces the planned fee in *Presenter's remuneration* and *Profit or loss*, so the pay is counted once. Figures that need records the person may not see (expenses, or meetings and attendance) are left blank instead of being worked out without them.
+- Birth dates, accessibility needs and notes are shown and exported only to staff who may see contact details, on a single device as well as online.
 - Toolchain: Electron 45, electron-builder 26, Vite 7, React Router 7, Vitest 5.
 - When a change that touches several records stops part way, Schola now puts the records back for staff who are not administrators too (online, only administrators may write whole records back; the edited fields are changed back instead).
 - Supabase setup guide: until 2.0.0 is released, the Site URL, the password reset link and `schola-install.sql` use the `main` address and branch.
