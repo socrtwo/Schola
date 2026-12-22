@@ -238,6 +238,7 @@ export type MergeField =
   | 'memberStatus' | 'memberSince' | 'emergencyContactName' | 'emergencyContactPhone'
   | 'accessibilityNeeds' | 'contactPrefs' | 'howHeard' | 'notes';
 
+/** `contact`: shown only to staff with people.viewContact (email also with people.viewEmail). */
 export const MERGE_FIELDS: readonly { key: MergeField; label: string; contact?: boolean }[] = [
   { key: 'firstName', label: 'First name' },
   { key: 'lastName', label: 'Last name' },
@@ -247,15 +248,15 @@ export const MERGE_FIELDS: readonly { key: MergeField; label: string; contact?: 
   { key: 'city', label: 'City', contact: true },
   { key: 'state', label: 'State', contact: true },
   { key: 'zip', label: 'ZIP code', contact: true },
-  { key: 'birthDate', label: 'Date of birth' },
+  { key: 'birthDate', label: 'Date of birth', contact: true },
   { key: 'memberStatus', label: 'Membership' },
   { key: 'memberSince', label: 'Member since' },
   { key: 'emergencyContactName', label: 'Emergency contact', contact: true },
   { key: 'emergencyContactPhone', label: 'Emergency contact phone', contact: true },
-  { key: 'accessibilityNeeds', label: 'Accessibility needs' },
+  { key: 'accessibilityNeeds', label: 'Accessibility needs', contact: true },
   { key: 'contactPrefs', label: 'How they like to be contacted' },
   { key: 'howHeard', label: 'How they heard about us' },
-  { key: 'notes', label: 'Notes' },
+  { key: 'notes', label: 'Notes', contact: true },
 ];
 
 export type Side = 'keep' | 'other';

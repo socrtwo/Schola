@@ -7,6 +7,7 @@ import { MemoryStore } from '../../src/core/memoryStore';
 import { SETTINGS_ID, type CustomFieldDef } from '../../src/core/model';
 import type { DataStore } from '../../src/core/store';
 import People from '../../src/pages/admin/People';
+import { personDetail } from '../../src/pages/admin/people/shared';
 import { offering, person } from '../helpers/factories';
 import { renderWithSchool } from '../helpers/renderWithSchool';
 import { attendance, enrollment, payment, registration } from './fixtures';
@@ -54,7 +55,10 @@ describe('People list', () => {
       roles: ['treasurer'],
       seed: async s => {
         await withFields(s);
-        await s.collection('people').insert(person({ firstName: 'Ann', lastName: 'Zed', email: 'ann@example.org', phone: '555-0142', custom: { medical: 'Private note', shirt: 'M' } }));
+        await s.collection('people').insert(person({
+          firstName: 'Ann', lastName: 'Zed', email: 'ann@example.org', phone: '555-0142', birthDate: '1950-03-14',
+          accessibilityNeeds: 'Needs a ramp', notes: 'Prefers mornings', custom: { medical: 'Private note', shirt: 'M' },
+        }));
       },
     });
     await screen.findByText('1 person in the directory.');
@@ -71,7 +75,10 @@ describe('People list', () => {
     expect(screen.queryByText('Medical notes')).not.toBeInTheDocument();
     expect(screen.queryByText('Private note')).not.toBeInTheDocument();
     expect(screen.queryByText('ann@example.org')).not.toBeInTheDocument();
-    expect(screen.getByText(/Contact details are hidden/)).toBeInTheDocument();
+    for (const hidden of ['Date of birth', /1950/, 'Accessibility needs', /ramp/, 'Notes', /mornings/]) {
+      expect(screen.queryByText(hidden), String(hidden)).not.toBeInTheDocument();
+    }
+    expect(screen.getByText(/Contact details and private notes are hidden/)).toBeInTheDocument();
   });
 });
 
@@ -84,6 +91,7 @@ describe('Publicity: email addresses only (people.viewEmail)', () => {
         await withFields(s);
         await s.collection('people').insert(person({
           firstName: 'Ann', lastName: 'Zed', email: 'ann@example.org', phone: '555-0142', street: '1 Example Way', city: 'Springfield',
+          birthDate: '1950-03-14', accessibilityNeeds: 'Needs a ramp', notes: 'Prefers mornings',
           emergencyContactName: 'Bo Zed', custom: { medical: 'Private note', shirt: 'M' },
         }));
       },
@@ -103,11 +111,31 @@ describe('Publicity: email addresses only (people.viewEmail)', () => {
     await user.click(screen.getByRole('button', { name: /Zed, Ann/ }));
     await screen.findByRole('heading', { name: 'Ann Zed', level: 1 });
     expect(screen.getByText('ann@example.org')).toBeInTheDocument();
-    for (const hidden of [/555/, /Example Way/, /Springfield/, /Bo Zed/, /Private note/, 'Medical notes', 'Phone', 'Address', 'Emergency contact']) {
+    for (const hidden of [/555/, /Example Way/, /Springfield/, /Bo Zed/, /^Private note$/, /1950/, /ramp/, /mornings/, 'Medical notes', 'Date of birth', 'Notes', 'Phone', 'Address', 'Emergency contact']) {
       expect(screen.queryByText(hidden), String(hidden)).not.toBeInTheDocument();
     }
     expect(screen.getByText(/your account may see only email addresses/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Import from CSV/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Private details (people.viewContact)', () => {
+  it('are shown to a registrar', async () => {
+    const user = userEvent.setup();
+    await renderWithSchool(<People />, {
+      roles: ['registrar'],
+      seed: async s => { await s.collection('people').insert(person({ firstName: 'Ann', lastName: 'Zed', birthDate: '1950-03-14', accessibilityNeeds: 'Needs a ramp', notes: 'Prefers mornings' })); },
+    });
+    await user.click(await screen.findByRole('button', { name: /Zed, Ann/ }));
+    await screen.findByRole('heading', { name: 'Ann Zed', level: 1 });
+    for (const shown of [/1950/, 'Needs a ramp', 'Prefers mornings']) expect(screen.getByText(shown)).toBeInTheDocument();
+  });
+
+  it('a birth date never tells two people apart for someone who may not see it', () => {
+    const p = { ...person({ email: '', phone: '', city: '', birthDate: '1950-03-14' }), id: 'p', version: 1, createdAt: '2026-01-05T00:00:00.000Z', updatedAt: '' };
+    expect(personDetail(p, true)).toMatch(/^born .*1950/);
+    expect(personDetail(p, false)).toMatch(/^added /);
+    expect(personDetail(p, false, true)).toMatch(/^added /);
   });
 });
 

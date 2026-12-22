@@ -19,15 +19,15 @@ export function personName(p: Pick<Person, 'firstName' | 'lastName'> | null | un
 
 /**
  * A second detail beside a name, so two people who share a name can be told
- * apart. Contact details only when the viewer may see them; `showEmail` is for
- * viewers who may see email addresses but no other contact details.
+ * apart. Contact details and the birth date only when the viewer may see them;
+ * `showEmail` is for viewers who may see email addresses and nothing else of these.
  */
 export function personDetail(p: Person, showContact: boolean, showEmail = showContact): string {
   if (showContact || showEmail) {
     const parts = (showContact ? [p.email, p.phone ? formatPhone(p.phone) : '', p.city] : [p.email]).filter(Boolean);
     if (parts.length > 0) return parts.join(' · ');
   }
-  if (p.birthDate) return `born ${formatDate(p.birthDate)}`;
+  if (showContact && p.birthDate) return `born ${formatDate(p.birthDate)}`;
   return `added ${formatDate(p.createdAt.slice(0, 10))}`;
 }
 

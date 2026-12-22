@@ -72,17 +72,17 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
   const detailRows: [string, string][] = [
     ['Membership', MEMBER_STATUS_LABELS[person.memberStatus] ?? person.memberStatus],
     ['Member since', formatDate(person.memberSince ?? '')],
-    ['Date of birth', formatDate(person.birthDate ?? '')],
     ...(showEmail ? [['Email', person.email ?? ''] as [string, string]] : []),
     ...(showContact ? [
+      ['Date of birth', formatDate(person.birthDate ?? '')],
       ['Phone', person.phone ? formatPhone(person.phone) : ''],
       ['Address', [person.street, [person.city, person.state].filter(Boolean).join(', '), person.zip].filter(Boolean).join(' ')],
       ['Emergency contact', [person.emergencyContactName, person.emergencyContactPhone ? formatPhone(person.emergencyContactPhone) : ''].filter(Boolean).join(', ')],
     ] as [string, string][] : []),
     ['Contact by', [person.contactPrefs?.email && 'email', person.contactPrefs?.sms && 'text message', person.contactPrefs?.mail && 'mail'].filter(Boolean).join(', ') || 'No preference recorded'],
-    ['Accessibility needs', person.accessibilityNeeds ?? ''],
+    ...(showContact ? [['Accessibility needs', person.accessibilityNeeds ?? ''] as [string, string]] : []),
     ['How they heard about us', person.howHeard ?? ''],
-    ['Notes', person.notes ?? ''],
+    ...(showContact ? [['Notes', person.notes ?? ''] as [string, string]] : []),
     ...fields.map(f => [f.label, customDisplay(f, person.custom?.[f.key])] as [string, string]),
     ['Added', formatDateTime(person.createdAt)],
   ];
@@ -139,8 +139,8 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
         {!showContact && (
           <p className="text-base text-gray-700 mt-3">
             {showEmail
-              ? 'Phone numbers, addresses and emergency contacts are hidden: your account may see only email addresses.'
-              : 'Contact details are hidden: your account is not allowed to see them.'}
+              ? 'Phone numbers, addresses, birth dates and private notes are hidden: your account may see only email addresses.'
+              : 'Contact details and private notes are hidden: your account is not allowed to see them.'}
           </p>
         )}
       </section>
