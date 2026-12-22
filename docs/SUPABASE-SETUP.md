@@ -278,6 +278,10 @@ records where they are now are only read, never changed or removed.
     person and ask them to change it after signing in.)
 31. Give each person only the roles they need. The roles decide what the
     database lets them see and change.
+    Several people can be **Catalog editor**. Each can correct titles, texts
+    and pictures. To let one of them also change prices, dates and times,
+    class sizes and offering numbers, tick **Catalog prices and dates** under
+    that role; it is off unless you tick it.
 32. When someone leaves, choose **Deactivate** next to their name. Their past
     work stays in the records. The last active administrator cannot be
     deactivated, lose the administrator role or be removed, so the school can

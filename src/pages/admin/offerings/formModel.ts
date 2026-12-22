@@ -3,10 +3,10 @@
  * to a stored Offering. Pure, so the rules can be tested without a screen.
  */
 import type {
-  CustomFieldDef, ID, NewRecord, Offering, OfferingStatus, RecordPatch,
+  CustomFieldDef, ID, NewRecord, Offering, OfferingStatus, RecordPatch, Schedule,
 } from '../../../core/model';
-import type { CatalogOfferingField } from '../../../core/roles';
-import { centsToDecimal, parseMoney } from '../../../core/money';
+import type { CatalogDetailField, CatalogOfferingField } from '../../../core/roles';
+import { centsToDecimal, formatCents, parseMoney } from '../../../core/money';
 import { numberTaken } from '../../../core/numbering';
 import { isISODate } from '../../../core/text';
 import { customDraft, customFromDraft, type CustomDraft } from './customFields';
@@ -133,17 +133,27 @@ function moneyBox(text: string, opts: { required?: string; label: string }, erro
   return cents;
 }
 
-/** The record to save, or the problems to show beside each box. */
-export function offeringFromDraft(d: OfferingDraft, ctx: DraftContext): DraftResult {
-  const errors: OfferingErrors = {};
-  const termId = d.termId || null;
-  const title = d.title.trim();
-  if (!title) errors.title = 'Enter a title for the offering.';
-  if (!d.kind) errors.kind = 'Choose what kind of offering this is.';
+/** The boxes for the number, meeting dates, class size and prices (CATALOG_DETAIL_FIELDS). */
+export type DetailsDraft = Pick<OfferingDraft, 'number' | 'schedule' | 'capacity' | 'fee' | 'memberFee' | 'doorPrice'>;
 
+interface DetailsResult {
+  number: string;
+  schedule: Schedule | null;
+  capacity: number | null;
+  /** undefined = there is a problem with the box (see errors); the same for the two below. */
+  fee: number | null | undefined;
+  memberFee: number | null | undefined;
+  doorPrice: number | null | undefined;
+  errors: OfferingErrors;
+  scheduleErrors: ScheduleErrors;
+}
+
+/** Those boxes checked and converted: one set of rules for the offering form and the catalog editor's form. */
+function detailsFromDraft(d: DetailsDraft, ctx: { termId: ID | null; offerings: readonly Offering[]; existingId?: ID }): DetailsResult {
+  const errors: OfferingErrors = {};
   const number = d.number.trim();
-  if (number && numberTaken(number, termId, ctx.offerings, ctx.existing?.id)) {
-    const other = ctx.offerings.find(o => o.id !== ctx.existing?.id && o.termId === termId && o.status !== 'archived' && o.number.trim() === number);
+  if (number && numberTaken(number, ctx.termId, ctx.offerings, ctx.existingId)) {
+    const other = ctx.offerings.find(o => o.id !== ctx.existingId && o.termId === ctx.termId && o.status !== 'archived' && o.number.trim() === number);
     errors.number = `Number ${number} is already used${other ? ` by “${other.title}”` : ''} in this term. Choose another number.`;
   }
 
@@ -157,6 +167,20 @@ export function offeringFromDraft(d: OfferingDraft, ctx: DraftContext): DraftRes
   const fee = moneyBox(d.fee, { required: 'Enter the fee. Enter 0 if it is free.', label: 'fee' }, errors, 'fee');
   const memberFee = moneyBox(d.memberFee, { label: 'member fee' }, errors, 'memberFee');
   const doorPrice = moneyBox(d.doorPrice, { label: 'door price' }, errors, 'doorPrice');
+  const { schedule, errors: scheduleErrors } = scheduleFromDraft(d.schedule);
+  return { number, schedule, capacity, fee, memberFee, doorPrice, errors, scheduleErrors };
+}
+
+/** The record to save, or the problems to show beside each box. */
+export function offeringFromDraft(d: OfferingDraft, ctx: DraftContext): DraftResult {
+  const termId = d.termId || null;
+  const { number, schedule, capacity, fee, memberFee, doorPrice, errors, scheduleErrors } = detailsFromDraft(
+    d, { termId, offerings: ctx.offerings, existingId: ctx.existing?.id },
+  );
+  const title = d.title.trim();
+  if (!title) errors.title = 'Enter a title for the offering.';
+  if (!d.kind) errors.kind = 'Choose what kind of offering this is.';
+
   const presenterFee = moneyBox(d.presenterFee, { label: 'presenter fee' }, errors, 'presenterFee');
   const otherCost = moneyBox(d.otherCost, { label: 'other cost' }, errors, 'otherCost');
 
@@ -178,7 +202,6 @@ export function offeringFromDraft(d: OfferingDraft, ctx: DraftContext): DraftRes
     else catalogOrder = n;
   }
 
-  const { schedule, errors: scheduleErrors } = scheduleFromDraft(d.schedule);
   const { values: custom, errors: customErrors } = customFromDraft(ctx.customDefs, d.custom, ctx.existing?.custom);
 
   const failed = Object.keys(errors).length > 0 || Object.keys(scheduleErrors).length > 0
@@ -270,4 +293,67 @@ export function catalogPatchFromDraft(d: CatalogDraft, existing: Offering): Cata
   if (catalogOrder !== (existing.catalogOrder ?? undefined)) patch.catalogOrder = catalogOrder;
   if (d.featured !== !!existing.featured) patch.featured = d.featured;
   return { patch: patch as RecordPatch<Offering>, errors };
+}
+
+/** The boxes a catalog editor with catalog.details.edit may change as well, as they start out. */
+export function detailsDraft(o: Offering): DetailsDraft {
+  return {
+    number: o.number,
+    schedule: draftFromSchedule(o.schedule),
+    capacity: o.capacity === null ? '' : String(o.capacity),
+    fee: money(o.feeCents),
+    memberFee: money(o.memberFeeCents),
+    doorPrice: money(o.doorPriceCents),
+  };
+}
+
+export interface DetailsPatchResult {
+  /** Only the details that changed; null when a changed box has a problem. */
+  patch: RecordPatch<Offering> | null;
+  errors: OfferingErrors;
+  scheduleErrors: ScheduleErrors;
+}
+
+/**
+ * The change to an offering's number, dates and times, class size and prices
+ * made by a catalog editor who may change them (CATALOG_DETAIL_FIELDS). Only
+ * boxes that were changed are checked and saved, so an older problem in a box
+ * nobody touched does not stop a typo from being corrected.
+ */
+export function detailsPatchFromDraft(d: DetailsDraft, existing: Offering, offerings: readonly Offering[]): DetailsPatchResult {
+  const start = detailsDraft(existing);
+  const touched = (key: keyof DetailsDraft) => JSON.stringify(d[key]) !== JSON.stringify(start[key]);
+  const r = detailsFromDraft(d, { termId: existing.termId, offerings, existingId: existing.id });
+
+  const errors: OfferingErrors = {};
+  for (const key of ['number', 'capacity', 'fee', 'memberFee', 'doorPrice'] as const) {
+    if (touched(key) && r.errors[key]) errors[key] = r.errors[key];
+  }
+  const scheduleErrors = touched('schedule') ? r.scheduleErrors : {};
+  if (Object.keys(errors).length > 0 || Object.keys(scheduleErrors).length > 0) return { patch: null, errors, scheduleErrors };
+
+  const patch: Partial<Record<CatalogDetailField, unknown>> = {};
+  if (touched('number') && r.number !== existing.number) patch.number = r.number;
+  if (touched('schedule') && r.schedule && JSON.stringify(draftFromSchedule(r.schedule)) !== JSON.stringify(start.schedule)) {
+    patch.schedule = r.schedule;
+  }
+  if (touched('capacity') && r.capacity !== existing.capacity) patch.capacity = r.capacity;
+  if (touched('fee') && r.fee !== existing.feeCents) patch.feeCents = r.fee;
+  if (touched('memberFee') && r.memberFee !== (existing.memberFeeCents ?? null)) patch.memberFeeCents = r.memberFee;
+  if (touched('doorPrice') && r.doorPrice !== (existing.doorPriceCents ?? null)) patch.doorPriceCents = r.doorPrice;
+  return { patch: patch as RecordPatch<Offering>, errors, scheduleErrors };
+}
+
+/** What changed among those details, for the audit trail: "fee from $85.00 to $95.00; dates and times". */
+export function detailsChangeText(before: Offering, patch: RecordPatch<Offering>): string {
+  const cash = (c: number | null | undefined) => (c === null || c === undefined ? 'none' : formatCents(c));
+  const places = (n: number | null | undefined) => (n === null || n === undefined ? 'no limit' : String(n));
+  const out: string[] = [];
+  if ('number' in patch) out.push(`number from ${before.number || 'none'} to ${patch.number || 'none'}`);
+  if ('schedule' in patch) out.push('dates and times');
+  if ('capacity' in patch) out.push(`class size from ${places(before.capacity)} to ${places(patch.capacity)}`);
+  if ('feeCents' in patch) out.push(`fee from ${cash(before.feeCents)} to ${cash(patch.feeCents)}`);
+  if ('memberFeeCents' in patch) out.push(`member fee from ${cash(before.memberFeeCents)} to ${cash(patch.memberFeeCents)}`);
+  if ('doorPriceCents' in patch) out.push(`price at the door from ${cash(before.doorPriceCents)} to ${cash(patch.doorPriceCents)}`);
+  return out.join('; ');
 }

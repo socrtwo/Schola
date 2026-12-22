@@ -6,7 +6,8 @@
  *    nothing, with ordinary writes only (no administrator-only restore writes);
  *  - publicity reads email addresses and nothing else of people's contact details;
  *  - the catalog editor corrects an offering's title, text and picture
- *    through the catalog-only form's change, and is refused prices, places and dates.
+ *    through the catalog-only form's change, and is refused prices, places and dates
+ *    unless an administrator has allowed that editor to change them.
  * Skipped (with a message) when no database is configured; see ./support.ts.
  * Fictional names only.
  */
@@ -14,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 import type { SignedInUser } from '../../src/core/auth';
 import { ConflictError, PermissionError } from '../../src/core/errors';
 import type { Role } from '../../src/core/roles';
-import { catalogPatchFromDraft, draftFromOffering } from '../../src/pages/admin/offerings/formModel';
+import { catalogPatchFromDraft, detailsDraft, detailsPatchFromDraft, draftFromOffering } from '../../src/pages/admin/offerings/formModel';
 import { applyPeopleImport, planPeopleImport } from '../../src/pages/admin/people/peopleImport';
 import { SupabaseStore } from '../../src/storage/supabase/store';
 import { HAS_POSTGREST, NO_POSTGREST_MESSAGE, makeAccount, makeTestClient, sql } from './support';
@@ -123,6 +124,33 @@ if (!HAS_POSTGREST) {
       await expect(offerings.update(id, { title: 'Sneaky', status: 'cancelled' })).rejects.toBeInstanceOf(PermissionError);
       expect(sql(`select title || ' ' || fee_cents || ' ' || capacity || ' ' || status from public.offerings where id = '${id}'`))
         .toBe('Watercolor for Beginners 8500 20 published');
+    });
+
+    it('with the "Catalog prices and dates" add-on, saves those details too and is still refused the rest', async () => {
+      sql('truncate public.offerings;');
+      const id = sql(`select schola_test.make_offering('Watercolor for Beginners')`);
+      const { store } = signedIn(['catalog-editor', 'catalog-details']);
+      const offerings = store.collection('offerings');
+      const o = (await offerings.get(id))!;
+
+      const start = detailsDraft(o);
+      const { patch } = detailsPatchFromDraft({
+        ...start, number: '205', capacity: '25', fee: '95', memberFee: '80', doorPrice: '12.50',
+        schedule: { ...start.schedule, kind: 'single', date: '2030-01-08', start: '10:00', end: '12:00' },
+      }, o, await offerings.list());
+      expect(Object.keys(patch!).sort()).toEqual(['capacity', 'doorPriceCents', 'feeCents', 'memberFeeCents', 'number', 'schedule']);
+      const saved = await offerings.update(id, patch!, { expectedVersion: o.version });
+      expect(saved).toMatchObject({
+        number: '205', capacity: 25, feeCents: 9500, memberFeeCents: 8000, doorPriceCents: 1250,
+        schedule: { kind: 'single', date: '2030-01-08', start: '10:00', end: '12:00' },
+      });
+      // Read back from the database (jsonb reorders keys), an untouched form still has nothing to save.
+      expect(detailsPatchFromDraft(detailsDraft(saved), saved, []).patch).toEqual({});
+
+      for (const refused of [{ status: 'cancelled' }, { presenterFeeCents: 1 }, { otherCostCents: 1 }, { venueId: null, hostId: null, feeCents: 1, status: 'draft' }] as const) {
+        await expect(offerings.update(id, refused), JSON.stringify(refused)).rejects.toBeInstanceOf(PermissionError);
+      }
+      expect(sql(`select fee_cents || ' ' || status from public.offerings where id = '${id}'`)).toBe('9500 published');
     });
   });
 }

@@ -29,6 +29,14 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
+  /*
+   * Wide tables scroll inside their own box. Labels for screen readers
+   * (sr-only) inside them are absolutely positioned, so the box must be their
+   * containing block; otherwise they stick out and the whole page slides
+   * sideways on a phone.
+   */
+  .overflow-x-auto { position: relative; }
+
   /* iOS safe-area insets for Capacitor */
   :root {
     --sat: env(safe-area-inset-top);

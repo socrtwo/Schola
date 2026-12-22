@@ -2918,4 +2918,200 @@ insert into public.schola_role_permissions (role, permission) values
   ('executive', 'reports.view'),
   ('executive', 'reports.finance');
 
+-- ═══ 20261222000001_catalog_details.sql ════════════════════════════════════
+
+-- Schola 2 on Supabase: an administrator can let a catalog editor also change
+-- prices, dates and times, class sizes and offering numbers.
+--
+-- Off by default. It is the add-on role "catalog-details", which grants
+-- catalog.details.edit (src/core/roles.ts; the generated role table is in the
+-- next file) and counts only together with catalog.edit, the catalog editor.
+-- The two lists below are CATALOG_OFFERING_FIELDS and CATALOG_DETAIL_FIELDS in
+-- src/core/roles.ts; tests/supabase/schema.test.ts checks that they agree.
+-- Presenter pay, other costs, status, venue, host, presenters, term and the
+-- rest still need offerings.edit (the program chair).
+
+create or replace function public.schola_guard_offerings()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  f text;
+  texts boolean;
+  details boolean;
+begin
+  if not public.schola_is_end_user() or public.schola_raw_write() or public.schola_has_permission('offerings.edit') then
+    return new;
+  end if;
+  texts := public.schola_has_permission('catalog.edit');
+  details := texts and public.schola_has_permission('catalog.details.edit');
+  foreach f in array public.schola_changed_fields(to_jsonb(old), to_jsonb(new)) loop
+    if texts and f in (
+      'title', 'subtitle', 'description', 'catalog_blurb', 'image_url', 'image_attachment_id', 'image_credit',
+      'catalog_order', 'featured'
+    ) then
+      continue;
+    end if;
+    if details and f in (
+      'number', 'schedule', 'capacity', 'fee_cents', 'member_fee_cents', 'door_price_cents'
+    ) then
+      continue;
+    end if;
+    if details then
+      raise exception 'Your account may change only the catalog text, pictures, number, dates and times, class size and prices of an offering (not %). Nothing was saved.', f
+        using errcode = '42501';
+    end if;
+    raise exception 'Your account may change only the catalog text and pictures of an offering (not %). Nothing was saved.', f
+      using errcode = '42501';
+  end loop;
+  return new;
+end;
+$$;
+
+-- ═══ 20261222000002_role_permissions.sql ═══════════════════════════════════
+
+-- Schola 2 on Supabase: which role grants which permission (the whole list,
+-- replacing the one in any earlier *_role_permissions.sql file).
+--
+-- GENERATED from src/core/roles.ts by src/storage/supabase/permissionsSql.ts
+-- (run: node scripts/gen-supabase-permissions.mjs). Do not edit by hand;
+-- tests/supabase/schema.test.ts fails if this file differs from the generated text.
+-- When roles.ts changes, generate a new migration file with a later date.
+
+delete from public.schola_role_permissions;
+delete from public.schola_roles;
+
+insert into public.schola_roles (role, label, scope) values
+  ('admin', 'Administrator', null),
+  ('registrar', 'Registrar', null),
+  ('assistant-registrar', 'Assistant registrar', null),
+  ('treasurer', 'Treasurer', null),
+  ('program-chair', 'Program chair', null),
+  ('catalog-editor', 'Catalog editor', null),
+  ('catalog-details', 'Catalog prices and dates', null),
+  ('cover-editor', 'Catalog cover editor', null),
+  ('publicity', 'Publicity', null),
+  ('reports', 'Reports', null),
+  ('presenter', 'Presenter', 'own-offerings'),
+  ('door-volunteer', 'Door volunteer', null),
+  ('executive', 'Executive (read-only)', null);
+
+insert into public.schola_role_permissions (role, permission) values
+  ('admin', 'settings.manage'),
+  ('admin', 'users.manage'),
+  ('admin', 'storage.manage'),
+  ('admin', 'audit.view'),
+  ('admin', 'terms.edit'),
+  ('admin', 'offerings.view'),
+  ('admin', 'offerings.edit'),
+  ('admin', 'presenters.edit'),
+  ('admin', 'hosts.edit'),
+  ('admin', 'venues.edit'),
+  ('admin', 'people.view'),
+  ('admin', 'people.viewContact'),
+  ('admin', 'people.viewEmail'),
+  ('admin', 'people.edit'),
+  ('admin', 'people.merge'),
+  ('admin', 'people.import'),
+  ('admin', 'registrations.view'),
+  ('admin', 'registrations.enter'),
+  ('admin', 'registrations.edit'),
+  ('admin', 'payments.view'),
+  ('admin', 'payments.record'),
+  ('admin', 'batches.manage'),
+  ('admin', 'expenses.view'),
+  ('admin', 'expenses.edit'),
+  ('admin', 'rosters.view'),
+  ('admin', 'attendance.record'),
+  ('admin', 'catalog.edit'),
+  ('admin', 'catalog.details.edit'),
+  ('admin', 'catalog.cover.edit'),
+  ('admin', 'publicity.edit'),
+  ('admin', 'communications.send'),
+  ('admin', 'reports.view'),
+  ('admin', 'reports.finance'),
+  ('admin', 'reports.export'),
+  ('admin', 'data.export'),
+  ('admin', 'data.import'),
+  ('registrar', 'offerings.view'),
+  ('registrar', 'people.view'),
+  ('registrar', 'people.viewContact'),
+  ('registrar', 'people.edit'),
+  ('registrar', 'people.merge'),
+  ('registrar', 'people.import'),
+  ('registrar', 'registrations.view'),
+  ('registrar', 'registrations.enter'),
+  ('registrar', 'registrations.edit'),
+  ('registrar', 'payments.view'),
+  ('registrar', 'payments.record'),
+  ('registrar', 'rosters.view'),
+  ('registrar', 'attendance.record'),
+  ('registrar', 'communications.send'),
+  ('registrar', 'reports.view'),
+  ('registrar', 'reports.export'),
+  ('registrar', 'data.export'),
+  ('assistant-registrar', 'offerings.view'),
+  ('assistant-registrar', 'people.view'),
+  ('assistant-registrar', 'people.viewContact'),
+  ('assistant-registrar', 'people.edit'),
+  ('assistant-registrar', 'registrations.view'),
+  ('assistant-registrar', 'registrations.enter'),
+  ('assistant-registrar', 'payments.view'),
+  ('assistant-registrar', 'payments.record'),
+  ('treasurer', 'offerings.view'),
+  ('treasurer', 'people.view'),
+  ('treasurer', 'registrations.view'),
+  ('treasurer', 'payments.view'),
+  ('treasurer', 'payments.record'),
+  ('treasurer', 'batches.manage'),
+  ('treasurer', 'expenses.view'),
+  ('treasurer', 'expenses.edit'),
+  ('treasurer', 'reports.view'),
+  ('treasurer', 'reports.finance'),
+  ('treasurer', 'reports.export'),
+  ('treasurer', 'data.export'),
+  ('program-chair', 'terms.edit'),
+  ('program-chair', 'offerings.view'),
+  ('program-chair', 'offerings.edit'),
+  ('program-chair', 'presenters.edit'),
+  ('program-chair', 'hosts.edit'),
+  ('program-chair', 'venues.edit'),
+  ('program-chair', 'registrations.view'),
+  ('program-chair', 'expenses.view'),
+  ('program-chair', 'rosters.view'),
+  ('program-chair', 'reports.view'),
+  ('program-chair', 'reports.export'),
+  ('catalog-editor', 'offerings.view'),
+  ('catalog-editor', 'presenters.edit'),
+  ('catalog-editor', 'catalog.edit'),
+  ('catalog-details', 'catalog.details.edit'),
+  ('cover-editor', 'offerings.view'),
+  ('cover-editor', 'catalog.cover.edit'),
+  ('publicity', 'offerings.view'),
+  ('publicity', 'people.view'),
+  ('publicity', 'people.viewEmail'),
+  ('publicity', 'publicity.edit'),
+  ('publicity', 'communications.send'),
+  ('reports', 'offerings.view'),
+  ('reports', 'people.view'),
+  ('reports', 'registrations.view'),
+  ('reports', 'payments.view'),
+  ('reports', 'expenses.view'),
+  ('reports', 'rosters.view'),
+  ('reports', 'reports.view'),
+  ('reports', 'reports.finance'),
+  ('reports', 'reports.export'),
+  ('presenter', 'offerings.view'),
+  ('presenter', 'rosters.view'),
+  ('presenter', 'attendance.record'),
+  ('door-volunteer', 'offerings.view'),
+  ('door-volunteer', 'payments.record'),
+  ('door-volunteer', 'rosters.view'),
+  ('door-volunteer', 'attendance.record'),
+  ('executive', 'offerings.view'),
+  ('executive', 'registrations.view'),
+  ('executive', 'reports.view'),
+  ('executive', 'reports.finance');
+
 commit;

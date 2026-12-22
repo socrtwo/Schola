@@ -5,7 +5,7 @@ import { MemoryStore } from '../../src/core/memoryStore';
 import { COLLECTIONS } from '../../src/core/model';
 import { possibleDuplicate, samePerson } from '../../src/core/people';
 import { applyQuery } from '../../src/core/query';
-import { can, canSeeEmail, PERMISSIONS, ROLE_INFO, ROLES } from '../../src/core/roles';
+import { can, canSeeEmail, CATALOG_DETAIL_FIELDS, CATALOG_OFFERING_FIELDS, PERMISSIONS, ROLE_INFO, ROLES, tidyRoles } from '../../src/core/roles';
 import { runDataStoreConformance } from '../conformance/dataStore';
 
 runDataStoreConformance('MemoryStore', async () => new MemoryStore());
@@ -49,6 +49,19 @@ describe('roles', () => {
     expect(can(['catalog-editor'], 'catalog.edit')).toBe(true);
     expect(can(['catalog-editor'], 'presenters.edit')).toBe(true);
     expect(can(['catalog-editor'], 'offerings.edit')).toBe(false);
+  });
+  it('a catalog editor may change prices, dates, sizes and numbers only with the add-on an administrator ticks', () => {
+    expect(can(['catalog-editor'], 'catalog.details.edit')).toBe(false);
+    expect(can(['catalog-editor', 'catalog-details'], 'catalog.details.edit')).toBe(true);
+    expect(can(['catalog-editor', 'catalog-details'], 'offerings.edit')).toBe(false);
+    expect(ROLES.filter(r => can([r], 'catalog.details.edit'))).toEqual(['admin', 'catalog-details']);
+    expect(ROLE_INFO['catalog-details'].addOnTo).toBe('catalog-editor');
+    for (const f of CATALOG_DETAIL_FIELDS) expect(CATALOG_OFFERING_FIELDS as readonly string[]).not.toContain(f);
+  });
+  it('tidyRoles keeps table order and drops an add-on whose main role is missing', () => {
+    expect(tidyRoles(['catalog-details', 'catalog-editor', 'registrar'])).toEqual(['registrar', 'catalog-editor', 'catalog-details']);
+    expect(tidyRoles(['catalog-details', 'registrar'])).toEqual(['registrar']);
+    expect(tidyRoles(['catalog-details'])).toEqual([]);
   });
   it('permissions are the union of roles; executive is read-only', () => {
     expect(can(['publicity', 'treasurer'], 'batches.manage')).toBe(true);

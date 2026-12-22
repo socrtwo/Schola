@@ -12,7 +12,7 @@ browser can be imported from *Data & storage* or the setup wizard.
 - Offering numbers from configurable series: running numbers, year-first, department codes, or patterns such as 100–135 and 150–160.
 - Storage modes behind one contract: this device's browser (IndexedDB) and Supabase online. Moving between modes copies and verifies every record; the old place is not changed.
 - Backup files with record counts and a checksum, checked on restore; failed restores put the earlier data back.
-- Twelve staff roles with sign-in at `#/admin`; in single-device modes the sign-in is a lock and is labelled as one. Users & roles screen and an audit trail.
+- Staff roles (twelve, plus one add-on for catalog editors) with sign-in at `#/admin`; in single-device modes the sign-in is a lock and is labelled as one. Users & roles screen and an audit trail.
 - Public catalog and online registration for phones and tablets; staff entry of mail-in, phone and door registrations; printable mail-in form.
 - People with custom fields, CSV import and export, and duplicate review where merging is always a staff decision.
 - Payments and refunds with offsetting corrections, deposit batches, expenses, presenter yearly totals with W-9 flag.
@@ -21,10 +21,13 @@ browser can be imported from *Data & storage* or the setup wizard.
 - Larger-text and high-contrast settings.
 - Publicity sees people's email addresses (for the weekly email) and no other contact details, on screen, in exports and online in the database.
 - Registrars can add people from a CSV file (new permission *Add people from a CSV file*); restoring backups and loading sample data stay with administrators.
-- Catalog editors can correct an offering's title and its catalog text (subtitle, description, short catalog text, picture, picture credit, position, featured) from the Offerings screen. Prices, places, dates and the other offering details stay with the program chair for now.
+- Catalog editors can correct an offering's title and its catalog text (subtitle, description, short catalog text, picture, picture credit, position, featured) from the Offerings screen.
+- By default catalog editors cannot change prices, dates and times, class sizes or offering numbers. An administrator can allow it for each editor separately: the *Catalog prices and dates* tick-box under *Catalog editor* on Users & roles. Presenter pay, other costs, status, venue, host and presenters stay with the program chair either way. Online, the database checks the same rule, and the audit trail records the old and new prices, class size and number.
 
 ### Changed
 - Offerings grid: once a presenter fee is recorded under Expenses for an offering, it replaces the planned fee in *Presenter's remuneration* and *Profit or loss*, so the pay is counted once. Figures that need records the person may not see (expenses, or meetings and attendance) are left blank instead of being worked out without them.
+- On phones, the Offerings, Payments, Registrations and Expenses screens no longer slide sideways into empty space; only the table scrolls.
+- The Offerings screen shows “—” instead of a count of 0 under *Enrolled* to roles that may not see registrations or class lists.
 - Birth dates, accessibility needs and notes are shown and exported only to staff who may see contact details, on a single device as well as online.
 - Toolchain: Electron 45, electron-builder 26, Vite 7, React Router 7, Vitest 5.
 - When a change that touches several records stops part way, Schola now puts the records back for staff who are not administrators too (online, only administrators may write whole records back; the edited fields are changed back instead).

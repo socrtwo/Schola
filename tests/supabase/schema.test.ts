@@ -8,7 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COLLECTIONS } from '../../src/core/model';
-import { CATALOG_OFFERING_FIELDS, PERMISSIONS, ROLES, ROLE_INFO } from '../../src/core/roles';
+import { CATALOG_DETAIL_FIELDS, CATALOG_OFFERING_FIELDS, PERMISSIONS, ROLES, ROLE_INFO } from '../../src/core/roles';
 import { BASE_COLUMNS, TABLE_SPECS, type ColumnType } from '../../src/storage/supabase/fields';
 import { PERMISSIONS_MIGRATION_SUFFIX, installSql, permissionsSql } from '../../src/storage/supabase/permissionsSql';
 
@@ -81,15 +81,26 @@ describe('Supabase schema matches the field tables', () => {
     }
   });
 
-  it('the database lets catalog.edit change exactly the offering fields of CATALOG_OFFERING_FIELDS', () => {
+  it('the database lets a catalog editor change exactly CATALOG_OFFERING_FIELDS, and CATALOG_DETAIL_FIELDS only when allowed', () => {
     const fn = [...allSql.matchAll(/create or replace function public\.schola_guard_offerings\(\)[\s\S]*?\$\$;/g)].pop()![0];
-    const list = /has_permission\('catalog\.edit'\) and f in \(([\s\S]*?)\)\)/.exec(fn)![1];
-    const columns = [...list.matchAll(/'([a-z_]+)'/g)].map(m => m[1]).sort();
+    const listed = (when: string) => {
+      const lists = [...fn.matchAll(new RegExp(`if ${when} and f in \\(([\\s\\S]*?)\\) then`, 'g'))];
+      expect(lists, when).toHaveLength(1);
+      return [...lists[0][1].matchAll(/'([a-z_]+)'/g)].map(m => m[1]).sort();
+    };
+    expect(fn).toMatch(/texts := public\.schola_has_permission\('catalog\.edit'\);/);
+    expect(fn).toMatch(/details := texts and public\.schola_has_permission\('catalog\.details\.edit'\);/);
+    expect([...fn.matchAll(/f in \(/g)]).toHaveLength(2);
+
     const byField = new Map(TABLE_SPECS.offerings.columns.map(c => [c.field, c.column]));
-    expect(columns).toEqual(CATALOG_OFFERING_FIELDS.map(f => byField.get(f)).sort());
-    expect(columns).toContain('title');
-    for (const never of ['fee_cents', 'member_fee_cents', 'door_price_cents', 'presenter_fee_cents', 'capacity', 'schedule', 'number', 'status', 'venue_id', 'host_id']) {
-      expect(columns).not.toContain(never);
+    const texts = listed('texts');
+    const details = listed('details');
+    expect(texts).toEqual(CATALOG_OFFERING_FIELDS.map(f => byField.get(f)).sort());
+    expect(details).toEqual(CATALOG_DETAIL_FIELDS.map(f => byField.get(f)).sort());
+    expect(texts).toContain('title');
+    for (const column of details) expect(texts).not.toContain(column);
+    for (const never of ['presenter_fee_cents', 'other_cost_cents', 'status', 'venue_id', 'host_id', 'presenter_ids', 'term_id', 'kind', 'registration_closes', 'custom']) {
+      expect([...texts, ...details]).not.toContain(never);
     }
   });
 

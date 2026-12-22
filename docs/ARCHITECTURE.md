@@ -78,7 +78,8 @@ deleted. The same code restores a backup file (`src/core/backup.ts`).
 
 ## Roles
 
-`src/core/roles.ts` is the single permission table (12 roles). Screens hide
+`src/core/roles.ts` is the single permission table (12 roles and
+one add-on, `catalog-details`, which counts only with `catalog-editor`). Screens hide
 what the user may not do; Supabase enforces the same table in SQL generated
 from that file. In browser/file modes sign-in is a convenience lock and the
 UI says so (`AuthProvider.enforced === false`).

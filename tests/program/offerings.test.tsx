@@ -111,6 +111,44 @@ describe('The catalog editor (catalog text only)', () => {
     expect(update.mock.calls[0][2]).toEqual({ expectedVersion: seeded.painting.version });
   });
 
+  it('does not claim nobody is enrolled when the account may not see registrations', async () => {
+    await open({ roles: ['catalog-editor'] });
+    expect(cells(rowFor('Painting for Beginners'))[5]).toBe('—');
+  });
+
+  it('with the add-on, also changes the number, dates, class size and prices, and records what changed', async () => {
+    const user = userEvent.setup();
+    const { store, seeded } = await open({ roles: ['catalog-editor', 'catalog-details'] });
+    const update = vi.spyOn(store.collection('offerings'), 'update');
+    await user.click(screen.getByRole('button', { name: 'Edit the catalog entry of 101 “Birds of the Valley”' }));
+    const dialog = screen.getByRole('dialog', { name: /Catalog entry: 101/ });
+    for (const notHere of [/^Status/, /^Venue/, /^Host/, /^Term/, /Presenter’s fee/, /Other costs/]) {
+      expect(within(dialog).queryByLabelText(notHere), String(notHere)).toBeNull();
+    }
+    const retype = async (label: string, value: string) => {
+      const box = within(dialog).getByLabelText(label);
+      await user.clear(box);
+      await user.type(box, value);
+    };
+    await retype('Fee', 'abc');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(within(dialog).getByText(/That is not an amount of money/)).toBeTruthy();
+    expect(update).not.toHaveBeenCalled();
+
+    await retype('Fee', '30');
+    await retype('Number (optional)', '102');
+    await retype('Most people who can enroll (optional)', '40');
+    fireEvent.change(within(dialog).getByLabelText('Date'), { target: { value: '2026-09-17' } });
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(Object.keys(update.mock.calls[0][1]).sort()).toEqual(['capacity', 'feeCents', 'number', 'schedule']);
+    const saved = (await store.collection('offerings').get(seeded.birds.id))!;
+    expect(saved).toMatchObject({ number: '102', capacity: 40, feeCents: 3000, title: seeded.birds.title, status: seeded.birds.status });
+    expect(saved.schedule).toEqual({ ...seeded.birds.schedule, date: '2026-09-17' });
+    const [audit] = await store.collection('audit').list();
+    expect(audit.summary).toMatch(/^Edited the catalog entry of offering 102 “Birds of the Valley” \(number from 101 to 102; dates and times; class size from no limit to 40; fee from .+ to \$30\.00\)\.$/);
+  });
+
   it('is not offered to roles without catalog.edit', async () => {
     await open({ roles: ['executive'] });
     expect(screen.queryByRole('button', { name: /Edit the catalog text/ })).toBeNull();

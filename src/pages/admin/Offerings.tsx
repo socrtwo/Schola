@@ -39,6 +39,10 @@ export default function Offerings() {
   const canEdit = usePermission('offerings.edit');
   // The catalog editor: the catalog text and pictures of an offering only (CatalogTextForm).
   const canEditCatalog = usePermission('catalog.edit');
+  const canEditCatalogDetails = usePermission('catalog.details.edit');
+  // Online, the database hides enrollments from other roles, so a count of 0 would be wrong for them.
+  const seesRegistrations = usePermission('registrations.view');
+  const seesRosters = usePermission('rosters.view');
   const canExport = usePermission('reports.export');
 
   const settingsQ = useSettings();
@@ -101,7 +105,7 @@ export default function Offerings() {
     settings, terms, series: seriesQ.data, offerings: offeringsQ.data, presenters: presentersQ.data,
     hosts: hostsQ.data, venues: venuesQ.data, enrolledCount: id => enrolledBy.get(id) ?? 0,
   };
-  const enrolledKnown = !enrollmentsQ.error;
+  const enrolledKnown = !enrollmentsQ.error && (seesRegistrations || seesRosters);
   const termForNew = termValue === TERM_ALL || termValue === TERM_NONE ? (termValue === TERM_NONE ? null : defaultTermId(settings, terms)) : termValue;
 
   const remove = async (o: Offering) => {
@@ -231,7 +235,9 @@ export default function Offerings() {
                             <>
                               {canEditCatalog && (
                                 <button type="button" className="btn-ghost" onClick={() => setDialog({ kind: 'catalog', offering: o })}
-                                  aria-label={`Edit the catalog text of ${offeringLabel(o)}`}>Catalog text</button>
+                                  aria-label={`Edit the catalog ${canEditCatalogDetails ? 'entry' : 'text'} of ${offeringLabel(o)}`}>
+                                  {canEditCatalogDetails ? 'Catalog entry' : 'Catalog text'}
+                                </button>
                               )}
                               <button type="button" className="btn-ghost" onClick={() => setDialog({ kind: 'details', offering: o })}
                                 aria-label={`Details of ${offeringLabel(o)}`}>Details</button>
@@ -261,7 +267,8 @@ export default function Offerings() {
           onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === 'catalog' && (
-        <CatalogTextForm offering={dialog.offering} settings={settings} onClose={() => setDialog(null)} />
+        <CatalogTextForm offering={dialog.offering} settings={settings} offerings={offeringsQ.data}
+          enrolled={enrolledKnown ? enrolledBy.get(dialog.offering.id) ?? 0 : null} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === 'delete' && (
         <ConfirmDialog
