@@ -112,10 +112,10 @@ message that the function is not installed.
 10. Name it exactly **`admin-users`**, replace the example code with the whole
     of `supabase/functions/admin-users/index.ts`, and deploy it.
 
-The function checks for itself that the caller is a Schola administrator, so
-it is safe with Supabase's "Verify JWT" setting for the function either on
+The function checks for itself that the caller is a Schola administrator or
+information manager (who cannot add administrators), so it is safe with Supabase's "Verify JWT" setting for the function either on
 (the default) or off. If adding a staff member fails with a message about
-signing in even though you are signed in as an administrator, turn that
+signing in even though you are signed in, turn that
 setting off for `admin-users` (or deploy with `supabase functions deploy
 admin-users --no-verify-jwt`).
 
