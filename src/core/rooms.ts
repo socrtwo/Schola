@@ -15,7 +15,7 @@ export const COMMON_EQUIPMENT = ['Projector and screen', 'Microphone', 'Sound sy
 export function describeSetup(s: RoomSetup | null | undefined): string {
   if (!s) return '';
   return [
-    LAYOUT_LABELS[s.layout] ?? s.layout, s.chairs !== null && `${s.chairs} chairs`, s.tables !== null && `${s.tables} tables`, ...s.equipment, s.instructions,
+    LAYOUT_LABELS[s.layout] ?? s.layout, s.chairs !== null && `${s.chairs} ${s.chairs === 1 ? 'chair' : 'chairs'}`, s.tables !== null && `${s.tables} ${s.tables === 1 ? 'table' : 'tables'}`, ...s.equipment, s.instructions,
   ].filter(Boolean).join('; ');
 }
 

@@ -59,7 +59,8 @@ sign-in is a lock on the screens only, and Schola says so.
 
 - Calling off a class does not email anyone by itself. Schola lists whom to
   tell and copies the addresses.
-- Paying by card or PayPal on the website; the public page says how to pay.
+- Paying by card or PayPal on the website; the page shown after registering says
+  how to pay.
 - Applying for an award on the website; the committee enters applications.
 - Uploading pictures and recordings. The website shows recordings and pictures
   kept elsewhere, by their web address.

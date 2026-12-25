@@ -66,10 +66,10 @@ export default function RoomSetups() {
             <tbody className="divide-y divide-gray-200">
               {uses.map(u => (
                 <tr key={`${u.offering.id}|${u.date}`}>
-                  <td className={`${TD} whitespace-nowrap`}><strong className="block">{formatShortDate(u.date)}</strong>{time(u)}</td>
+                  <td className={TD}><strong className="block whitespace-nowrap">{formatShortDate(u.date)}</strong>{time(u)}</td>
                   <td className={TD}>{u.venueName}</td>
                   <td className={TD}>{offeringLabel(u.offering)}</td>
-                  <td className={`${TD} min-w-[12rem] ${u.setup ? '' : 'text-amber-900 font-semibold'}`}>{describeSetup(u.setup) || 'Nothing written yet'}</td>
+                  <td className={`${TD} min-w-[10rem] ${u.setup ? '' : 'text-amber-900 font-semibold'}`}>{describeSetup(u.setup) || 'Nothing written yet'}</td>
                   <td className={TD}>
                     {u.calledOff ? <strong>Called off</strong> : u.setup && SETUP_STATUS_LABELS[u.setup.status]}
                     {u.setup?.readyBy && !u.calledOff && <span className="block">Ready by {formatTime(u.setup.readyBy)}</span>}

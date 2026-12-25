@@ -110,11 +110,11 @@ export default function Bookings() {
                       <tr key={b.id}>
                         <td className={TD}>
                           <span className="font-semibold whitespace-nowrap">{bookingDateText(b)}</span>
-                          {time(b) && <span className="block whitespace-nowrap">{time(b)}</span>}
+                          {time(b) && <span className="block">{time(b)}</span>}
                           {venueName(b) && <span className="block">{venueName(b)}</span>}
                           {others.length > 0 && <span className="block text-amber-900 font-semibold">Also that day: {others.map(o => o.label).join('; ')}</span>}
                         </td>
-                        <td className={`${TD} min-w-[14rem]`}>
+                        <td className={`${TD} min-w-[12rem]`}>
                           <span className="font-semibold">{b.title}</span>
                           <span className="block">{b.presenterName}</span>
                           <span className="block text-gray-700">Booked by {b.bookedByName}</span>
@@ -127,7 +127,7 @@ export default function Bookings() {
                           <span className={`badge text-sm border ${BADGE[b.status]}`}>{BOOKING_STATUS_LABELS[b.status]}</span>
                           {b.decisionNote && b.status !== 'proposed' && <span className="block mt-1">{b.decisionNote}</span>}
                         </td>
-                        <td className={`${TD} min-w-[16rem]`}>
+                        <td className={`${TD} min-w-[14rem]`}>
                           {missing.length > 0 && <p className="mb-2">Still needed: {missing.join(', ')}.</p>}
                           <div className="flex flex-wrap gap-2">
                             {mayDecide && b.status === 'proposed' && missing.length === 0 && (
