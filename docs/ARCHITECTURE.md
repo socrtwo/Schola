@@ -78,11 +78,37 @@ deleted. The same code restores a backup file (`src/core/backup.ts`).
 
 ## Roles
 
-`src/core/roles.ts` is the single permission table (12 roles and
-one add-on, `catalog-details`, which counts only with `catalog-editor`). Screens hide
+`src/core/roles.ts` is the single permission table (18 roles and
+one add-on, `catalog-details`, which counts only with `catalog-editor`; which role
+suits which job is in [JOB-ROLES.md](JOB-ROLES.md)). `accountChangeProblem()` keeps
+someone who manages accounts without being an administrator from becoming one or
+changing one; the screens, the device lock, the database and the `admin-users`
+function all check it. Screens hide
 what the user may not do; Supabase enforces the same table in SQL generated
 from that file. In browser/file modes sign-in is a convenience lock and the
 UI says so (`AuthProvider.enforced === false`).
+
+## The council's work and the website
+
+| Rules (`src/core/`) | Screens |
+|---|---|
+| `bookings.ts`: proposed → tentative → accepted, what is still missing, clashes | Booking grid |
+| `rooms.ts`: what a room needs at each meeting | Room setups |
+| `finance.ts`: funds, accounts by way of paying, transfers, budget, the council's report | Treasurer's report, Thank donors, Expenses |
+| `announcements.ts`: texts to read aloud | Mealtime announcements |
+| `site.ts`: public pages, officers, directions, recordings, awards, what is called off | Website and the public pages |
+| `access.ts`: the council's approval of each account | Approve access |
+| `lists.ts`: small ordered lists kept in the settings, saved with conflict checks | Website, Treasurer's report |
+
+- `toPublicSite()` decides what visitors see. In Supabase the function `public_site()`
+  gives the same (`tests/supabase/transfer-db.test.ts` compares the two): only published
+  pages, positions and videos, and never notes, unpublished names or who called a class off.
+- A class called off is a `sessions` row with `held: false` and a reason; the website,
+  the announcements and the weekly email read it from there.
+- An overpayment given to the school is two `payments` rows that cancel out (less on the
+  registration, a donation of the same amount), so the money received does not change.
+- A role that the server does not show single payments (`executive`, for example) sees no
+  sums, instead of sums of nothing; it reads the reports filed under Council records.
 
 ## Accessibility (students and volunteers are older adults)
 
@@ -93,7 +119,9 @@ UI says so (`AuthProvider.enforced === false`).
 
 ## Addresses
 
-`#/` public offerings, `#/register` online registration, `#/signin`,
+`#/` the school's welcome page (or the offerings, when it has none), `#/classes`
+public offerings, `#/register` online registration, `#/page/…`, `#/who-we-are`,
+`#/directions`, `#/recordings` and `#/awards` the school's website, `#/signin`,
 `#/setup`, and the editors' screens under `#/admin/…` (see `src/app/routes.tsx`).
 
 ## Tests

@@ -102,6 +102,22 @@ describe('Snow and emergencies', () => {
     for (const [x, o] of [[p, a], [q, a], [p, b]] as const) await s.collection('enrollments').insert({ personId: x.id, offeringId: o.id, registrationId: null, status: 'enrolled', priceCents: 0, waitlistPosition: null, custom: {} } as never);
   };
 
+  it('goes to the next day with classes when nothing is planned', async () => {
+    const later = addDays(today, 40);
+    const next = async (s: DataStore) => { await s.collection('offerings').insert(offering({ title: 'Harp', schedule: single(later) })); };
+    await renderWithSchool(<CallOff />, { roles: ['president'], seed: next });
+    await press(/^Go to the next day with classes/);
+    expect(await screen.findByLabelText(/Harp/)).toBeInTheDocument();
+    cleanup();
+    await renderWithSchool(<RoomSetups />, { roles: ['room-setup'], seed: next });
+    await press(/^Go to the next meetings/);
+    expect(await screen.findByRole('button', { name: named('Write down the setup for Harp') })).toBeInTheDocument();
+    cleanup();
+    await renderWithSchool(<CallOff />, { roles: ['president'] });
+    expect(await screen.findByText(/^Nothing is planned for/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Go to the next/ })).toBeNull();
+  });
+
   it('calls off the day’s classes together, lists whom to tell, and calls one back on', async () => {
     const { store } = await renderWithSchool(<CallOff />, { roles: ['president'], seed });
     await user.click(await screen.findByLabelText('All of them'));

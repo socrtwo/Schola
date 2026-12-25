@@ -4,7 +4,7 @@ import { Armchair, Printer } from 'lucide-react';
 import type { Offering, RoomLayout, RoomSetup } from '../../core/model';
 import { usePermission, useQuery, useSettings } from '../../core/react';
 import { COMMON_EQUIPMENT, LAYOUT_LABELS, SETUP_STATUS_LABELS, describeSetup, roomUses } from '../../core/rooms';
-import { addDays, formatShortDate, formatTime } from '../../core/schedule';
+import { addDays, formatShortDate, formatTime, nextMeetingDay } from '../../core/schedule';
 import { isISODate, localISODate } from '../../core/text';
 import { CheckboxField, EmptyState, Notice, PageHeader, SelectField, TextAreaField, TextField } from '../../ui';
 import { FormShell } from '../shared/forms/FormShell';
@@ -37,6 +37,7 @@ export default function RoomSetups() {
     formatShortDate(u.date), time(u), u.venueName, offeringLabel(u.offering), describeSetup(u.setup) || 'Nothing written yet',
     u.setup?.readyBy ? formatTime(u.setup.readyBy) : '', u.calledOff ? 'CALLED OFF' : u.setup ? SETUP_STATUS_LABELS[u.setup.status] : '',
   ];
+  const next = valid && all.length === 0 ? nextMeetingDay(offerings.data, to) : null;
   const error = offerings.error ?? venues.error ?? sessions.error;
 
   return (
@@ -52,17 +53,27 @@ export default function RoomSetups() {
         <CheckboxField label="Only what is not confirmed" checked={onlyOpen} onChange={e => setOnlyOpen(e.target.checked)} />
       </div>
       {offerings.loading ? <p role="status">Loading…</p> : uses.length === 0 ? (
-        <EmptyState icon={<Armchair className="w-10 h-10" />} title="No meetings to prepare in these days">Choose other dates to see more.</EmptyState>
+        <EmptyState icon={<Armchair className="w-10 h-10" />} title="No meetings to prepare in these days"
+          action={next && <button type="button" className="btn-secondary" onClick={() => { setFrom(next); setTo(addDays(next, 27)); }}>Go to the next meetings, from {formatShortDate(next)}</button>}>
+          Choose other dates to see more.
+        </EmptyState>
       ) : (
         <TableCard id="room-setups" title={title} description="A setup applies to every meeting of that offering."
           actions={<ExportButton onClick={() => exportCsv(`room-setups-${from}-to-${to}`, [heads, ...uses.map(u => [u.date, ...cells(u).slice(1)])])} />}>
           <table className="min-w-full">
             <caption className="sr-only">{title}</caption>
-            <thead className="bg-gray-50"><tr>{heads.map(h => <th key={h} scope="col" className={TH}>{h}</th>)}{canEdit && <th scope="col"><span className="sr-only">Actions</span></th>}</tr></thead>
+            <thead className="bg-gray-50"><tr>{['When', 'Room', 'For', 'Setup', 'Status'].map(h => <th key={h} scope="col" className={TH}>{h}</th>)}{canEdit && <th scope="col"><span className="sr-only">Actions</span></th>}</tr></thead>
             <tbody className="divide-y divide-gray-200">
               {uses.map(u => (
                 <tr key={`${u.offering.id}|${u.date}`}>
-                  {cells(u).map((c, i) => <td key={heads[i]} className={`${TD} ${i === 4 ? 'min-w-[14rem]' : ''} ${i === 4 && !u.setup ? 'text-amber-900 font-semibold' : ''}`}>{c}</td>)}
+                  <td className={`${TD} whitespace-nowrap`}><strong className="block">{formatShortDate(u.date)}</strong>{time(u)}</td>
+                  <td className={TD}>{u.venueName}</td>
+                  <td className={TD}>{offeringLabel(u.offering)}</td>
+                  <td className={`${TD} min-w-[12rem] ${u.setup ? '' : 'text-amber-900 font-semibold'}`}>{describeSetup(u.setup) || 'Nothing written yet'}</td>
+                  <td className={TD}>
+                    {u.calledOff ? <strong>Called off</strong> : u.setup && SETUP_STATUS_LABELS[u.setup.status]}
+                    {u.setup?.readyBy && !u.calledOff && <span className="block">Ready by {formatTime(u.setup.readyBy)}</span>}
+                  </td>
                   {canEdit && <td className={TD}><button type="button" className="btn-secondary" onClick={() => setEditing(u.offering)}>{u.setup ? 'Change' : 'Write down'}<span className="sr-only"> the setup for {u.offering.title}</span></button></td>}
                 </tr>
               ))}

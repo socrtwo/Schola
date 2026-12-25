@@ -19,6 +19,7 @@ import { DEFAULT_OFFERING_KINDS } from '../core/defaults';
 import { DomainError } from '../core/errors';
 import { stableId } from '../core/ids';
 import { sha256Hex } from '../core/sha256';
+import { HOME_SLUG } from '../core/site';
 import type {
   AuditEntry, Cents, DepositBatch, Enrollment, Expense, Host, ID, ISODate, Message, NumberingSeries, Offering,
   OfferingKind, Payment, PaymentMethod, Person, Presenter, Registration, RegistrationSource, Schedule,
@@ -698,7 +699,7 @@ export async function loadDemoData(
         offeringKinds: mergeKinds(existing.offeringKinds, demoSettings.offeringKinds),
         categories: mergeCategories(existing.categories, demoSettings.categories),
         // The school's own website, officers, funds and awards program stay as they are.
-        ...(existing.sitePages?.length ? {} : { sitePages: demoSettings.sitePages }),
+        ...(existing.sitePages?.length ? {} : { sitePages: demoSettings.sitePages?.map(p => (p.slug === HOME_SLUG && existing.org.name.trim() ? { ...p, title: `Welcome to ${existing.org.shortName?.trim() || existing.org.name.trim()}` } : p)) }),
         ...(existing.positions?.length ? {} : { positions: demoSettings.positions }),
         ...(existing.finance ? {} : { finance: demoSettings.finance }),
         ...(existing.awardsProgram ? {} : { awardsProgram: demoSettings.awardsProgram }),

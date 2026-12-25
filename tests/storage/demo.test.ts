@@ -288,6 +288,14 @@ describe('loadDemoData', () => {
     expect(s.awardsProgram!.published).toBe(true);
   });
 
+  it('welcomes visitors under the name the school gave itself', async () => {
+    const store = new MemoryStore();
+    await store.collection('settings').putMany([{ ...defaultSettings(), org: { name: 'Example Lifelong Learning' } }]);
+    await loadDemoData(store, { today: TODAY });
+    const s = (await store.collection('settings').get(SETTINGS_ID))!;
+    expect(s.sitePages!.find(p => p.slug === 'home')!.title).toBe('Welcome to Example Lifelong Learning');
+  });
+
   it('writes the demonstration settings when there are none', async () => {
     const store = new MemoryStore();
     await loadDemoData(store, { today: TODAY });

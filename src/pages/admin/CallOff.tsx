@@ -7,7 +7,7 @@ import { CloudSnow, Copy } from 'lucide-react';
 import type { ID, SessionLog } from '../../core/model';
 import { personName } from '../../core/people';
 import { useAuth, usePermission, useQuery, useStore } from '../../core/react';
-import { addDays, formatShortDate, formatTime } from '../../core/schedule';
+import { addDays, formatShortDate, formatTime, nextMeetingDay } from '../../core/schedule';
 import { meetingsOn } from '../../core/site';
 import { formatPhone, isISODate, localISODate } from '../../core/text';
 import { CheckboxField, ConfirmDialog, EmptyState, Notice, PageHeader, TextField, useSave, useToast } from '../../ui';
@@ -29,6 +29,7 @@ export default function CallOff() {
 
   const real = isISODate(date);
   const meetings = real ? meetingsOn(offerings.data, date) : [];
+  const next = real && meetings.length === 0 ? nextMeetingDay(offerings.data, date) : null;
   const offNow = new Map(sessions.data.filter(s => s.date === date).map(s => [s.offeringId, s]));
   const stillOn = meetings.filter(o => !offNow.has(o.id));
   const chosen = stillOn.filter(o => picked.includes(o.id));
@@ -49,7 +50,8 @@ export default function CallOff() {
           <button type="button" className="btn-secondary" onClick={() => { setDate(addDays(today, 1)); setPicked([]); }}>Tomorrow</button>
         </div>
         {offerings.loading || sessions.loading ? <p role="status">Loading…</p> : meetings.length === 0 ? (
-          <EmptyState icon={<CloudSnow className="w-10 h-10" />} title={`Nothing is planned for ${real ? formatShortDate(date) : 'that day'}`} />
+          <EmptyState icon={<CloudSnow className="w-10 h-10" />} title={`Nothing is planned for ${real ? formatShortDate(date) : 'that day'}`}
+            action={next && <button type="button" className="btn-secondary" onClick={() => { setDate(next); setPicked([]); }}>Go to the next day with classes, {formatShortDate(next)}</button>} />
         ) : (
           <>
             <fieldset>

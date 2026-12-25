@@ -38,7 +38,8 @@ function css(size: string, margin: string): string {
 
 /** Render once next to a printable document. `size` is a CSS page size, e.g. "letter landscape". */
 export function PrintStyles({ size, margin = '0.5in' }: { size: string; margin?: string }) {
-  return <style>{css(size, margin)}</style>;
+  // `hidden` keeps it out of the page's spacing, which would push the title down; the styles still apply.
+  return <style hidden>{css(size, margin)}</style>;
 }
 
 /** Opens the print window. False when this device would not start printing from a button. */

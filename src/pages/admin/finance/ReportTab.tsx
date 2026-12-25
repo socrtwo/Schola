@@ -117,15 +117,15 @@ export function ReportTab({ rules, payments, expenses, orgName }: {
             <TableCard key={f.fund.key} id={`fund-${f.fund.key}`} title={f.fund.label} description={period}>
               <table className="min-w-full">
                 <caption className="sr-only">{f.fund.label}, {period}</caption>
-                <thead className="bg-gray-50"><tr><th scope="col" className={TH}>Line</th><th scope="col" className={TH_NUM}>Entries</th><th scope="col" className={TH_NUM}>Amount</th></tr></thead>
+                <thead className="bg-gray-50"><tr><th scope="col" className={TH}>Line</th><th scope="col" className={`${TH_NUM} hidden sm:table-cell`}>Entries</th><th scope="col" className={TH_NUM}>Amount</th></tr></thead>
                 <tbody className="divide-y divide-gray-200">
-                  {f.income.map(l => <tr key={l.kind}><td className={TD}>{incomeLabel(l.kind)}</td><td className={TD_NUM}>{l.count}</td><td className={TD_NUM}>{formatCents(l.cents)}</td></tr>)}
-                  <tr className="font-semibold bg-gray-50"><td className={TD}>Total in</td><td /><td className={TD_NUM}>{formatCents(f.incomeCents)}</td></tr>
-                  {f.expenses.map(l => <tr key={l.kind}><td className={TD}>{expenseLabel(l.kind)}</td><td className={TD_NUM}>{l.count}</td><td className={TD_NUM}>{formatCents(-l.cents)}</td></tr>)}
-                  <tr className="font-semibold bg-gray-50"><td className={TD}>Total out</td><td /><td className={TD_NUM}>{formatCents(-f.expenseCents)}</td></tr>
-                  {f.transfersCents !== 0 && <tr><td className={TD}>Moved from and to other funds</td><td /><td className={TD_NUM}>{formatCents(f.transfersCents)}</td></tr>}
-                  <tr className="font-bold"><td className={TD}>Difference</td><td /><td className={TD_NUM}>{formatCents(f.netCents)}</td></tr>
-                  <tr className="font-bold"><td className={TD}>In the fund at the end</td><td /><td className={TD_NUM}>{f.balanceCents === null ? <span className="font-normal">No opening balance entered</span> : formatCents(f.balanceCents)}</td></tr>
+                  {f.income.map(l => <tr key={l.kind}><td className={TD}>{incomeLabel(l.kind)}</td><td className={`${TD_NUM} hidden sm:table-cell`}>{l.count}</td><td className={TD_NUM}>{formatCents(l.cents)}</td></tr>)}
+                  <tr className="font-semibold bg-gray-50"><td className={TD}>Total in</td><td className="hidden sm:table-cell" /><td className={TD_NUM}>{formatCents(f.incomeCents)}</td></tr>
+                  {f.expenses.map(l => <tr key={l.kind}><td className={TD}>{expenseLabel(l.kind)}</td><td className={`${TD_NUM} hidden sm:table-cell`}>{l.count}</td><td className={TD_NUM}>{formatCents(-l.cents)}</td></tr>)}
+                  <tr className="font-semibold bg-gray-50"><td className={TD}>Total out</td><td className="hidden sm:table-cell" /><td className={TD_NUM}>{formatCents(-f.expenseCents)}</td></tr>
+                  {f.transfersCents !== 0 && <tr><td className={TD}>Moved from and to other funds</td><td className="hidden sm:table-cell" /><td className={TD_NUM}>{formatCents(f.transfersCents)}</td></tr>}
+                  <tr className="font-bold"><td className={TD}>Difference</td><td className="hidden sm:table-cell" /><td className={TD_NUM}>{formatCents(f.netCents)}</td></tr>
+                  <tr className="font-bold"><td className={TD}>In the fund at the end</td><td className="hidden sm:table-cell" /><td className={TD_NUM}>{f.balanceCents === null ? <span className="font-normal">No opening balance entered</span> : formatCents(f.balanceCents)}</td></tr>
                 </tbody>
               </table>
             </TableCard>
