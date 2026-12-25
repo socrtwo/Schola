@@ -20,6 +20,7 @@ import { applyQuery } from '../../core/query';
 import type {
   BlobStore, Collection, DataStore, Query, StoreCapabilities, StoreHealth, WriteOptions,
 } from '../../core/store';
+import { OUTDATED_MESSAGE, SCHEMA_VERSION } from './schemaVersion';
 import { ERROR_KEY, NOT_INSTALLED_MESSAGE, fromThrown, toScholaError, type ErrorContext, type SupabaseErrorLike } from './errors';
 import { TABLE_SPECS, selectList, type TableSpec } from './fields';
 import { patchToRow, recordToRow, rowToRecord, validId, type Row } from './mapping';
@@ -372,6 +373,9 @@ export class SupabaseStore implements DataStore {
       }
       const s = (res.data ?? {}) as { installed?: boolean; schemaVersion?: number };
       if (!s.installed) return { ok: false, detail: NOT_INSTALLED_MESSAGE };
+      if ((s.schemaVersion ?? 0) < SCHEMA_VERSION) {
+        return { ok: false, detail: OUTDATED_MESSAGE };
+      }
       return { ok: true, detail: 'Connected to the Supabase project. The database checks every request against the signed-in person\'s roles.' };
     } catch (err) {
       return { ok: false, detail: fromThrown(err, { action: 'read' }).message };

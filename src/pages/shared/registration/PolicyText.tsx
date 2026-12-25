@@ -5,8 +5,18 @@
  * typed into a policy can run in the page.
  */
 import { Fragment, type ReactNode } from 'react';
+import { safeWebAddress } from '../../../core/site';
 
-function inline(text: string): ReactNode[] {
+/** Complete web addresses as links; the punctuation after one is not part of it. */
+function withLinks(text: string): ReactNode[] {
+  return text.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]])/).map((part, i) => {
+    const url = i % 2 ? safeWebAddress(part) : null;
+    return url ? <a key={i} href={url} target="_blank" rel="noopener noreferrer" className="text-blue-800 underline font-semibold break-words">{part}</a> : part;
+  });
+}
+
+function inline(text: string, links = false): ReactNode[] {
+  if (links) return withLinks(text).map((part, i) => (typeof part === 'string' ? <Fragment key={i}>{inline(part)}</Fragment> : part));
   const out: ReactNode[] = [];
   const re = /(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/g;
   let last = 0;
@@ -54,15 +64,18 @@ export function parseBlocks(body: string): Block[] {
   return blocks;
 }
 
-export function PolicyText({ body, className = '' }: { body: string; className?: string }) {
+/** `page`: the text is a page of its own, so headings are real headings and web addresses are links. */
+export function PolicyText({ body, className = '', page = false }: { body: string; className?: string; page?: boolean }) {
+  const write = (t: string) => inline(t, page);
   return (
-    <div className={`space-y-2 ${className}`}>
+    <div className={`${page ? 'space-y-4' : 'space-y-2'} ${className}`}>
       {parseBlocks(body).map((b, i) => {
         switch (b.kind) {
-          case 'h': return <p key={i} className="font-bold">{inline(b.text)}</p>;
-          case 'ul': return <ul key={i} className="list-disc pl-6 space-y-1">{b.items.map((t, j) => <li key={j}>{inline(t)}</li>)}</ul>;
-          case 'ol': return <ol key={i} className="list-decimal pl-6 space-y-1">{b.items.map((t, j) => <li key={j}>{inline(t)}</li>)}</ol>;
-          default: return <p key={i}>{inline(b.text).map((n, j) => <Fragment key={j}>{n}</Fragment>)}</p>;
+          case 'h': return !page ? <p key={i} className="font-bold">{write(b.text)}</p>
+            : b.level === 1 ? <h2 key={i} className="text-2xl font-bold pt-2">{write(b.text)}</h2> : <h3 key={i} className="text-xl font-bold pt-1">{write(b.text)}</h3>;
+          case 'ul': return <ul key={i} className="list-disc pl-6 space-y-1">{b.items.map((t, j) => <li key={j}>{write(t)}</li>)}</ul>;
+          case 'ol': return <ol key={i} className="list-decimal pl-6 space-y-1">{b.items.map((t, j) => <li key={j}>{write(t)}</li>)}</ol>;
+          default: return <p key={i}>{write(b.text).map((n, j) => <Fragment key={j}>{n}</Fragment>)}</p>;
         }
       })}
     </div>

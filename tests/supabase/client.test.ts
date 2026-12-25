@@ -156,7 +156,7 @@ describe('Supabase connector', () => {
 
   it('reports success, missing tables, a wrong key, a paused project and a wrong address', async () => {
     const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
-    fakeServer(() => json(200, { installed: true, schemaVersion: 1, hasSettings: false, hasAdmin: false }));
+    fakeServer(() => json(200, { installed: true, schemaVersion: 2, hasSettings: false, hasAdmin: false }));
     expect(await testSupabaseConnection(config())).toMatchObject({ ok: true, message: expect.stringContaining('first administrator') });
     fakeServer(() => json(404, { code: 'PGRST202', message: 'Could not find the function public.schola_status' }));
     expect(await testSupabaseConnection(config())).toEqual({ ok: false, message: NOT_INSTALLED_MESSAGE });

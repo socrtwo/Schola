@@ -141,6 +141,7 @@ describe('PublicCatalog', () => {
         schoolInfo: () => (fail ? Promise.reject(new DomainError('down', 'Server is down')) : real.schoolInfo()),
         listOfferings: () => real.listOfferings(),
         submit: i => real.submit(i),
+        site: () => real.site(),
       };
     };
     await renderWithSchool(<PublicCatalog />, { roles: null, seed, publicApi: flaky });

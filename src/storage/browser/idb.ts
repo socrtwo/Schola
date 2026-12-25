@@ -9,7 +9,12 @@ import { StorageError } from '../../core/errors';
 import { COLLECTIONS } from '../../core/model';
 
 export const DEFAULT_DB_NAME = 'schola2';
-export const DB_VERSION = 1;
+/**
+ * Goes up whenever COLLECTIONS grows, so that devices with an older database
+ * get the new object stores (openDatabase adds what is missing, keeping the
+ * rest). 2: bookings, documents, awards, videos.
+ */
+export const DB_VERSION = 2;
 /** Object store holding attachment bytes (BlobStore); keys are blob keys. */
 export const BLOB_STORE = 'blobs';
 

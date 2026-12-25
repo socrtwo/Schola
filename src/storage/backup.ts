@@ -72,6 +72,10 @@ export const COLLECTION_LABELS: Record<CollectionName, string> = {
   expenses: 'expenses',
   sessions: 'meeting records',
   attendance: 'attendance marks',
+  bookings: 'bookings',
+  documents: 'council records',
+  awards: 'award applications',
+  videos: 'recordings',
   messages: 'messages',
   audit: 'audit trail entries',
 };

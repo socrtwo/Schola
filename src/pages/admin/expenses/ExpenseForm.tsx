@@ -3,7 +3,8 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { ConflictError } from '../../../core/errors';
 import type { Expense, ExpenseKind, Offering, PaymentMethod, Presenter, Term } from '../../../core/model';
 import { centsToDecimal, formatCents, parseMoney } from '../../../core/money';
-import { useAction, useAuth, useStore } from '../../../core/react';
+import { financeRules } from '../../../core/finance';
+import { useAction, useAuth, useSettings, useStore } from '../../../core/react';
 import { isISODate, localISODate } from '../../../core/text';
 import { Modal, MoneyField, Notice, SelectField, TextAreaField, TextField, useToast } from '../../../ui';
 import { useFocusFirstInvalid } from '../people/shared';
@@ -38,6 +39,10 @@ export function ExpenseForm({ expense, offerings, presenters, terms, onClose, on
   const [method, setMethod] = useState<string>(expense?.method ?? '');
   const [checkNumber, setCheckNumber] = useState(expense?.checkNumber ?? '');
   const [notes, setNotes] = useState(expense?.notes ?? '');
+  const [fund, setFund] = useState(expense?.fund ?? '');
+  const [voucherDate, setVoucherDate] = useState(expense?.voucherDate ?? '');
+  const [voucherNumber, setVoucherNumber] = useState(expense?.voucherNumber ?? '');
+  const rules = financeRules(useSettings().data);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
@@ -77,6 +82,8 @@ export function ExpenseForm({ expense, offerings, presenters, terms, onClose, on
     else if (cents <= 0) e.amount = 'Enter an amount greater than zero.';
     if (paidOn && !isISODate(paidOn)) e.paidOn = 'Enter a real date, or leave it blank if not paid yet.';
     else if (paidOn && paidOn > localISODate()) e.paidOn = 'The paid date cannot be in the future. Leave it blank until it is paid.';
+    if (voucherDate && !isISODate(voucherDate)) e.voucherDate = 'Enter a real date, or leave it blank.';
+    else if (rules.requireVoucher && paidOn && !base?.paidOn && !voucherDate) e.voucherDate = 'Enter the date of the invoice or voucher before marking this as paid.';
     if (method === 'check' && paidOn && !checkNumber.trim()) e.checkNumber = 'Enter the number of the check written.';
     setErrors(e);
     if (Object.keys(e).length > 0 || cents === null) { focusFirstInvalid(); return; }
@@ -92,8 +99,14 @@ export function ExpenseForm({ expense, offerings, presenters, terms, onClose, on
       method: paidOn && method ? (method as PaymentMethod) : null,
       checkNumber: paidOn && method === 'check' ? checkNumber.trim() : '',
       notes: notes.trim(),
+      voucherDate: voucherDate || null,
+      voucherNumber: voucherNumber.trim() || undefined,
+      fund: fund || undefined,
     };
     if (!base) {
+      if (!input.voucherDate) delete input.voucherDate;
+      if (!input.voucherNumber) delete input.voucherNumber;
+      if (!input.fund) delete input.fund;
       if (!input.checkNumber) delete input.checkNumber;
       if (!input.notes) delete input.notes;
     }
@@ -126,6 +139,7 @@ export function ExpenseForm({ expense, offerings, presenters, terms, onClose, on
     setOfferingId(x.offeringId ?? ''); setPresenterId(x.presenterId ?? ''); setTermId(x.termId ?? ''); setKind(x.kind);
     setPayee(x.payee); setAmount(centsToDecimal(x.amountCents)); setPaidOn(x.paidOn ?? ''); setMethod(x.method ?? '');
     setCheckNumber(x.checkNumber ?? ''); setNotes(x.notes ?? '');
+    setFund(x.fund ?? ''); setVoucherDate(x.voucherDate ?? ''); setVoucherNumber(x.voucherNumber ?? '');
     setConflict(false); setFailure(null); setErrors({});
   };
 
@@ -187,6 +201,14 @@ export function ExpenseForm({ expense, offerings, presenters, terms, onClose, on
             <option value="">No term</option>
             {terms.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
           </SelectField>
+          {(rules.funds.length > 1 || fund) && (
+            <SelectField label="Fund" value={fund} onChange={e => setFund(e.target.value)}>
+              <option value="">The usual one ({rules.funds[0].label})</option>
+              {rules.funds.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
+            </SelectField>
+          )}
+          <TextField label="Date of the invoice or voucher" type="date" optional={!rules.requireVoucher || !paidOn} value={voucherDate} onChange={e => { setVoucherDate(e.target.value); clear('voucherDate'); }} error={errors.voucherDate} />
+          <TextField label="Invoice or voucher number" optional value={voucherNumber} onChange={e => setVoucherNumber(e.target.value)} autoComplete="off" />
           <TextField label="Date paid" type="date" optional help="Leave blank until it is paid." value={paidOn} onChange={e => { setPaidOn(e.target.value); clear('paidOn'); }} error={errors.paidOn} />
           {paidOn && (
             <SelectField label="How it was paid" optional value={method} onChange={e => setMethod(e.target.value)}>

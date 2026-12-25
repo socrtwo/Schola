@@ -44,6 +44,7 @@ import type {
   OfferingOutcome, PublicOffering, PublicRegistrationApi, PublicRegistrationInput,
   PublicRegistrationResult, PublicSchoolInfo,
 } from './publicRegistration';
+import { toPublicSite } from './site';
 import type { DataStore } from './store';
 import { isISODate, isValidEmail, localISODate, normalizeName, phoneDigits } from './text';
 
@@ -958,6 +959,17 @@ export function createLocalPublicApi(store: DataStore, opts: { today?: () => ISO
           || compareOfferingNumbers(a.o.number, b.o.number)
           || a.o.title.localeCompare(b.o.title))
         .map(({ p }) => p);
+    },
+    async site() {
+      const settings = await loadSettings();
+      const [terms, venues, videos, offerings, sessions] = await Promise.all([
+        store.collection('terms').list(),
+        store.collection('venues').list(),
+        store.collection('videos').list({ where: { published: true } }),
+        store.collection('offerings').list({ where: { status: 'published' } }),
+        store.collection('sessions').list({ where: { held: false } }),
+      ]);
+      return toPublicSite({ settings, terms, venues, videos, offerings, sessions, today: today() });
     },
     async submit(input) {
       const r = await submitRegistration(store, publicInput(input), { source: 'online', enteredBy: null, today: today() });

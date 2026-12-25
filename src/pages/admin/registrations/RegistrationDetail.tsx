@@ -14,8 +14,9 @@ import {
   cancelEnrollment, cancelRegistration, promoteFromWaitlist, spotsLeft, updateRegistration, type ConfirmationChannel,
 } from '../../../core/registration';
 import { describeSchedule } from '../../../core/schedule';
-import { formatDate, formatPhone } from '../../../core/text';
+import { formatDate, formatPhone, localISODate } from '../../../core/text';
 import { ConfirmDialog, Notice, TextAreaField, useToast } from '../../../ui';
+import { giveOverpayment } from '../payments/recordPayment';
 import { howToPay, priceText, staffErrorMessage } from '../../shared/registration/text';
 import { enrollmentStatus, formatMoment, SOURCE_LABEL, STATUS_LABEL, STATUS_TONE } from './labels';
 
@@ -57,6 +58,8 @@ export function RegistrationDetail({ registration: reg, person, allEnrollments, 
   const [cancelAll, setCancelAll] = useState(false);
   const [offers, setOffers] = useState<Offer[]>([]);
   const [busy, setBusy] = useState(false);
+  const [giving, setGiving] = useState(false);
+  const canRecordPayments = usePermission('payments.record');
 
   // Opening another registration starts its notes box afresh.
   useEffect(() => { setNotes(reg.notes ?? ''); setNotesError(null); }, [reg.id]);
@@ -231,6 +234,18 @@ export function RegistrationDetail({ registration: reg, person, allEnrollments, 
               </div>
             )}
           </dl>
+          {balance !== null && balance < 0 && canRecordPayments && (
+            <p className="flex flex-wrap items-center gap-2">
+              <button type="button" className="btn-secondary" disabled={busy} onClick={() => setGiving(true)}>They give it to the school</button>
+              <span className="text-base">Otherwise record a refund on the Payments screen.</span>
+            </p>
+          )}
+          {giving && balance !== null && balance < 0 && (
+            <ConfirmDialog title={`Book ${formatCents(-balance)} as a donation?`} confirmLabel="Yes, it is a donation" cancelLabel="No, go back" onCancel={() => setGiving(false)}
+              onConfirm={async () => { if ((await run(() => giveOverpayment(store, user, reg.id, -balance, localISODate()), 'Booked as a donation. The registration is now paid in full.')).ok) setGiving(false); }}>
+              <p>Do this only if {person ? personName(person) : 'the person'} agreed. No money moves: it is taken off this registration and counted as a gift.</p>
+            </ConfirmDialog>
+          )}
           {payments && payments.length > 0 && (
             <ul className="text-base list-disc pl-6">
               {payments.map(p => (

@@ -6,15 +6,16 @@
 import { can, type Role } from '../core/roles';
 import { ADMIN_ROUTES, type AdminRoute, type NavGroup } from './routes';
 
-export const NAV_GROUPS: readonly NavGroup[] = ['Program', 'Registration', 'Money', 'Publicity', 'Reports', 'Administration'];
+export const NAV_GROUPS: readonly NavGroup[] = ['Program', 'Registration', 'Money', 'Publicity', 'Council', 'Reports', 'Administration'];
 
 export interface NavSection {
   group: NavGroup;
   routes: AdminRoute[];
 }
 
-export function canOpen(roles: readonly Role[], route: AdminRoute): boolean {
-  return can(roles, route.permission);
+export function canOpen(roles: readonly Role[], route: Pick<AdminRoute, 'permission'>): boolean {
+  const any = typeof route.permission === 'string' ? [route.permission] : route.permission;
+  return any.some(p => can(roles, p));
 }
 
 /** Menu sections for these roles: only permitted, listed screens; empty groups left out. */

@@ -4,7 +4,9 @@
  * routing themselves.
  *
  * Addresses (HashRouter):
- *   #/                public: offerings open for registration
+ *   #/                public: the school's welcome page, or the offerings when it has none
+ *   #/classes         public: offerings open for registration (#/offerings is Schola 1's staff address)
+ *   #/page/<slug>, #/who-we-are, #/directions, #/recordings, #/awards   public: the school's website
  *   #/register        public: online registration
  *   #/signin          editors' sign-in ("the editors' URL" is #/admin)
  *   #/setup           first-run setup wizard (admins)
@@ -12,13 +14,13 @@
  */
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import {
-  BarChart3, BookOpen, CalendarDays, ClipboardList, Database, FileText, History, Home, Image,
-  Landmark, Mail, MapPin, Mic, Receipt, ScrollText, Settings as SettingsIcon, ShieldCheck, Users,
+  Armchair, BadgeCheck, BarChart3, BookOpen, CalendarCheck2, CalendarDays, ClipboardList, CloudSnow, Database, FileText,
+  FolderOpen, Globe, GraduationCap, HeartHandshake, History, Home, Image, Landmark, Mail, MapPin, Megaphone, Mic, Receipt, Scale, ScrollText, Settings as SettingsIcon, ShieldCheck, Users,
   Wallet, type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '../core/roles';
 
-export type NavGroup = 'Program' | 'Registration' | 'Money' | 'Publicity' | 'Reports' | 'Administration';
+export type NavGroup = 'Program' | 'Registration' | 'Money' | 'Publicity' | 'Council' | 'Reports' | 'Administration';
 
 export interface AdminRoute {
   /** Path under /admin, e.g. 'offerings'. */
@@ -26,8 +28,8 @@ export interface AdminRoute {
   label: string;
   icon: LucideIcon;
   group: NavGroup;
-  /** Needed to see the screen at all. */
-  permission: Permission;
+  /** Needed to see the screen at all; with several, any one of them is enough. */
+  permission: Permission | readonly Permission[];
   component: LazyExoticComponent<ComponentType>;
   /** Not listed in the navigation (reached from another screen). */
   hidden?: boolean;
@@ -37,6 +39,12 @@ const page = (load: () => Promise<{ default: ComponentType }>) => lazy(load);
 
 export const PUBLIC_PAGES = {
   catalog: page(() => import('../pages/public/PublicCatalog')),
+  home: page(() => import('../pages/public/SitePages').then(m => ({ default: m.Home }))),
+  onePage: page(() => import('../pages/public/SitePages').then(m => ({ default: m.OnePage }))),
+  whoWeAre: page(() => import('../pages/public/SitePages').then(m => ({ default: m.WhoWeAre }))),
+  directions: page(() => import('../pages/public/SitePages').then(m => ({ default: m.Directions }))),
+  recordings: page(() => import('../pages/public/SitePages').then(m => ({ default: m.Recordings }))),
+  awards: page(() => import('../pages/public/SitePages').then(m => ({ default: m.AwardsPage }))),
   register: page(() => import('../pages/public/PublicRegister')),
   signIn: page(() => import('../pages/auth/SignIn')),
   resetPassword: page(() => import('../pages/auth/ResetPassword')),
@@ -47,8 +55,11 @@ export const ADMIN_ROUTES: AdminRoute[] = [
   { path: 'dashboard', label: 'Dashboard', icon: Home, group: 'Program', permission: 'offerings.view', component: page(() => import('../pages/admin/Dashboard')) },
   { path: 'offerings', label: 'Offerings', icon: BookOpen, group: 'Program', permission: 'offerings.view', component: page(() => import('../pages/admin/Offerings')) },
   { path: 'schedule', label: 'Schedule', icon: CalendarDays, group: 'Program', permission: 'offerings.view', component: page(() => import('../pages/admin/Schedule')) },
+  { path: 'bookings', label: 'Booking grid', icon: CalendarCheck2, group: 'Program', permission: 'bookings.view', component: page(() => import('../pages/admin/Bookings')) },
   { path: 'presenters', label: 'Presenters', icon: Mic, group: 'Program', permission: 'presenters.edit', component: page(() => import('../pages/admin/Presenters')) },
   { path: 'hosts-venues', label: 'Hosts & venues', icon: MapPin, group: 'Program', permission: 'hosts.edit', component: page(() => import('../pages/admin/HostsVenues')) },
+  { path: 'rooms', label: 'Room setups', icon: Armchair, group: 'Program', permission: 'rooms.edit', component: page(() => import('../pages/admin/RoomSetups')) },
+  { path: 'call-off', label: 'Snow & emergencies', icon: CloudSnow, group: 'Program', permission: 'offerings.callOff', component: page(() => import('../pages/admin/CallOff')) },
   { path: 'terms', label: 'Terms & numbering', icon: CalendarDays, group: 'Program', permission: 'terms.edit', component: page(() => import('../pages/admin/Terms')) },
   { path: 'rosters', label: 'Rosters & attendance', icon: ClipboardList, group: 'Program', permission: 'rosters.view', component: page(() => import('../pages/admin/Rosters')) },
   { path: 'people', label: 'People', icon: Users, group: 'Registration', permission: 'people.view', component: page(() => import('../pages/admin/People')) },
@@ -58,8 +69,15 @@ export const ADMIN_ROUTES: AdminRoute[] = [
   { path: 'payments', label: 'Payments', icon: Wallet, group: 'Money', permission: 'payments.view', component: page(() => import('../pages/admin/Payments')) },
   { path: 'batches', label: 'Deposit batches', icon: Landmark, group: 'Money', permission: 'batches.manage', component: page(() => import('../pages/admin/Batches')) },
   { path: 'expenses', label: 'Expenses', icon: Receipt, group: 'Money', permission: 'expenses.view', component: page(() => import('../pages/admin/Expenses')) },
-  { path: 'posters', label: 'Posters', icon: Image, group: 'Publicity', permission: 'publicity.edit', component: page(() => import('../pages/admin/Posters')) },
+  { path: 'finance', label: 'Treasurer’s report', icon: Scale, group: 'Money', permission: ['reports.finance', 'finance.setup'], component: page(() => import('../pages/admin/TreasurersReport')) },
+  { path: 'thanks', label: 'Thank donors', icon: HeartHandshake, group: 'Money', permission: 'donors.thank', component: page(() => import('../pages/admin/ThankDonors')) },
+  { path: 'website', label: 'Website', icon: Globe, group: 'Publicity', permission: 'site.edit', component: page(() => import('../pages/admin/Website')) },
+  { path: 'announcements', label: 'Mealtime announcements', icon: Megaphone, group: 'Publicity', permission: 'publicity.edit', component: page(() => import('../pages/admin/Announcements')) },
+  { path: 'posters', label: 'Posters', icon: Image, group: 'Publicity', permission: ['publicity.edit', 'posters.approve'], component: page(() => import('../pages/admin/Posters')) },
   { path: 'reminders', label: 'Weekly email', icon: Mail, group: 'Publicity', permission: 'communications.send', component: page(() => import('../pages/admin/Reminders')) },
+  { path: 'records', label: 'Council records', icon: FolderOpen, group: 'Council', permission: 'records.view', component: page(() => import('../pages/admin/Records')) },
+  { path: 'awards', label: 'Awards', icon: GraduationCap, group: 'Council', permission: 'awards.view', component: page(() => import('../pages/admin/Awards')) },
+  { path: 'access', label: 'Approve access', icon: BadgeCheck, group: 'Council', permission: 'users.approve', component: page(() => import('../pages/admin/AccessApprovals')) },
   { path: 'reports', label: 'Reports', icon: BarChart3, group: 'Reports', permission: 'reports.view', component: page(() => import('../pages/admin/Reports')) },
   { path: 'users', label: 'Users & roles', icon: ShieldCheck, group: 'Administration', permission: 'users.manage', component: page(() => import('../pages/admin/Users')) },
   { path: 'settings', label: 'Settings', icon: SettingsIcon, group: 'Administration', permission: 'settings.manage', component: page(() => import('../pages/admin/Settings')) },

@@ -37,7 +37,7 @@ import { DomainError, PermissionError, ValidationError } from '../core/errors';
 import { newId, nowISO } from '../core/ids';
 import type { AppUser, ID } from '../core/model';
 import { SETTINGS_ID } from '../core/model';
-import { can, isRole, type Role } from '../core/roles';
+import { accountChangeProblem, can, isRole, type Role } from '../core/roles';
 import type { DataStore } from '../core/store';
 import { isValidEmail, normalizeEmail } from '../core/text';
 
@@ -344,6 +344,7 @@ export class LocalPasswordAuth implements AuthProvider {
     if (users.some(u => normalizeEmail(u.email) === normalizeEmail(email))) {
       throw new ValidationError('Someone already has that email address.', { email: 'Someone already has this email address.' });
     }
+    this.refuseBeyondOwn(null, roles);
     const cred = await hashPassword(input.initialPassword!);
     const created = await this.store.collection('users').insert({
       id: newId(), email, displayName, roles: [...new Set(roles)], active: true,
@@ -367,6 +368,7 @@ export class LocalPasswordAuth implements AuthProvider {
     const users = await this.store.collection('users').list();
     const target = users.find(u => u.id === userId);
     if (!target) throw new DomainError('no-user', 'That account no longer exists. It may have been removed.');
+    this.refuseBeyondOwn(target, clean);
     if (!clean.includes('admin')) this.refuseIfLastAdmin(users, target, 'remove the administrator role from');
     await this.store.collection('users').update(userId, { roles: clean }, { expectedVersion: target.version });
     await this.refresh();
@@ -377,6 +379,7 @@ export class LocalPasswordAuth implements AuthProvider {
     const users = await this.store.collection('users').list();
     const target = users.find(u => u.id === userId);
     if (!target) throw new DomainError('no-user', 'That account no longer exists. It may have been removed.');
+    this.refuseBeyondOwn(target, null);
     if (!active) {
       if (this.signedIn?.userId === userId) {
         throw new DomainError('self', 'You cannot deactivate your own account. Ask another administrator.');
@@ -400,6 +403,7 @@ export class LocalPasswordAuth implements AuthProvider {
     checkNewPassword(newPassword);
     const target = await this.store.collection('users').get(userId);
     if (!target) throw new DomainError('no-user', 'That account no longer exists. It may have been removed.');
+    if (this.signedIn?.userId !== userId) this.refuseBeyondOwn(target, null);
     writeCredentials({ ...readCredentials(), [userId]: await hashPassword(newPassword) });
     await recordAudit(this.store, this.signedIn, {
       action: 'settings', collection: 'users', recordId: userId,
@@ -447,6 +451,11 @@ export class LocalPasswordAuth implements AuthProvider {
     if (!who || !can(who.roles, 'users.manage')) {
       throw new PermissionError('Only an administrator can manage user accounts. Nothing was changed.', 'users.manage');
     }
+  }
+
+  private refuseBeyondOwn(target: AppUser | null, next: readonly Role[] | null): void {
+    const why = accountChangeProblem(this.current(), target, next);
+    if (why) throw new PermissionError(`${why} Nothing was changed.`, 'users.manage');
   }
 
   /**

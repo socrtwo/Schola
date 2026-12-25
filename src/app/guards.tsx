@@ -10,7 +10,7 @@ import { useEffect, type ComponentType, type LazyExoticComponent, type ReactNode
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../core/react';
 import { can } from '../core/roles';
-import { homePathFor } from './nav';
+import { canOpen, homePathFor } from './nav';
 import type { AdminRoute } from './routes';
 import { useSetupState } from './schoolStatus';
 import { NoAccess, PageLoading } from './ShellPages';
@@ -48,7 +48,7 @@ export function LazyPage({ component: C }: { component: LazyExoticComponent<Comp
 /** Shows the route's screen only when the person's roles allow it. */
 export function RequirePermission({ route }: { route: AdminRoute }) {
   const { user } = useAuth();
-  if (!user || !can(user.roles, route.permission)) return <NoAccess />;
+  if (!user || !canOpen(user.roles, route)) return <NoAccess />;
   const page = <LazyPage component={route.component} />;
   return route.path === 'dashboard' ? <OfferSetup>{page}</OfferSetup> : page;
 }

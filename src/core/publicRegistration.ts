@@ -11,6 +11,7 @@ import type {
   RegistrationRules, Schedule,
 } from './model';
 import type { WindowStatus } from './deadlines';
+import type { PublicSite } from './site';
 
 /** Only what the public may see about an offering. */
 export interface PublicOffering {
@@ -90,6 +91,8 @@ export interface PublicRegistrationResult {
 export interface PublicRegistrationApi {
   schoolInfo(): Promise<PublicSchoolInfo>;
   listOfferings(): Promise<PublicOffering[]>;
+  /** The website's own pages, places, recordings and classes called off. */
+  site(): Promise<PublicSite>;
   /** Throws ValidationError (field messages) or DomainError (e.g. nothing could be enrolled). */
   submit(input: PublicRegistrationInput): Promise<PublicRegistrationResult>;
 }

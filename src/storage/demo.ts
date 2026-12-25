@@ -11,6 +11,7 @@
  * records, and record ids do not depend on `today` at all (stableId), so
  * `isDemoRecordId()` can recognise demonstration records.
  */
+import { councilDemo } from './demoCouncil';
 import { recordAudit } from '../core/audit';
 import type { SignedInUser } from '../core/auth';
 import type { BackupCollections } from '../core/backup';
@@ -129,13 +130,15 @@ const HOSTS: { key: string; name: string; kind: Host['kind']; contactName: strin
   { key: 'travel', name: 'Keese School Travel Committee', kind: 'organization', contactName: 'Trip Chair' },
 ];
 
-const VENUES: { key: string; name: string; room?: string; street: string; capacity: number; access: string }[] = [
+const VENUES: { key: string; name: string; room?: string; street: string; capacity: number; access: string; directions?: string }[] = [
   { key: 'community', name: 'Lakeside Community Center', room: 'Room 104', street: '100 Example Avenue', capacity: 40,
-    access: 'Ground floor; accessible entrance and restrooms; free parking next to the door.' },
+    access: 'Ground floor; accessible entrance and restrooms; free parking next to the door.',
+    directions: 'From the highway take Example Avenue east. The center is the brick building after the second light. Park behind it.' },
   { key: 'arts', name: 'Lakeside Arts Center', room: 'Studio B', street: '25 Birch Lane', capacity: 16,
     access: 'Elevator to the second floor; sinks at wheelchair height.' },
   { key: 'library', name: 'Lakeside Public Library', room: 'Auditorium', street: '410 Alder Way', capacity: 90,
-    access: 'Step-free entrance; hearing loop in the auditorium.' },
+    access: 'Step-free entrance; hearing loop in the auditorium.',
+    directions: 'The number 4 bus stops at the door. Drivers: the parking lot is on Alder Way.' },
   { key: 'fellowship', name: 'Fellowship Hall', street: '7 Juniper Avenue', capacity: 140,
     access: 'Step-free; chairs with arms available on request.' },
 ];
@@ -371,7 +374,7 @@ export function buildDemoData(options: DemoOptions = {}): BackupCollections {
   }));
   const venues: Venue[] = VENUES.map(v => ({
     ...base(did(`venue:${v.key}`), setupDay), name: v.name, ...(v.room ? { room: v.room } : {}), street: v.street,
-    city: 'Lakeside', state: 'OH', zip: '44101', capacity: v.capacity, accessibilityNotes: v.access, active: true,
+    city: 'Lakeside', state: 'OH', zip: '44101', capacity: v.capacity, accessibilityNotes: v.access, ...(v.directions ? { directions: v.directions } : {}), active: true,
   }));
 
   // Offerings, numbered in date order within each series.
@@ -585,6 +588,8 @@ export function buildDemoData(options: DemoOptions = {}): BackupCollections {
     });
   }
 
+  const council = councilDemo({ today, setupDay, fallYear, spring, presenters, did, base, offering: offeringByKey });
+
   const current = today <= fall.endDate! ? fall : spring;
   const settings: Settings = {
     ...base(SETTINGS_ID, setupDay),
@@ -617,6 +622,7 @@ export function buildDemoData(options: DemoOptions = {}): BackupCollections {
     weekStartsOn: 0,
     setupMode: 'wizard',
     setupCompletedAt: stamp(setupDay),
+    ...council.settings,
   };
 
   return {
@@ -637,6 +643,10 @@ export function buildDemoData(options: DemoOptions = {}): BackupCollections {
     expenses,
     sessions,
     attendance,
+    bookings: council.bookings,
+    documents: council.documents,
+    awards: council.awards,
+    videos: council.videos,
     messages,
     audit: [] as AuditEntry[],
   };
@@ -687,6 +697,11 @@ export async function loadDemoData(
         currentTermId: demoSettings.currentTermId,
         offeringKinds: mergeKinds(existing.offeringKinds, demoSettings.offeringKinds),
         categories: mergeCategories(existing.categories, demoSettings.categories),
+        // The school's own website, officers, funds and awards program stay as they are.
+        ...(existing.sitePages?.length ? {} : { sitePages: demoSettings.sitePages }),
+        ...(existing.positions?.length ? {} : { positions: demoSettings.positions }),
+        ...(existing.finance ? {} : { finance: demoSettings.finance }),
+        ...(existing.awardsProgram ? {} : { awardsProgram: demoSettings.awardsProgram }),
       }, { expectedVersion: existing.version });
     } else {
       await tx.collection('settings').putMany([demoSettings]);

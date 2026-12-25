@@ -4,6 +4,7 @@ import { Download, RotateCcw, ShieldCheck } from 'lucide-react';
 import { recordAudit } from '../../../core/audit';
 import type { BackupFile } from '../../../core/backup';
 import { useAction, useAuth, usePermission, useStore } from '../../../core/react';
+import { canBackUpEverything } from '../../../core/roles';
 import {
   backupFileName, backupToText, collectionsLeftAlone, createBackup, parseBackup, restoreBackup, type TransferReport,
 } from '../../../storage/backup';
@@ -21,7 +22,9 @@ function formatWhen(iso: string): string {
 export function BackupSection() {
   const store = useStore();
   const { user } = useAuth();
-  const canExport = usePermission('data.export');
+  // A server that enforces permissions leaves out what this person may not see; restoring such a file would erase it.
+  const wouldBeIncomplete = store.capabilities.enforcesPermissions && !canBackUpEverything(user?.roles ?? []);
+  const canExport = usePermission('data.export') && !wouldBeIncomplete;
   const canRestore = usePermission('data.import');
   const toast = useToast();
   const run = useAction();
@@ -128,6 +131,12 @@ export function BackupSection() {
         your email. A backup can be restored here or in any other storage mode.
       </p>
 
+      {wouldBeIncomplete && (
+        <Notice tone="warning" title="Ask an administrator to make backups">
+          Your account may not see every kind of record, so a backup made with it would leave some out, and restoring that
+          file would erase them. You can still download lists as spreadsheets on their own screens.
+        </Notice>
+      )}
       {canExport && (
         <div className="space-y-3">
           <button type="button" className="btn-primary" onClick={download} disabled={downloading}>

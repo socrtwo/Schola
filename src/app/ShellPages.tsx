@@ -20,7 +20,7 @@ export function NotFound({ admin = false }: { admin?: boolean }) {
       title="We couldn't find that page"
       action={admin
         ? <Link className="btn-primary" to="/admin">Go to the editors' home page</Link>
-        : <Link className="btn-primary" to="/">Go to the list of offerings</Link>}
+        : <Link className="btn-primary" to="/classes">Go to the list of offerings</Link>}
     >
       <h1 className="sr-only">Page not found</h1>
       The address may be mistyped, or the page may have moved.

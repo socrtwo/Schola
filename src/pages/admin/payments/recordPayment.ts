@@ -6,6 +6,7 @@
 import type { SignedInUser } from '../../../core/auth';
 import { recordAudit } from '../../../core/audit';
 import { DomainError, NotFoundError } from '../../../core/errors';
+import { MOVED_WITHIN_BOOKS } from '../../../core/finance';
 import { registrationAccount } from '../../../core/ledger';
 import { runAllOrNothing } from '../../../core/merge';
 import type { Cents, ID, ISODate, NewRecord, Payment, PaymentKind, PaymentMethod } from '../../../core/model';
@@ -29,6 +30,8 @@ export interface PaymentInput {
   checkNumber?: string;
   reference?: string;
   notes?: string;
+  /** The fund it belongs to; left out = decided by the money rules. */
+  fund?: string;
 }
 
 /** Kinds that must be tied to a registration. */
@@ -72,6 +75,7 @@ export async function recordPayment(store: DataStore, user: SignedInUser | null,
   if (input.method === 'check' && input.checkNumber?.trim()) record.checkNumber = input.checkNumber.trim();
   if (input.reference?.trim()) record.reference = input.reference.trim();
   if (input.notes?.trim()) record.notes = input.notes.trim();
+  if (input.fund) record.fund = input.fund;
   const saved = await store.collection('payments').insert(record);
   const how = saved.method === 'check' && saved.checkNumber ? `check ${saved.checkNumber}` : METHOD_LABELS[saved.method].toLowerCase();
   await recordAudit(store, user, {
@@ -121,6 +125,7 @@ export async function reversePayment(
     };
     if (original.checkNumber) entry.checkNumber = original.checkNumber;
     if (original.reference) entry.reference = original.reference;
+    if (original.fund) entry.fund = original.fund;
     const saved = await ops.insert('payments', entry);
     return { saved, original };
   });
@@ -130,4 +135,36 @@ export async function reversePayment(
       + `with an offsetting entry of ${formatCents(reversal.saved.amountCents)}: ${reason.trim()}`,
   });
   return reversal.saved;
+}
+
+/**
+ * What was paid beyond the charge stays with the school as a gift, when the
+ * person agreed. No money moves: one entry takes it off the registration and
+ * one books it as a donation. All or nothing; audited.
+ */
+export async function giveOverpayment(
+  store: DataStore, user: SignedInUser | null, registrationId: ID, amountCents: Cents, today: ISODate,
+): Promise<Payment> {
+  const gift = await runAllOrNothing(store, async ops => {
+    const reg = await ops.store.collection('registrations').get(registrationId);
+    if (!reg) throw new NotFoundError('registrations', registrationId);
+    const over = -registrationAccount(reg, await ops.store.collection('payments').list({ where: { registrationId } })).balanceCents;
+    if (over <= 0 || amountCents !== over) {
+      throw new DomainError('changed', 'What is paid on this registration has changed in the meantime. Look at the amounts again. Nothing was saved.');
+    }
+    const both = {
+      personId: reg.personId, offeringId: null, termId: reg.termId, method: 'other' as const, receivedOn: today, batchId: null,
+      recordedByUserId: user?.userId ?? null, reference: MOVED_WITHIN_BOOKS,
+    };
+    await ops.insert('payments', { ...both, registrationId, kind: 'registration', amountCents: -over, notes: 'Given as a donation.' });
+    const donation = await ops.insert('payments', {
+      ...both, registrationId: null, kind: 'donation', amountCents: over, notes: `Paid more than charged on registration ${reg.confirmationCode}.`,
+    });
+    return { donation, code: reg.confirmationCode };
+  });
+  await recordAudit(store, user, {
+    action: 'create', collection: 'payments', recordId: gift.donation.id,
+    summary: `Booked ${formatCents(amountCents)} paid too much on registration ${gift.code} as a donation.`,
+  });
+  return gift.donation;
 }
