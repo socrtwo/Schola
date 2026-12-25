@@ -13,6 +13,7 @@ import type { ConnectorModule } from '../../src/storage/registry';
 import { loadStorageConfig, saveStorageConfig } from '../../src/storage/registry';
 import { offering, person } from '../helpers/factories';
 import { renderWithSchool } from '../helpers/renderWithSchool';
+import { GuardedStore } from '../helpers/standInOnline';
 
 const TODAY = '2026-12-20';
 
@@ -70,6 +71,18 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+describe('Backups where a server keeps records from some roles', () => {
+  it('are left to administrators, because a partial file would erase the rest when restored', async () => {
+    await renderWithSchool(<DataStorage />, { roles: ['treasurer'], store: new GuardedStore() });
+    expect(await screen.findByText('Ask an administrator to make backups')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Download a backup file' })).toBeNull();
+    cleanup();
+    await renderWithSchool(<DataStorage />, { roles: ['admin'], store: new GuardedStore() });
+    expect(await screen.findByRole('button', { name: 'Download a backup file' })).toBeTruthy();
+    expect(screen.queryByText('Ask an administrator to make backups')).toBeNull();
+  });
 });
 
 describe('Data, backup and storage page', () => {

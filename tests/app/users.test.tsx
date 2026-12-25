@@ -92,6 +92,23 @@ describe('Users and roles', () => {
     expect(bea.roles).toEqual(['registrar', 'catalog-editor', 'catalog-details']);
   });
 
+  it('an information manager cannot change administrators, their own roles, or offer the administrator role', async () => {
+    await renderUsers(async s => {
+      const { auth } = await withLock(s);
+      await auth.createUser({ displayName: 'Ina Info', email: 'ina@example.org', roles: ['information-manager'], initialPassword: 'information pass' });
+      await auth.signIn('ina@example.org', 'information pass');
+      return auth;
+    });
+    await named('Bea Sample');
+    expect(within(card('Robin Admin')).queryAllByRole('button')).toHaveLength(0);
+    expect(within(card('Robin Admin')).getByText(/Only an administrator can change an administrator/)).toBeTruthy();
+    expect(within(card('Ina Info')).queryByRole('button', { name: /Change roles/ })).toBeNull();
+    fireEvent.click(within(card('Bea Sample')).getByRole('button', { name: /Change roles/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Roles for Bea Sample' });
+    expect(within(dialog).getAllByRole('checkbox')).toHaveLength(ROLES.length - 1);
+    expect(within(dialog).queryByRole('checkbox', { name: 'Administrator' })).toBeNull();
+  });
+
   it('links a presenter record for the presenter role', async () => {
     let presenterId = '';
     const { store } = await renderUsers(async s => {

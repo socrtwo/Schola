@@ -180,6 +180,27 @@ describe('LocalPasswordAuth', () => {
     expect(auth.current()?.roles).toEqual(['treasurer']);
   });
 
+  it('someone who manages accounts without being an administrator cannot become one or touch one', async () => {
+    const { store, auth } = await setup();
+    const robin = await auth.createFirstAdmin(ADMIN);
+    const info = await auth.createUser({ displayName: 'Ina Info', email: 'ina@example.org', roles: ['information-manager'], initialPassword: 'information pass' });
+    const bea = await auth.createUser({ displayName: 'Bea', email: 'bea@example.org', roles: ['registrar'], initialPassword: 'registrar pass' });
+    await auth.signIn('ina@example.org', 'information pass');
+    await auth.setRoles(bea.id, ['registrar', 'publicity']);
+    const before = credentials();
+    for (const attempt of [
+      () => auth.setRoles(info.id, ['admin']), () => auth.setRoles(info.id, ['information-manager', 'treasurer']), () => auth.setRoles(bea.id, ['admin']),
+      () => auth.setRoles(robin.userId, ['registrar']), () => auth.setActive(robin.userId, false), () => auth.setPassword(robin.userId, 'a new password here'),
+      () => auth.createUser({ displayName: 'X', email: 'x@example.org', roles: ['admin'], initialPassword: 'some long password' }),
+    ]) await expect(attempt()).rejects.toThrow(/Nothing was changed/);
+    expect(credentials()).toEqual(before);
+    const users = await store.collection('users').list();
+    expect(users.map(u => [u.displayName, u.roles, u.active]).sort()).toEqual([
+      ['Bea', ['registrar', 'publicity'], true], ['Ina Info', ['information-manager'], true], ['Robin Admin', ['admin'], true],
+    ]);
+    await auth.setPassword(info.id, 'my own new password');
+  });
+
   it('does not count an administrator without a password on this device', async () => {
     const { store, auth } = await setup();
     const robin = await auth.createFirstAdmin(ADMIN);

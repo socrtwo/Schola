@@ -63,11 +63,11 @@ export function WhoWeAre() {
     <WithSite>
       {site => site.positions.length > 0 && (
         <Page title="Who we are">
-          {groupPositions(site.positions).map(g => (
-            <section key={g.group} aria-labelledby={`g-${g.group}`} className="space-y-4">
-              <h2 id={`g-${g.group}`} className="text-2xl font-bold text-gray-900">{g.group}</h2>
-              {g.positions.map(p => (
-                <div key={p.title} className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-5 space-y-2">
+          {groupPositions(site.positions).map((g, n) => (
+            <section key={g.group} aria-labelledby={`group-${n}`} className="space-y-4">
+              <h2 id={`group-${n}`} className="text-2xl font-bold text-gray-900">{g.group}</h2>
+              {g.positions.map((p, i) => (
+                <div key={i} className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-5 space-y-2">
                   <h3 className="text-xl font-bold">{p.title}</h3>
                   {(p.holder || p.email) && (
                     <p>{p.holder}{p.holder && p.email ? ', ' : ''}{p.email && <a className="text-blue-800 underline font-semibold break-all" href={`mailto:${p.email}`}>{p.email}</a>}</p>

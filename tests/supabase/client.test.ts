@@ -9,6 +9,7 @@ import {
 import {
   SECRET_KEY_MESSAGE, captureAuthLink, checkSettings, normalizeUrl, takePendingLink, webBaseUrl,
 } from '../../src/storage/supabase/client';
+import { OUTDATED_MESSAGE } from '../../src/storage/supabase/schemaVersion';
 import {
   NOT_INSTALLED_MESSAGE, OFFLINE_MESSAGE, PAUSED_MESSAGE, toScholaError,
 } from '../../src/storage/supabase/errors';
@@ -60,6 +61,8 @@ describe('Supabase errors in plain language', () => {
     [{ message: 'Project paused' }, 540, StorageError, PAUSED_MESSAGE],
     [{ message: 'upstream' }, 503, StorageError, PAUSED_MESSAGE],
     [{ code: '42501', message: 'new row violates row-level security policy for table "people"' }, 403, PermissionError, 'Your account is not allowed to do that. Nothing was saved.'],
+    [{ code: '42703', message: 'column settings.site_pages does not exist' }, 400, StorageError, OUTDATED_MESSAGE],
+    [{ code: 'PGRST204', message: "Could not find the 'fund' column of 'payments' in the schema cache" }, 400, StorageError, OUTDATED_MESSAGE],
     [{ code: '42501', message: 'Only an administrator can change accounts and roles. Nothing was saved.' }, 403, PermissionError, 'Only an administrator can change accounts and roles. Nothing was saved.'],
     [{ code: 'PGRST301', message: 'JWT expired' }, 401, PermissionError, 'Your sign-in has expired. Please sign in again. Nothing was saved.'],
     [{ code: '23505', message: 'duplicate key' }, 409, ConflictError, undefined],

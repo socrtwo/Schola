@@ -374,11 +374,11 @@ create policy "Rosters, publicity, senders and room setups read meetings" on pub
       or (((select public.schola_has_scoped_permission('rosters.view')) or (select public.schola_has_scoped_permission('attendance.record')))
           and public.schola_is_own_offering(offering_id)));
 drop policy "attendance.record adds meetings" on public.sessions;
-create policy "attendance.record adds meetings; offerings.callOff calls them off" on public.sessions for insert to authenticated
+create policy "attendance.record adds meetings; offerings.callOff calls off" on public.sessions for insert to authenticated
   with check ((select public.schola_has_permission('attendance.record')) or (select public.schola_has_permission('offerings.callOff'))
       or ((select public.schola_has_scoped_permission('attendance.record')) and public.schola_is_own_offering(offering_id)));
 drop policy "attendance.record changes meetings" on public.sessions;
-create policy "attendance.record changes meetings; offerings.callOff calls them off" on public.sessions for update to authenticated
+create policy "attendance.record changes meetings; offerings.callOff calls off" on public.sessions for update to authenticated
   using ((select public.schola_has_permission('attendance.record')) or (select public.schola_has_permission('offerings.callOff'))
       or ((select public.schola_has_scoped_permission('attendance.record')) and public.schola_is_own_offering(offering_id)))
   with check ((select public.schola_has_permission('attendance.record')) or (select public.schola_has_permission('offerings.callOff'))
@@ -386,7 +386,7 @@ create policy "attendance.record changes meetings; offerings.callOff calls them 
 
 -- Calling a meeting back on takes the entry away again, when it holds nothing else.
 drop policy "attendance.record removes meetings" on public.sessions;
-create policy "attendance.record removes meetings; offerings.callOff calls them back on" on public.sessions for delete to authenticated
+create policy "attendance.record removes meetings; offerings.callOff its own" on public.sessions for delete to authenticated
   using ((select public.schola_has_permission('attendance.record'))
       or ((select public.schola_has_permission('offerings.callOff')) and held is false and walk_in_count = 0 and coalesce(notes, '') = '')
       or ((select public.schola_has_scoped_permission('attendance.record')) and public.schola_is_own_offering(offering_id)));
@@ -425,7 +425,7 @@ create trigger schola_10_guard before insert or update on public.sessions
 -- ─────────────────────────────────────────────────────────────────────────────
 
 drop policy "payments.record or batches.manage change payments" on public.payments;
-create policy "payments.record or batches.manage change payments; donors.thank notes thanks" on public.payments for update to authenticated
+create policy "Payments: changed by their keepers, thanks by donors.thank" on public.payments for update to authenticated
   using ((select public.schola_has_permission('payments.view'))
       and ((select public.schola_has_permission('payments.record')) or (select public.schola_has_permission('batches.manage'))
         or (select public.schola_has_permission('donors.thank'))));
@@ -462,16 +462,21 @@ create trigger schola_10_guard before update on public.payments
 -- ─────────────────────────────────────────────────────────────────────────────
 
 drop policy "Users see themselves; users.manage and audit.view see everyone" on public.app_users;
-create policy "Users see themselves; users.manage, users.approve and audit.view see everyone" on public.app_users for select to authenticated
+create policy "Users see themselves; account keepers and audit see everyone" on public.app_users for select to authenticated
   using (auth_user_id = (select auth.uid())
       or (select public.schola_has_permission('users.manage')) or (select public.schola_has_permission('users.approve'))
       or (select public.schola_has_permission('audit.view')));
 drop policy "users.manage changes accounts; users change their own name" on public.app_users;
-create policy "users.manage changes accounts, users.approve approves them; users change their own name" on public.app_users for update to authenticated
+create policy "users.manage and users.approve; users change their own name" on public.app_users for update to authenticated
   using ((select public.schola_has_permission('users.manage')) or (select public.schola_has_permission('users.approve'))
       or (auth_user_id = (select auth.uid()) and active is true))
   with check ((select public.schola_has_permission('users.manage')) or (select public.schola_has_permission('users.approve'))
       or auth_user_id = (select auth.uid()));
+
+drop policy "users.manage removes accounts" on public.app_users;
+create policy "users.manage removes accounts; administrators only by their own" on public.app_users for delete to authenticated
+  using ((select public.schola_has_permission('users.manage'))
+      and ((select public.schola_has_permission('storage.manage')) or not coalesce(roles, '[]'::jsonb) ? 'admin'));
 
 create or replace function public.schola_guard_app_users()
 returns trigger

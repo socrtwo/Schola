@@ -63,7 +63,7 @@ export default function RoomSetups() {
               {uses.map(u => (
                 <tr key={`${u.offering.id}|${u.date}`}>
                   {cells(u).map((c, i) => <td key={heads[i]} className={`${TD} ${i === 4 ? 'min-w-[14rem]' : ''} ${i === 4 && !u.setup ? 'text-amber-900 font-semibold' : ''}`}>{c}</td>)}
-                  {canEdit && <td className={TD}><button type="button" className="btn-secondary" onClick={() => setEditing(u.offering)}>{u.setup ? 'Change' : 'Write it down'}<span className="sr-only"> the setup for {u.offering.title}</span></button></td>}
+                  {canEdit && <td className={TD}><button type="button" className="btn-secondary" onClick={() => setEditing(u.offering)}>{u.setup ? 'Change' : 'Write down'}<span className="sr-only"> the setup for {u.offering.title}</span></button></td>}
                 </tr>
               ))}
             </tbody>

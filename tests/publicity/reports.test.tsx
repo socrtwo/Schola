@@ -7,6 +7,7 @@ import type { CollectionName, RecordTypes } from '../../src/core/model';
 import type { Collection, DataStore } from '../../src/core/store';
 import Reports from '../../src/pages/admin/Reports';
 import { offering, person, term } from '../helpers/factories';
+import { GuardedStore } from '../helpers/standInOnline';
 import { captureDownloads, enrollment, payment, registration, renderPage } from './helpers';
 
 async function seed(store: DataStore) {
@@ -178,6 +179,15 @@ describe('Reports: permissions', () => {
     expect(balances.getByText(/not allowed to see people's names/)).toBeInTheDocument();
     expect(balances.queryByText('Lee Adams')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Download/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Reports where a server keeps single payments from a role', () => {
+  it('say so instead of showing sums of nothing', async () => {
+    await renderPage(<Reports />, { roles: ['executive'], seed, settings, store: new GuardedStore() });
+    expect(await screen.findByText(/Your account does not show single payments, so there are no money figures here/)).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: /Money/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('$0.00')).not.toBeInTheDocument();
   });
 });
 

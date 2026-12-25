@@ -33,7 +33,7 @@ export function PosterStatus({ offering: o, mayAsk, mayApprove }: { offering: Of
       <div className="flex flex-wrap gap-2">
         {mayAsk && !mayApprove && (!p || p.status === 'changes') && <button type="button" className="btn-secondary" onClick={() => void set('asked')}>Ask for approval<span className="sr-only"> of the poster for {o.title}</span></button>}
         {mayApprove && p?.status !== 'approved' && <button type="button" className="btn-secondary" onClick={() => void set('approved')}>Approve{hidden}</button>}
-        {mayApprove && p?.status !== 'changes' && <button type="button" className="btn-ghost" onClick={() => { setNote(''); setError(null); setAsking(true); }}>Ask for changes{hidden}</button>}
+        {mayApprove && p?.status !== 'changes' && <button type="button" className="btn-ghost" onClick={() => { setNote(''); setError(null); setAsking(true); }}>Ask for changes<span className="sr-only"> to the poster for {o.title}</span></button>}
       </div>
       {asking && (
         <Modal title={`Changes to the poster for “${o.title}”`} onClose={() => setAsking(false)}
