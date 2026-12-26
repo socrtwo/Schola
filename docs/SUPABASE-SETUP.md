@@ -214,8 +214,8 @@ The wizard asks for it before it saves anything.
     with that administrator account and the setup carries on.
 20. If "Confirm email" is on, Schola says that Supabase has sent an email to
     confirm the address. Click the link in the email. Then go back to the
-    window where you were setting up, choose **Sign in instead**, and sign in
-    with the email address and password you chose. Your first sign-in makes
+    window where you were setting up, choose **I followed the link: sign in**,
+    and sign in with the email address and password you chose. Your first sign-in makes
     you the administrator, and the setup carries on with your answers.
 21. Choose **Next** through the remaining steps and **Finish setup**. Everything
     is saved as you.
@@ -287,7 +287,9 @@ records where they are now are only read, never changed or removed.
     deactivated, lose the administrator role or be removed, so the school can
     never lock itself out.
 33. **On each person's computer, tablet or phone**, the first time: open
-    Schola. A device with no records of its own says "This school hasn't
+    Schola. If the website is connected to the school (Part 7b), it opens the
+    school by itself: the person chooses **Staff sign-in** and that is all.
+    Otherwise, and in the desktop and phone apps, a device with no records of its own says "This school hasn't
     finished setting up yet": choose **Finish setting up (staff)** to open the
     setup wizard. Choose **Guide me step by step**, then **Supabase (online,
     several staff, public online registration)**, enter the same **Project URL** and
@@ -296,6 +298,47 @@ records where they are now are only read, never changed or removed.
     with their own account. (If a device already holds Schola records of its
     own, ask for help instead: moving them there would replace the online
     records.)
+
+## Part 7b. Let everybody see the school's website
+
+Until now only the devices on which someone typed the Project URL and the key
+open the school. Everybody else sees "This school hasn't finished setting up
+yet". This part connects the website itself, so that a visitor who opens its
+address sees the school, its offerings and online registration.
+
+**Do Part 6 first.** Whoever opens a connected website of a school that has no
+administrator yet could make themselves the administrator.
+
+**On GitHub Pages** (the website published from the Schola repository, or your
+own copy of it):
+
+- On GitHub open the repository, then **Settings → Secrets and variables →
+  Actions → Variables**, and add two **repository variables**:
+  - `SCHOLA_SUPABASE_URL`: the Project URL (`https://….supabase.co`)
+  - `SCHOLA_SUPABASE_KEY`: the **public** key (publishable, or anon)
+- Then **Actions → Deploy Pages (versioned) → Run workflow**. A minute or two
+  later the website shows the school. Later changes to Schola keep it.
+- To disconnect the website, delete the two variables and run the workflow
+  again. Nothing in the database changes.
+
+**On any other web server:** edit the file `schola-connection.json` next to
+Schola's `index.html`:
+
+```
+{ "supabase": { "url": "https://abcdefghijklmnop.supabase.co", "publicKey": "sb_publishable_..." } }
+```
+
+Good to know:
+
+- Both values become visible to everybody. They are made for that; the database
+  rules protect the records (Part 10). **Never** put a secret or service_role
+  key there. Schola and the publishing step refuse one, but it would have been
+  seen: replace it in Supabase at once.
+- A device on which someone chose a place for the records keeps that choice.
+- A browser that already holds Schola records of its own keeps showing those,
+  with a note and the button **Open the online school**.
+- Records of Schola 1.x in a browser are not touched. An administrator can still
+  bring them over on that device under **Data & storage**.
 
 ## Part 8. Backups
 

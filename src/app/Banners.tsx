@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Database, Info, Lock, Wrench } from 'lucide-react';
+import { AlertTriangle, Database, Globe, Info, Lock, Wrench } from 'lucide-react';
+import { useState } from 'react';
 import { useAuth, usePermission, useStore } from '../core/react';
+import type { StorageConfig } from '../core/store';
+import { saveStorageConfig } from '../storage/registry';
 import { useBootInfo } from './BootContext';
 import type { StorageNotice } from './bootstrap';
 import { isLockOnly } from './localLock';
@@ -42,6 +45,7 @@ export function StorageBanner() {
       </section>
     );
   }
+  if (notice.kind === 'site-online') return <SiteOnlineNotice site={notice.site} />;
   return (
     <section aria-label="Storage notice" className="bg-amber-100 border-b border-amber-400 text-amber-950 px-4 py-3 print:hidden">
       <p className="flex items-start gap-2 text-base font-semibold">
@@ -55,6 +59,33 @@ export function StorageBanner() {
       <button type="button" className="btn-secondary mt-2" onClick={() => globalThis.location?.reload()}>
         Try {notice.fromTitle} again
       </button>
+    </section>
+  );
+}
+
+/** This website's school is online, but this browser holds records of its own: say so, and let the person choose. */
+function SiteOnlineNotice({ site }: { site: StorageConfig }) {
+  const [refused, setRefused] = useState(false);
+  const open = () => {
+    if (saveStorageConfig(site)) globalThis.location?.reload();
+    else setRefused(true);
+  };
+  return (
+    <section aria-label="Storage notice" className="bg-blue-50 border-b border-blue-300 text-blue-950 px-4 py-3 print:hidden">
+      <p className="flex items-start gap-2 text-base font-semibold">
+        <Globe className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+        This website's school is online. You are looking at records kept in this browser instead.
+      </p>
+      <p className="text-base mt-1 max-w-4xl">
+        Opening the online school does not delete the records in this browser, but Schola then stops showing them here. If
+        you still need them, first download a backup under Data &amp; storage.
+      </p>
+      <button type="button" className="btn-secondary mt-2" onClick={open}>Open the online school</button>
+      {refused && (
+        <p role="alert" className="text-base mt-2 font-semibold">
+          This browser did not keep the choice, so nothing was changed. Allow this site to store data, then try again.
+        </p>
+      )}
     </section>
   );
 }

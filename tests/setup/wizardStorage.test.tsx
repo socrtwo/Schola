@@ -68,8 +68,13 @@ describe('setup wizard: choosing where to keep the records', () => {
     expect(screen.getByRole('link', { name: /how to set up Supabase/ }).getAttribute('href'))
       .toBe('https://github.com/socrtwo/Schola/blob/main/docs/SUPABASE-SETUP.md');
 
+    const shown: Element[] = [];
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) { shown.push(this); };
     await user.click(screen.getByRole('button', { name: /^Next/ }));
     expect(screen.getAllByText(/Enter the Project URL/).length).toBeGreaterThan(0);
+    // On a phone the reason is above what is visible, so it is brought into view.
+    expect(shown.map(el => el.textContent).join()).toMatch(/Enter the Project URL/);
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
     expect(env.saved).toEqual([]);
 
     await user.type(screen.getByLabelText('Project URL'), 'https://wrong.example.org');

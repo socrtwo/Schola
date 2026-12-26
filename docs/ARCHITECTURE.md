@@ -152,6 +152,7 @@ public offerings, `#/register` online registration, `#/page/…`, `#/who-we-are`
 | `src/core/publicRegistration.ts` | `PublicRegistrationApi` and its types | public pages (`usePublicApi()`), Supabase connector |
 | `src/core/audit.ts` | `recordAudit(store, user, entry)` | every screen that changes audited records |
 | `src/storage/registry.ts` | `ConnectorModule` (`createStore`, `createAuth`, `createPublicApi`, `testConnection?`), `loadConnector`, `loadStorageConfig`, `saveStorageConfig` | app bootstrap, setup wizard, Data & storage |
+| `src/storage/siteConnection.ts` | `loadSiteConnection`: the school a published website belongs to (`schola-connection.json`, filled in by `scripts/site-connection.mjs`); used only where nobody chose a storage mode on the device | app bootstrap |
 | `src/storage/localAuth.ts` | `createLocalAuth(store)` | browser (and later file) connectors |
 | `src/storage/backup.ts` | `createBackup`, `parseBackup`, `restoreBackup`, `backupFileName` | Data & storage, setup wizard |
 | `src/storage/switch.ts` | `copyAll`, `switchStorage` | Data & storage, setup wizard |

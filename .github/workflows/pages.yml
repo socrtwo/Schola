@@ -74,6 +74,8 @@ jobs:
         if [ ! -d "$WEB_DIR" ]; then
           echo "WEB_DIR '$WEB_DIR' not found" >&2; exit 1
         fi
+        # The empty connection file of the source code; each app copied below brings its own.
+        rm -f public/schola-connection.json
         mkdir -p public/main public/about
         cp -r dist/. public/main/
         cp -r "$WEB_DIR"/. public/about/
@@ -130,6 +132,15 @@ jobs:
           printf '<a href="./%s/">%s</a>' "$ver" "$ver" >> public/versions.html
         done
         printf '</body></html>' >> public/versions.html
+
+    # The school this website shows to visitors (docs/SUPABASE-SETUP.md, Part 7b).
+    # Both are public values, kept in repository variables; without them the site
+    # belongs to no school. A secret key stops the run before anything is published.
+    - name: Connect the website to the school's records
+      env:
+        SCHOLA_SUPABASE_URL: ${{ vars.SCHOLA_SUPABASE_URL }}
+        SCHOLA_SUPABASE_KEY: ${{ vars.SCHOLA_SUPABASE_KEY }}
+      run: node scripts/site-connection.mjs public public/latest public/main
 
     - uses: actions/configure-pages@v4
     - uses: actions/upload-pages-artifact@v3
