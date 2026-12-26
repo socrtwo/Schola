@@ -2,7 +2,8 @@
 import type { SignedInUser } from '../../../core/auth';
 import { recordAudit } from '../../../core/audit';
 import { DomainError, NotFoundError } from '../../../core/errors';
-import type { Expense, NewRecord, RecordPatch } from '../../../core/model';
+import { financeRules } from '../../../core/finance';
+import { SETTINGS_ID, type Expense, type NewRecord, type RecordPatch } from '../../../core/model';
 import { formatCents } from '../../../core/money';
 import type { DataStore } from '../../../core/store';
 import { EXPENSE_KIND_LABELS } from '../payments/paymentText';
@@ -13,13 +14,16 @@ function describe(e: Pick<Expense, 'amountCents' | 'kind' | 'payee' | 'paidOn'>)
   return `${formatCents(e.amountCents)} ${EXPENSE_KIND_LABELS[e.kind].toLowerCase()} to ${e.payee}${e.paidOn ? `, paid ${e.paidOn}` : ', not paid yet'}`;
 }
 
-function check(input: ExpenseInput): void {
+async function check(store: DataStore, input: ExpenseInput, before?: Expense): Promise<void> {
   if (!input.payee.trim()) throw new DomainError('payee-required', 'Enter who is being paid.');
   if (!Number.isSafeInteger(input.amountCents) || input.amountCents <= 0) throw new DomainError('bad-amount', 'Enter an amount greater than zero.');
+  if (input.paidOn && !before?.paidOn && !input.voucherDate && financeRules(await store.collection('settings').get(SETTINGS_ID)).requireVoucher) {
+    throw new DomainError('voucher-required', 'Enter the date of the invoice or voucher before marking this as paid.');
+  }
 }
 
 export async function createExpense(store: DataStore, user: SignedInUser | null, input: ExpenseInput): Promise<Expense> {
-  check(input);
+  await check(store, input);
   const saved = await store.collection('expenses').insert(input);
   await recordAudit(store, user, { action: 'create', collection: 'expenses', recordId: saved.id, summary: `Recorded an expense: ${describe(saved)}.` });
   return saved;
@@ -29,7 +33,7 @@ export async function createExpense(store: DataStore, user: SignedInUser | null,
 export async function updateExpense(
   store: DataStore, user: SignedInUser | null, before: Expense, input: ExpenseInput,
 ): Promise<Expense> {
-  check(input);
+  await check(store, input, before);
   const patch: RecordPatch<Expense> = { ...input };
   const saved = await store.collection('expenses').update(before.id, patch, { expectedVersion: before.version });
   await recordAudit(store, user, {

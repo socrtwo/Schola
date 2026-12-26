@@ -13,14 +13,16 @@ import { AttendanceTab } from './reports/AttendanceTab';
 import { CompareTab } from './reports/CompareTab';
 import { MoneyTab } from './reports/MoneyTab';
 import { OverviewTab } from './reports/OverviewTab';
-import { defaultTermKey, LoadError, TermSelect, termName } from './reports/shared';
+import { defaultTermKey, LoadError, TermSelect, termName, useCanSumMoney } from './reports/shared';
 import { useReportData } from './reports/useReportData';
 
 type Tab = 'overview' | 'money' | 'attendance' | 'compare';
 
 export default function Reports() {
   const canView = usePermission('reports.view');
-  const canFinance = usePermission('reports.finance');
+  const mayFinance = usePermission('reports.finance');
+  const canSum = useCanSumMoney();
+  const canFinance = mayFinance && canSum;
   const canExport = usePermission('reports.export');
   const canSeeNames = usePermission('people.view');
   const settings = useSettings();
@@ -65,6 +67,10 @@ export default function Reports() {
         These are the first reports. Reports on any field, charts you build yourself, and PDF and Excel files will come in a later version of Schola.
         {canExport ? ' Each table can be downloaded as a CSV file, which opens in Excel, Numbers or Google Sheets.' : ''}
       </Notice>
+
+      {mayFinance && !canSum && (
+        <Notice>Your account does not show single payments, so there are no money figures here. The treasurer files the financial reports under Council records.</Notice>
+      )}
 
       {loadError && <LoadError what="the terms" error={loadError} />}
       {report.error && <LoadError what={report.error.what} error={report.error.message} />}

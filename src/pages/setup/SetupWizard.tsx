@@ -84,7 +84,7 @@ function SignInToSetUp({ title, tone = 'warning', children }: { title: string; t
       <Notice tone={tone} title={title}>{children}</Notice>
       <div className="flex flex-wrap gap-3">
         <Link to="/signin" className="btn-xl-primary">Sign in</Link>
-        <Link to="/" className="btn-xl-secondary">Back to the catalog</Link>
+        <Link to="/classes" className="btn-xl-secondary">Back to the catalog</Link>
       </div>
     </Frame>
   );

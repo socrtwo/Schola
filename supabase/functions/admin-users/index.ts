@@ -3,8 +3,9 @@
 // Adds a staff account: creates the Supabase login (with a starting password,
 // or by sending Supabase's invitation email) and the matching row in
 // public.app_users with the chosen roles. Only a signed-in Schola user whose
-// roles include "users.manage" (administrators) may call it; the database
-// itself answers that question for the caller's token.
+// roles include "users.manage" may call it, and only an administrator can add
+// another administrator; the database itself answers both questions for the
+// caller's token.
 //
 // Creating logins needs the project's service_role key. Supabase gives it to
 // Edge Functions as the SUPABASE_SERVICE_ROLE_KEY secret; it never leaves
@@ -76,7 +77,7 @@ Deno.serve(async (req: Request) => {
   });
   const allowed = await caller.rpc('schola_has_permission', { p: 'users.manage' });
   if (allowed.error) return refuse(401, 'signed-out', 'Please sign in again.');
-  if (allowed.data !== true) return refuse(403, 'not-allowed', 'Only a Schola administrator can add accounts.');
+  if (allowed.data !== true) return refuse(403, 'not-allowed', 'Your account is not allowed to add accounts.');
 
   let body: CreateRequest;
   try {
@@ -101,6 +102,11 @@ Deno.serve(async (req: Request) => {
   const roles = [...new Set(body.roles.filter((r): r is string => typeof r === 'string'))];
   const unknown = roles.filter(r => !knownRoles.has(r));
   if (unknown.length) return refuse(400, 'bad-roles', `Unknown role: ${unknown.join(', ')}.`);
+  if (roles.includes('admin')) {
+    // Of all roles only the administrator's holds storage.manage.
+    const isAdmin = await caller.rpc('schola_has_permission', { p: 'storage.manage' });
+    if (isAdmin.data !== true) return refuse(403, 'not-allowed', 'Only an administrator can make someone an administrator.');
+  }
   if (roles.includes('presenter') && !presenterId) {
     return refuse(400, 'no-presenter', 'A presenter account must be linked to a presenter record.');
   }

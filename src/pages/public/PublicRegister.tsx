@@ -55,7 +55,7 @@ export default function PublicRegister() {
     return (
       <PublicLayout org={state.info.org}>
         <Unavailable org={state.info.org} reason="off" />
-        <p className="mt-4"><Link to="/" className="text-blue-800 underline font-semibold text-lg">See the classes and events, and print a mail-in form</Link></p>
+        <p className="mt-4"><Link to="/classes" className="text-blue-800 underline font-semibold text-lg">See the classes and events, and print a mail-in form</Link></p>
       </PublicLayout>
     );
   }
@@ -181,7 +181,7 @@ function RegisterFlow({ info, offerings, reload }: { info: PublicSchoolInfo; off
             </Notice>
           )}
           <ChooseList offerings={offerings} membershipLabel={info.membershipLabel} isChosen={basket.has} onToggle={id => { basket.toggle(id); setChooseError(null); }} />
-          <Nav back={<Link to="/" className="btn-xl-secondary"><ArrowLeft className="w-5 h-5" aria-hidden="true" />Back to the list</Link>}
+          <Nav back={<Link to="/classes" className="btn-xl-secondary"><ArrowLeft className="w-5 h-5" aria-hidden="true" />Back to the list</Link>}
             next={<button type="button" className="btn-xl-primary" onClick={goDetails}>Continue<ChevronRight className="w-5 h-5" aria-hidden="true" /></button>} />
         </StepCard>
       )}
@@ -434,7 +434,7 @@ function Done({ saved, info, secondsLeft, onStay, onReset, headingRef }: {
           <Printer className="w-5 h-5" aria-hidden="true" />Print this page
         </button>
         <button type="button" className="btn-xl-secondary" onClick={onReset}>Register someone else</button>
-        <Link to="/" className="btn-xl-secondary">Back to the list</Link>
+        <Link to="/classes" className="btn-xl-secondary">Back to the list</Link>
       </div>
     </section>
   );

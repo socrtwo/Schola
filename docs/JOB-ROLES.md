@@ -1,0 +1,67 @@
+# Which role for which job
+
+Schools run by volunteers usually describe the work in job titles. This page
+says which Schola role suits each title and what it can do. Titles differ from
+school to school: the ones on the website are typed in under **Website →
+Officers & committees**, and nothing in Schola depends on them.
+
+Give each person the roles for the jobs they do. Someone with two jobs gets
+both roles. An administrator (or an information manager) ticks them under
+**Users & roles**; the president notes the council's approval under **Approve
+access**.
+
+| Job | Role | What they do in Schola |
+|---|---|---|
+| President, Vice President | President | *Snow & emergencies* (call classes off, see whom to tell), *Thank donors*, *Approve access*, *Treasurer's report*, *Council records*, *Reports* |
+| Dean, Assistant Dean | Program chair | *Booking grid* (reserve a date, authorize a presenter's pay, accept), *Offerings*, *Room setups*, *Posters* (approve or ask for changes), *Snow & emergencies* |
+| Curriculum committee | Curriculum committee | *Booking grid*: propose presenters and dates, and see what is still missing |
+| Whoever arranges rooms | Room setups | *Room setups*: chairs, tables, equipment, what housekeeping confirmed; print the list |
+| Secretary, Assistant Secretary | Secretary | *Council records*: minutes, agendas, notices, bylaws, job descriptions, past catalogs; the *Website* pages |
+| Treasurer, Assistant Treasurer | Treasurer | *Payments*, *Deposit batches*, *Expenses* (with the date of the invoice), *Treasurer's report*: funds, budget, moves between funds; file the report for the council |
+| Registrar | Registrar | *Registrations*, *Enter paper form*, *People*, *Payments*, *Rosters & attendance*, *Reports* |
+| Assistant Registrar | Assistant registrar | *Enter paper form* and the payment that came with it |
+| Catalog editors | Catalog editor, and *Catalog prices and dates* where allowed | Titles, texts and pictures of the offerings |
+| Cover designer | Catalog cover editor | The catalog cover (screen still to come) |
+| Publicity committee, photographer | Publicity | *Posters* (ask for approval), *Mealtime announcements*, *Weekly email* |
+| Information manager, information committee | Information manager | *Website* (pages, officers, recordings, pictures), *Users & roles* (not administrators), *Settings*, *Terms & numbering*, *Room setups*, *Rosters & attendance*, *Mealtime announcements*, *Posters*, *Reports* without money |
+| Whoever keeps backups and the storage | Administrator | Everything, including *Data & storage* |
+| Awards committee | Awards committee | *Awards*: applications, interviews, nominees, amounts, what was paid; the public page with dates and how to apply |
+| Attendance committee, greeters | Door volunteer | *Rosters & attendance*: who came, walk-ins, payments at the door |
+| Council members | Executive (read-only) | *Booking grid*, *Council records*, *Reports* |
+| Presenters | Presenter | Their own rosters and attendance |
+
+## Rules built in
+
+- **Two people for one decision.** The curriculum committee proposes; only the
+  program chair reserves, authorizes pay and accepts. Publicity asks; only the
+  program chair approves a poster. The information manager opens accounts; the
+  president approves them.
+- **An account works before it is approved.** The approval is the council's
+  record, not a lock. To stop an account, an administrator or information
+  manager deactivates it. Changing someone's roles asks for a new approval.
+- **An information manager cannot become an administrator**, hand out that
+  role, or change an administrator's account.
+- **Award applications are private** to the awards committee and administrators.
+- **Money stays with the people who keep it.** The information manager and the
+  secretary see no payments. An executive reads the reports the treasurer files
+  under *Council records*.
+- **An invoice before payment** (optional): under *Treasurer's report → Funds &
+  accounts*, Schola can ask for the date of the invoice or voucher before an
+  expense is marked as paid.
+- **Too much paid** (for example, no place was left): the registrar can refund
+  it, or record that the person gives it to the school; it then counts as a
+  donation to the fund chosen for donations.
+
+Online (Supabase), the database enforces all of this. On a single device the
+sign-in is a lock on the screens only, and Schola says so.
+
+## Not in Schola yet
+
+- Calling off a class does not email anyone by itself. Schola lists whom to
+  tell and copies the addresses.
+- Paying by card or PayPal on the website; the page shown after registering says
+  how to pay.
+- Applying for an award on the website; the committee enters applications.
+- Uploading pictures and recordings. The website shows recordings and pictures
+  kept elsewhere, by their web address.
+- The catalog cover editor and the catalog builder.

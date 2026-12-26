@@ -11,14 +11,20 @@
 
 export const ROLES = [
   'admin',
+  'information-manager',
+  'president',
+  'secretary',
   'registrar',
   'assistant-registrar',
   'treasurer',
   'program-chair',
+  'curriculum',
+  'room-setup',
   'catalog-editor',
   'catalog-details',
   'cover-editor',
   'publicity',
+  'awards',
   'reports',
   'presenter',
   'door-volunteer',
@@ -28,19 +34,22 @@ export type Role = typeof ROLES[number];
 
 export const PERMISSIONS = [
   // administration
-  'settings.manage', 'users.manage', 'storage.manage', 'audit.view',
+  'settings.manage', 'users.manage', 'users.approve', 'storage.manage', 'audit.view',
   // programme
-  'terms.edit', 'offerings.view', 'offerings.edit', 'presenters.edit', 'hosts.edit', 'venues.edit',
+  'terms.edit', 'offerings.view', 'offerings.edit', 'offerings.callOff', 'presenters.edit', 'hosts.edit', 'venues.edit',
+  'bookings.view', 'bookings.propose', 'bookings.decide', 'rooms.edit',
   // people
   'people.view', 'people.viewContact', 'people.viewEmail', 'people.edit', 'people.merge', 'people.import',
   // registration
   'registrations.view', 'registrations.enter', 'registrations.edit',
   // money
-  'payments.view', 'payments.record', 'batches.manage', 'expenses.view', 'expenses.edit',
+  'payments.view', 'payments.record', 'batches.manage', 'expenses.view', 'expenses.edit', 'finance.setup', 'donors.thank',
   // meetings
   'rosters.view', 'attendance.record',
   // publishing
-  'catalog.edit', 'catalog.details.edit', 'catalog.cover.edit', 'publicity.edit', 'communications.send',
+  'catalog.edit', 'catalog.details.edit', 'catalog.cover.edit', 'publicity.edit', 'posters.approve', 'communications.send', 'site.edit',
+  // the council's records and the school's awards
+  'records.view', 'records.edit', 'awards.view', 'awards.edit',
   // reports and data
   'reports.view', 'reports.finance', 'reports.export', 'data.export', 'data.import',
 ] as const;
@@ -49,6 +58,8 @@ export type Permission = typeof PERMISSIONS[number];
 export interface RoleInfo {
   label: string;
   description: string;
+  /** Jobs in a school that this role suits, when its name does not say so. */
+  jobs?: readonly string[];
   permissions: readonly Permission[];
   /**
    * Row-level limit: 'own-offerings' = only offerings where the signed-in user's
@@ -70,6 +81,32 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
     description: 'Everything, including settings, user accounts, storage mode, backups and the audit trail.',
     permissions: ALL,
   },
+  'information-manager': {
+    label: 'Information manager',
+    description: 'Keeps the system and the website running: website pages, videos, the catalog and its cover, publicity, terms, settings and who may sign in (not administrators). Does not see money, contact details or award applications. Add the Administrator role for someone who also looks after backups and where the data is kept.',
+    jobs: ['Information Processing Committee'],
+    permissions: [
+      'settings.manage', 'users.manage', 'audit.view', 'terms.edit', 'offerings.view', 'hosts.edit', 'venues.edit',
+      'bookings.view', 'rooms.edit', 'registrations.view', 'rosters.view', 'attendance.record',
+      'catalog.edit', 'catalog.cover.edit', 'publicity.edit', 'site.edit', 'records.view', 'reports.view', 'reports.export',
+    ],
+  },
+  president: {
+    label: 'President',
+    description: 'Sees how the school is doing, calls off classes for snow or another emergency, thanks donors, approves who may sign in, and reads the council\'s records.',
+    jobs: ['Vice President'],
+    permissions: [
+      'users.approve', 'offerings.view', 'offerings.callOff', 'bookings.view', 'people.view', 'people.viewContact',
+      'registrations.view', 'rosters.view', 'payments.view', 'expenses.view', 'donors.thank',
+      'records.view', 'reports.view', 'reports.finance', 'reports.export',
+    ],
+  },
+  secretary: {
+    label: 'Secretary',
+    description: 'Minutes, agendas, notices, bylaws, job descriptions and other records of the council, and the website pages that show them.',
+    jobs: ['Assistant secretary'],
+    permissions: ['offerings.view', 'records.view', 'records.edit', 'site.edit'],
+  },
   registrar: {
     label: 'Registrar',
     description: 'People (including importing them from a CSV file), registrations (online and paper), confirmations, rosters and attendance.',
@@ -90,20 +127,33 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
   },
   treasurer: {
     label: 'Treasurer',
-    description: 'Payments, deposit batches, expenses and presenter pay, and the financial reports.',
+    description: 'Payments, deposit batches, expenses and presenter pay, funds and the budget, and the financial reports.',
+    jobs: ['Assistant treasurer'],
     permissions: [
       'offerings.view', 'people.view', 'registrations.view',
-      'payments.view', 'payments.record', 'batches.manage', 'expenses.view', 'expenses.edit',
-      'reports.view', 'reports.finance', 'reports.export', 'data.export',
+      'payments.view', 'payments.record', 'batches.manage', 'expenses.view', 'expenses.edit', 'finance.setup',
+      'records.view', 'reports.view', 'reports.finance', 'reports.export', 'data.export',
     ],
   },
   'program-chair': {
     label: 'Program chair',
-    description: 'Terms, offerings, numbering, presenters, hosts, venues and the schedule.',
+    description: 'The program of each term: decides on bookings and presenter pay, and looks after terms, offerings, numbering, presenters, hosts, venues, room setups, the schedule and the approval of posters.',
+    jobs: ['Dean', 'Assistant dean'],
     permissions: [
-      'terms.edit', 'offerings.view', 'offerings.edit', 'presenters.edit', 'hosts.edit', 'venues.edit',
-      'registrations.view', 'rosters.view', 'expenses.view', 'reports.view', 'reports.export',
+      'terms.edit', 'offerings.view', 'offerings.edit', 'offerings.callOff', 'presenters.edit', 'hosts.edit', 'venues.edit',
+      'bookings.view', 'bookings.propose', 'bookings.decide', 'rooms.edit', 'posters.approve',
+      'registrations.view', 'rosters.view', 'expenses.view', 'records.view', 'reports.view', 'reports.export',
     ],
+  },
+  curriculum: {
+    label: 'Curriculum committee',
+    description: 'Finds presenters and enters them in the booking grid. The program chair decides.',
+    permissions: ['offerings.view', 'bookings.view', 'bookings.propose'],
+  },
+  'room-setup': {
+    label: 'Room setups',
+    description: 'How each room should be arranged, the equipment needed, and what housekeeping has confirmed.',
+    permissions: ['offerings.view', 'rooms.edit'],
   },
   'catalog-editor': {
     label: 'Catalog editor',
@@ -123,8 +173,14 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
   },
   publicity: {
     label: 'Publicity',
-    description: 'Posters, the weekly email and announcements. Sees people\'s email addresses, but not their other contact details.',
+    jobs: ['Photographer'],
+    description: 'Posters, mealtime announcements, the weekly email and announcements. Sees people\'s email addresses, but not their other contact details.',
     permissions: ['offerings.view', 'publicity.edit', 'communications.send', 'people.view', 'people.viewEmail'],
+  },
+  awards: {
+    label: 'Awards committee',
+    description: 'The school\'s yearly awards: applications, interviews, nominees, amounts and what was paid. These records are private to this role and administrators.',
+    permissions: ['offerings.view', 'awards.view', 'awards.edit'],
   },
   reports: {
     label: 'Reports',
@@ -142,13 +198,15 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
   },
   'door-volunteer': {
     label: 'Door volunteer',
+    jobs: ['Attendance committee', 'Greeter'],
     description: 'On the day: attendance, walk-ins and door payments.',
     permissions: ['offerings.view', 'rosters.view', 'attendance.record', 'payments.record'],
   },
   executive: {
     label: 'Executive (read-only)',
-    description: 'Views offerings, registrations and reports; changes nothing.',
-    permissions: ['offerings.view', 'registrations.view', 'reports.view', 'reports.finance'],
+    description: 'Views offerings, bookings, registrations, the council\'s records and reports; changes nothing.',
+    jobs: ['Council member'],
+    permissions: ['offerings.view', 'bookings.view', 'registrations.view', 'records.view', 'reports.view', 'reports.finance'],
   },
 };
 
@@ -178,6 +236,39 @@ export const CATALOG_DETAIL_FIELDS = [
   'number', 'schedule', 'capacity', 'feeCents', 'memberFeeCents', 'doorPriceCents',
 ] as const;
 export type CatalogDetailField = typeof CATALOG_DETAIL_FIELDS[number];
+
+/**
+ * What a person must be allowed to see for a backup, or a move to another
+ * storage mode, to hold everything. A server that enforces permissions simply
+ * leaves out what they may not see, and restoring such a file would erase it.
+ */
+export const BACKUP_PERMISSIONS: readonly Permission[] = [
+  'data.export', 'users.manage', 'audit.view', 'offerings.view', 'bookings.view', 'people.viewContact',
+  'registrations.view', 'payments.view', 'expenses.view', 'rosters.view', 'communications.send', 'records.view', 'awards.view',
+];
+
+export function canBackUpEverything(roles: readonly Role[]): boolean {
+  const p = permissionsFor(roles);
+  return BACKUP_PERMISSIONS.every(x => p.has(x));
+}
+
+/**
+ * Someone who manages accounts without being an administrator (the
+ * information manager) must not be able to become one: they cannot touch an
+ * administrator's account, hand out that role, or change their own roles.
+ * Checked by the screens, the lock on this device, the database
+ * (schola_guard_app_users) and the admin-users function. `next` = the roles
+ * to give; null for another change of the account. Returns why not, or null.
+ */
+export function accountChangeProblem(
+  me: { userId: string; roles: readonly Role[] } | null, target: { id: string; roles: readonly Role[] } | null, next: readonly Role[] | null,
+): string | null {
+  if (!me || me.roles.includes('admin')) return null;
+  if (target?.roles.includes('admin')) return 'Only an administrator can change an administrator’s account.';
+  if (next?.includes('admin')) return 'Only an administrator can make someone an administrator.';
+  if (next && target && target.id === me.userId) return 'You cannot change your own roles. Ask an administrator.';
+  return null;
+}
 
 /** The roles in table order, without add-ons whose main role is missing. */
 export function tidyRoles(roles: readonly Role[]): Role[] {

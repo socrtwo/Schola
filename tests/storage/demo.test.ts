@@ -53,6 +53,15 @@ function brokenReferences(d: BackupCollections): string[] {
     need(sessionKeys.has(`${a.offeringId}|${a.date}`), 'attendance without a meeting record');
     need(d.enrollments!.some(e => e.offeringId === a.offeringId && e.personId === a.personId && e.status === 'enrolled'), 'attendance for someone not enrolled');
   }
+  for (const b of d.bookings!) {
+    need(opt(terms, b.termId), 'booking term'); need(opt(presenters, b.presenterId), 'booking presenter'); need(opt(venues, b.venueId), 'booking room');
+    need(opt(hosts, b.hostId), 'booking host'); need(opt(offerings, b.offeringId), 'booking offering'); need((b.status === 'accepted') === !!b.offeringId, 'booking accepted');
+    need(s.offeringKinds.some(k => k.key === b.kind) && s.categories.includes(b.category), `booking ${b.title} kind and subject`);
+  }
+  const funds = new Set(s.finance!.funds.map(f => f.key));
+  for (const l of s.finance!.budget) need(funds.has(l.fund), 'budget fund');
+  for (const t of s.finance!.transfers) need(funds.has(t.from) && funds.has(t.to), 'transfer fund');
+  need(funds.has(s.finance!.donationFund), 'donation fund');
   for (const m of d.messages!) { need(opt(terms, m.termId), 'message term'); need(m.offeringIds.every(o => offerings.has(o)), 'message offerings'); }
   return problems;
 }
@@ -87,6 +96,17 @@ describe('buildDemoData', () => {
     expect(s.currentTermId).toBe(d.terms![1].id);
     expect(buildDemoData({ today: '2026-10-01' }).settings![0].currentTermId).toBe(d.terms![0].id);
     expect(buildDemoData({ today: '2027-03-01' }).terms!.map(t => t.name)).toEqual(['Fall 2026', 'Spring 2027']);
+  });
+
+  it('fills the council’s screens with invented records', () => {
+    expect([d.bookings, d.documents, d.awards, d.videos].map(x => x!.length)).toEqual([5, 4, 3, 3]);
+    expect(new Set(d.bookings!.map(b => b.status))).toEqual(new Set(['accepted', 'tentative', 'proposed', 'declined']));
+    const s = d.settings![0];
+    expect(s.sitePages!.map(p => p.slug)).toEqual(['home', 'about']);
+    expect(s.positions!.length).toBeGreaterThanOrEqual(15);
+    expect(s.positions!.every(p => !p.holder || p.holder.endsWith('(demonstration)'))).toBe(true);
+    expect(d.videos!.every(v => v.url.startsWith('https://example.org/'))).toBe(true);
+    expect((d.offerings as Offering[]).filter(o => o.setup).length).toBe(3);
   });
 
   it('numbers offerings 100–135 / 150–160 in the first term and 200–235 / 250–260 in the second', () => {
@@ -251,6 +271,29 @@ describe('loadDemoData', () => {
     expect(audit[0].action).toBe('import');
     expect(audit[0].userName).toBe('Staff Member');
     expect(audit[0].summary).toMatch(/demonstration/);
+  });
+
+  it('keeps the website, officers, funds and awards program the school already wrote', async () => {
+    const store = new MemoryStore();
+    const own = {
+      sitePages: [{ id: 'p', slug: 'home', title: 'Ours', body: 'Text', inMenu: false, published: true, order: 1 }],
+      finance: { ...buildDemoData({ today: TODAY }).settings![0].finance!, funds: [{ key: 'ours', label: 'Ours' }] },
+    };
+    await store.collection('settings').putMany([{ ...defaultSettings(), ...own }]);
+    await loadDemoData(store, { today: TODAY });
+    const s = (await store.collection('settings').get(SETTINGS_ID))!;
+    expect(s.sitePages).toEqual(own.sitePages);
+    expect(s.finance).toEqual(own.finance);
+    expect(s.positions!.length).toBeGreaterThan(0);
+    expect(s.awardsProgram!.published).toBe(true);
+  });
+
+  it('welcomes visitors under the name the school gave itself', async () => {
+    const store = new MemoryStore();
+    await store.collection('settings').putMany([{ ...defaultSettings(), org: { name: 'Example Lifelong Learning' } }]);
+    await loadDemoData(store, { today: TODAY });
+    const s = (await store.collection('settings').get(SETTINGS_ID))!;
+    expect(s.sitePages!.find(p => p.slug === 'home')!.title).toBe('Welcome to Example Lifelong Learning');
   });
 
   it('writes the demonstration settings when there are none', async () => {

@@ -10,6 +10,8 @@
 #   2. applies tests/supabase/db/supabase-stub.sql (a minimal stand-in for
 #      Supabase's auth and storage schemas and roles), then every file in
 #      supabase/migrations in order, then the test helpers;
+#      A second database takes the older migrations and then the update script in
+#      supabase/updates, keeps its records, and must end up like the first;
 #   3. runs every tests/supabase/db/*.test.sql file (each in a transaction
 #      that is rolled back) and the concurrency test (parallel connections);
 #   4. if a PostgREST binary is available (POSTGREST_BIN, or "postgrest" on
@@ -88,6 +90,33 @@ done
 run_sql_file "$HERE/db/test-helpers.sql" >/dev/null
 
 PASS=0
+
+# Projects set up with an older version run supabase/updates/*.sql instead of the
+# newest migrations. A second database takes that road; afterwards both must be alike.
+echo "── a version 1 project, brought up to date with supabase/updates/schola-update-2.sql"
+UPD_DB="schola_update_check"
+UPD_URL="$(echo "$DB_URL" | sed -E 's#/[^/?]+(\?.*)?$#/'"$UPD_DB"'\1#')"
+"$PSQL" "$DB_URL" -X -q -v ON_ERROR_STOP=1 -c "drop database if exists $UPD_DB" -c "create database $UPD_DB" 2>/dev/null
+on_old() { "$PSQL" "$UPD_URL" -X -q -t -A -v ON_ERROR_STOP=1 "$@"; }
+on_old -f "$HERE/db/supabase-stub.sql" >/dev/null 2>&1
+for f in $(ls "$ROOT/supabase/migrations/"*.sql | sort); do
+  [[ "$(basename "$f")" < "20261226" ]] && on_old -f "$f" >/dev/null
+done
+on_old -f "$HERE/db/update-before.sql" >/dev/null
+on_old -f "$ROOT/supabase/updates/schola-update-2.sql" >/dev/null
+OUT="$(on_old -f "$HERE/db/update-after.sql" 2>&1)" || { echo "$OUT"; echo "FAILED: records after the update"; exit 1; }
+echo "$OUT" | grep 'ok - ' | sed -E 's/^.*NOTICE: +/   /'
+PASS=$((PASS + $(echo "$OUT" | grep -c 'ok - ')))
+if AGAIN="$(on_old -f "$ROOT/supabase/updates/schola-update-2.sql" 2>&1)"; then echo "FAILED: the update ran twice"; exit 1; fi
+echo "$AGAIN" | grep -q "nothing to update. Nothing was changed" || { echo "$AGAIN"; echo "FAILED: unclear message when the update runs twice"; exit 1; }
+echo "   ok - running the update again changes nothing and says so"
+schema_of() { "$PG_BIN/pg_dump" "$1" --schema=public --schema-only --no-owner | grep -v '^\\\(un\)\?restrict ' ; "$PSQL" "$1" -X -t -A -c "select role, permission from public.schola_role_permissions order by 1, 2" -c "select role, label, scope from public.schola_roles order by 1"; }
+# (the test helpers live in their own schema, so they do not show up here)
+diff <(schema_of "$DB_URL") <(schema_of "$UPD_URL") > "${WORK:-/tmp}/update.diff" || { head -40 "${WORK:-/tmp}/update.diff"; echo "FAILED: an updated project differs from a new one"; exit 1; }
+echo "   ok - an updated project has the same tables, rules and roles as a new one"
+PASS=$((PASS + 2))
+"$PSQL" "$DB_URL" -X -q -c "drop database $UPD_DB"
+
 for f in $(ls "$HERE/db/"*.test.sql | sort); do
   echo "── $(basename "$f")"
   OUT="$("$PSQL" "$DB_URL" -X -q -v ON_ERROR_STOP=1 -f "$f" 2>&1)" || { echo "$OUT" | sed 's/^/   /'; echo "FAILED in $(basename "$f")"; exit 1; }

@@ -11,6 +11,7 @@ import { SupabaseAuth } from './auth';
 import { checkSettings, getClient, makeTestClient, type SupabaseSettings } from './client';
 import { NOT_INSTALLED_MESSAGE, PAUSED_MESSAGE, isNetworkFailure, looksPaused, type SupabaseErrorLike } from './errors';
 import { SupabasePublicApi } from './publicApi';
+import { OUTDATED_MESSAGE, SCHEMA_VERSION } from './schemaVersion';
 import { SupabaseStore } from './store';
 
 /** The settings from a StorageConfig, checked (never a secret key). Throws StorageError('not-ready') if unusable. */
@@ -19,8 +20,6 @@ function settingsFrom(config: StorageConfig): SupabaseSettings {
   if (!check.ok) throw new StorageError('not-ready', check.message, 'supabase');
   return { url: check.url, anonKey: check.anonKey };
 }
-
-export const SCHEMA_VERSION = 1;
 
 /**
  * Plain-language result of trying a Project URL and key (used by the setup
@@ -57,7 +56,7 @@ export async function testSupabaseConnection(config: StorageConfig): Promise<{ o
   const s = (res.data ?? {}) as { installed?: boolean; schemaVersion?: number; hasSettings?: boolean; hasAdmin?: boolean };
   if (!s.installed) return { ok: false, message: NOT_INSTALLED_MESSAGE };
   if ((s.schemaVersion ?? 0) < SCHEMA_VERSION) {
-    return { ok: false, message: 'The Supabase project has an older version of Schola\'s tables. Run the newer Schola SQL as described in the Supabase setup guide.' };
+    return { ok: false, message: OUTDATED_MESSAGE };
   }
   return {
     ok: true,

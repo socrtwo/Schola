@@ -76,7 +76,7 @@ export default function SignIn() {
           <h1 className="text-2xl font-bold text-gray-900">Staff sign-in</h1>
           <p className="text-base text-gray-700 mt-1">
             For the school's staff and volunteers. To sign up for an offering, go to the{' '}
-            <Link to="/" className="text-blue-800 underline font-semibold">list of offerings</Link>.
+            <Link to="/classes" className="text-blue-800 underline font-semibold">list of offerings</Link>.
           </p>
         </div>
 

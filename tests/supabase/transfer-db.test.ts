@@ -12,6 +12,7 @@
  * sign-in and file services are not tested here. Skipped (with a message)
  * when no database is configured. Fictional names only.
  */
+import { createLocalPublicApi } from '../../src/core/registration';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { recordAudit } from '../../src/core/audit';
@@ -29,10 +30,11 @@ import { loadStorageConfig, type ConnectorModule } from '../../src/storage/regis
 import { SupabaseAuth } from '../../src/storage/supabase/auth';
 import { TABLE_SPECS } from '../../src/storage/supabase/fields';
 import { connector as supabaseConnector } from '../../src/storage/supabase';
+import { SupabasePublicApi } from '../../src/storage/supabase/publicApi';
 import { SupabaseStore } from '../../src/storage/supabase/store';
 import { countAllRecords, switchStorage, TARGET_SIGN_IN_MESSAGE } from '../../src/storage/switch';
 import {
-  FakeSupabaseServices, HAS_POSTGREST, MemoryStorage, NO_POSTGREST_MESSAGE, makeHarnessClient, sql, wipeDatabase,
+  FakeSupabaseServices, HAS_POSTGREST, MemoryStorage, NO_POSTGREST_MESSAGE, anonToken, makeHarnessClient, makeTestClient, sql, wipeDatabase,
 } from './support';
 
 const TODAY = '2026-12-20';
@@ -70,6 +72,8 @@ async function demoSource(): Promise<MemoryStore> {
   await s.collection('payments').update(payment.id, { recordedByUserId: nobody.userId });
   const registration = (await s.collection('registrations').list())[0];
   await s.collection('registrations').update(registration.id, { enteredByUserId: nobody.userId });
+  const published = (await s.collection('offerings').list()).find(o => o.status === 'published')!;
+  await s.collection('sessions').insert({ offeringId: published.id, date: '2099-01-05', held: false, walkInCount: 0, recordedByUserId: null, calledOffReason: 'Snow' });
   await s.collection('users').insert({
     email: 'pat.local@example.org', displayName: 'Pat Local', roles: ['registrar'], active: true, presenterId: null, lastSignInAt: null,
   } as NewRecord<AppUser>);
@@ -162,6 +166,12 @@ if (!HAS_POSTGREST) {
       expect(sql(`select count(*) from public.payments where recorded_by_user_id = '${OPEN_ACCESS_USER_ID}'`)).toBe('1');
       expect(sql(`select count(*) from public.registrations where entered_by_user_id = '${OPEN_ACCESS_USER_ID}'`)).toBe('1');
       expect(sql(`select count(*) from public.app_users where email = 'pat.local@example.org'`)).toBe('0');
+
+      // Visitors see the same website from the database (public_site() in SQL) as from this device.
+      const site = await createLocalPublicApi(source).site();
+      expect(site.pages.length * site.positions.length * site.venues.length * site.videos.length * site.calledOff.length).toBeGreaterThan(0);
+      expect(site.awards).not.toBeNull();
+      expect(await new SupabasePublicApi(makeTestClient(anonToken())).site()).toEqual(site);
 
       // A second move into the same project is refused unless asked to replace; replacing keeps the administrator.
       const again = await rejection(switchStorage(source, TARGET, {

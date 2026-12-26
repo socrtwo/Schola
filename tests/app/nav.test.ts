@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { homePathFor, NAV_GROUPS, navSectionsFor } from '../../src/app/nav';
+import { canOpen, homePathFor, NAV_GROUPS, navSectionsFor } from '../../src/app/nav';
 import { ADMIN_ROUTES } from '../../src/app/routes';
-import { can, ROLES } from '../../src/core/roles';
+import { ROLES } from '../../src/core/roles';
 
 describe('navigation per role', () => {
   it('lists exactly the screens each role may open, in their groups', () => {
     for (const role of ROLES) {
       const listed = navSectionsFor([role]).flatMap(s => s.routes.map(r => r.path));
-      const allowed = ADMIN_ROUTES.filter(r => !r.hidden && can([role], r.permission)).map(r => r.path);
+      const allowed = ADMIN_ROUTES.filter(r => !r.hidden && canOpen([role], r)).map(r => r.path);
       expect(new Set(listed), role).toEqual(new Set(allowed));
       for (const s of navSectionsFor([role])) {
         expect(s.routes.length).toBeGreaterThan(0);

@@ -7,6 +7,8 @@ import {
   ConflictError, DomainError, NotFoundError, PermissionError, StorageError, ValidationError,
 } from '../../core/errors';
 
+import { OUTDATED_MESSAGE } from './schemaVersion';
+
 export const ERROR_KEY = 'supabase';
 
 export const OFFLINE_MESSAGE =
@@ -48,7 +50,9 @@ function ownMessage(e: SupabaseErrorLike): string | null {
 }
 
 const INVALID_VALUE_CODES = new Set(['23514', '22P02', '22007', '22008', '22003', '23502', '22001', '22023', '22P05', '2201B']);
-const NOT_INSTALLED_CODES = new Set(['42P01', '42883', '42703', 'PGRST202', 'PGRST204', 'PGRST205', 'PGRST200']);
+/** A column Schola asks for is not there: the tables are from before an update. */
+const OUTDATED_CODES = new Set(['42703', 'PGRST204']);
+const NOT_INSTALLED_CODES = new Set(['42P01', '42883', 'PGRST202', 'PGRST205', 'PGRST200']);
 
 export function isNetworkFailure(status: number | undefined, e: SupabaseErrorLike | null | undefined): boolean {
   if (status === 0) return true;
@@ -86,6 +90,7 @@ export function toScholaError(e: SupabaseErrorLike | null | undefined, status: n
   }
   if (code.startsWith('PGRST30') || status === 401 && code !== '42501') return new PermissionError(SIGNED_OUT_MESSAGE);
   if (code === '42501' || status === 403 || status === 401) return new PermissionError(ownMessage(e ?? {}) ?? DEFAULT_PERMISSION);
+  if (OUTDATED_CODES.has(code)) return new StorageError('not-ready', OUTDATED_MESSAGE, ERROR_KEY);
   if (NOT_INSTALLED_CODES.has(code)) return new StorageError('not-ready', NOT_INSTALLED_MESSAGE, ERROR_KEY);
   if (INVALID_VALUE_CODES.has(code)) {
     return new ValidationError(`The database refused a value in this record (${e?.message ?? 'invalid value'}).${saved}`);

@@ -142,6 +142,106 @@ export interface CommunicationSettings {
   replyTo?: string;
 }
 
+/**
+ * A page of the school's public website (#/page/<slug>): about the school,
+ * bylaws, how to apply for an award… The page whose slug is 'home', once
+ * published, is what visitors see first.
+ */
+export interface SitePage {
+  id: ID;
+  /** Part of the page's address: small letters, digits and '-'. Unique. */
+  slug: string;
+  title: string;
+  /** Simple Markdown, like policy pages. */
+  body: string;
+  published: boolean;
+  /** Listed in the public menu. */
+  inMenu: boolean;
+  order: number;
+}
+
+/** An office or committee of the school, for the list of who does what. */
+export interface Position {
+  id: ID;
+  title: string;
+  /** Heading it is listed under, e.g. "Officers" or "Committees". */
+  group: string;
+  /** Who holds it now, as it should be shown; several names are fine. */
+  holder?: string;
+  /** Shown on the website when published, so use a school address. */
+  email?: string;
+  /** The job description, in simple Markdown. */
+  duties: string;
+  published: boolean;
+  order: number;
+}
+
+/** A purse kept apart in the books, e.g. the program, an awards fund, an endowment. */
+export interface Fund {
+  key: string;
+  label: string;
+  /** Where its money is kept, if not where the way of paying decides. */
+  account?: string;
+  /** What was in it at the start of `openingOn`, before anything recorded here. */
+  openingCents?: Cents;
+  openingOn?: ISODate | null;
+}
+
+/** Money moved from one fund to another, e.g. a surplus given to the awards. */
+export interface FundTransfer {
+  id: ID;
+  on: ISODate;
+  from: string;
+  to: string;
+  amountCents: Cents;
+  note?: string;
+}
+
+/** One line of a year's budget. */
+export interface BudgetLine {
+  id: ID;
+  /** The calendar year in which the fiscal year starts. */
+  year: number;
+  fund: string;
+  direction: 'income' | 'expense';
+  /** The kind of payment or expense it plans for, e.g. 'registration' or 'presenter-fee'. */
+  kind: string;
+  amountCents: Cents;
+}
+
+export interface FinanceRules {
+  /** 1 = January … 12 = December. */
+  fiscalYearStartMonth: number;
+  /** Always at least one. The first is used when nothing else decides. */
+  funds: Fund[];
+  /** Fund that donations go to unless a payment says otherwise. */
+  donationFund: string;
+  /** Names of the bank accounts, by way of paying ("Checks go to…"). */
+  accountByMethod: Partial<Record<PaymentMethod, string>>;
+  budget: BudgetLine[];
+  transfers: FundTransfer[];
+  /** Donations of this much or more are listed for a personal thank-you; null = none. */
+  thankFromCents: Cents | null;
+  /** Ask for the date of the invoice or voucher before an expense can be marked paid. */
+  requireVoucher: boolean;
+}
+
+/** The school's yearly awards (scholarships): what it is called and its dates. */
+export interface AwardsProgram {
+  name: string;
+  campaignFrom: ISODate | null;
+  campaignTo: ISODate | null;
+  applicationsClose: ISODate | null;
+  selectionOn: ISODate | null;
+  ceremonyOn: ISODate | null;
+  /** The usual amount of one award. */
+  amountCents: Cents | null;
+  /** Who may apply, and how. Simple Markdown. */
+  qualifications: string;
+  /** Show it on the website. */
+  published: boolean;
+}
+
 export interface Settings extends BaseRecord {
   schemaVersion: 2;
   org: OrgProfile;
@@ -154,6 +254,15 @@ export interface Settings extends BaseRecord {
   registration: RegistrationRules;
   membership: MembershipRules;
   communications: CommunicationSettings;
+  /**
+   * The next four are optional: absent on a school set up before they existed.
+   * Read them through src/core/site.ts, finance.ts and awards.ts, which fill in
+   * what is missing.
+   */
+  sitePages?: SitePage[];
+  positions?: Position[];
+  finance?: FinanceRules;
+  awardsProgram?: AwardsProgram;
   timezone: string;
   currency: 'USD';
   /** 0 = Sunday, 1 = Monday. */
@@ -241,6 +350,31 @@ export type Schedule =
 
 export type OfferingStatus = 'draft' | 'published' | 'cancelled' | 'archived';
 
+export type RoomLayout = 'rows' | 'classroom' | 'tables' | 'u-shape' | 'circle' | 'open' | 'other';
+
+/** How the room should be made ready for an offering, and what is needed in it. */
+export interface RoomSetup {
+  layout: RoomLayout;
+  chairs: number | null;
+  tables: number | null;
+  /** e.g. "Projector and screen", "Microphone", "Piano". */
+  equipment: string[];
+  /** Anything the people who set up the room should know. */
+  instructions?: string;
+  /** When the room must be ready; null = not decided. */
+  readyBy: ISOTime | null;
+  /** 'planned' = written down; 'asked' = housekeeping was asked; 'confirmed' = they agreed. */
+  status: 'planned' | 'asked' | 'confirmed';
+}
+
+/** Whether the poster for an offering may be handed out. */
+export interface PosterApproval {
+  status: 'asked' | 'approved' | 'changes';
+  byName: string;
+  on: ISODate;
+  note?: string;
+}
+
 export interface Offering extends BaseRecord {
   termId: ID | null;
   /** Catalog number, e.g. "105" or "ART-2"; unique within a term. */
@@ -277,6 +411,10 @@ export interface Offering extends BaseRecord {
   imageCredit?: string;
   catalogOrder?: number;
   featured?: boolean;
+  /** Absent = nobody has said how the room should be set up. */
+  setup?: RoomSetup | null;
+  /** Absent = approval of the poster was never asked for. */
+  poster?: PosterApproval | null;
   custom: CustomValues;
 }
 
@@ -438,6 +576,11 @@ export interface Payment extends BaseRecord {
    * at the original. Optional: absent means this is not a correction.
    */
   reversesPaymentId?: ID | null;
+  /** Fund.key. Absent: donations go to the donation fund, the rest to the first fund. */
+  fund?: string;
+  /** For donations: when somebody from the school thanked the donor, and who. */
+  thankedOn?: ISODate | null;
+  thankedBy?: string;
 }
 
 export type ExpenseKind =
@@ -456,6 +599,11 @@ export interface Expense extends BaseRecord {
   method?: PaymentMethod | null;
   checkNumber?: string;
   notes?: string;
+  /** Fund.key. Absent = the first fund. */
+  fund?: string;
+  /** Date and number of the invoice or voucher the payment is based on. */
+  voucherDate?: ISODate | null;
+  voucherNumber?: string;
 }
 
 /** A bank deposit of checks and cash; payments point to it with batchId. */
@@ -485,6 +633,11 @@ export interface SessionLog extends BaseRecord {
   /** People who came without registering. Door money is a Payment of kind 'door'. */
   walkInCount: number;
   notes?: string;
+  /**
+   * Set when the meeting was called off, e.g. for snow. Unlike `notes`, which
+   * are for staff, this is shown to the public with the cancellation.
+   */
+  calledOffReason?: string;
   recordedByUserId: ID | null;
 }
 
@@ -494,6 +647,122 @@ export interface Attendance extends BaseRecord {
   date: ISODate;
   personId: ID;
   present: boolean;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Planning, council records, awards, recordings
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * 'proposed' = somebody found a presenter; 'tentative' = the program chair
+ * reserved the date; 'accepted' = the material is ready for the catalog and
+ * the offering was made from it.
+ */
+export type BookingStatus = 'proposed' | 'tentative' | 'accepted' | 'declined' | 'withdrawn';
+
+/** A presenter and date being arranged for a coming term: one line of the booking grid. */
+export interface Booking extends BaseRecord {
+  termId: ID | null;
+  title: string;
+  /** OfferingKind.key */
+  kind: string;
+  category: string;
+  /** null = no date agreed yet. */
+  date: ISODate | null;
+  start: ISOTime | null;
+  end: ISOTime | null;
+  venueId: ID | null;
+  /** The presenter's record, once there is one; the name is kept either way. */
+  presenterId: ID | null;
+  presenterName: string;
+  presenterEmail?: string;
+  presenterPhone?: string;
+  /** Description for the catalog. */
+  abstract: string;
+  /** About the presenter, for the catalog. */
+  bio: string;
+  /** What the presenter asks to be paid; 0 = nothing. */
+  honorariumCents: Cents;
+  /** null = not authorized. Changing the amount takes the authorization away. */
+  honorariumAuthorizedOn: ISODate | null;
+  honorariumAuthorizedBy?: string;
+  hostId: ID | null;
+  /** Equipment, travel, dinner with the presenter… */
+  notes?: string;
+  bookedByUserId: ID | null;
+  bookedByName: string;
+  status: BookingStatus;
+  decidedOn: ISODate | null;
+  decidedBy?: string;
+  /** Why it was declined, or what is still needed. */
+  decisionNote?: string;
+  /** The offering made when the booking was accepted. */
+  offeringId: ID | null;
+}
+
+export type DocumentKind =
+  | 'minutes' | 'agenda' | 'notice' | 'decision' | 'bylaws' | 'job-description'
+  | 'report' | 'correspondence' | 'catalog' | 'other';
+
+/** A record of the school's council: minutes, agendas, bylaws, old catalogs… For staff only. */
+export interface CouncilDocument extends BaseRecord {
+  title: string;
+  kind: DocumentKind;
+  /** The day of the meeting, or the date on the document. */
+  date: ISODate | null;
+  /** Simple Markdown; may be empty when `link` or `keptAt` says where it is. */
+  body: string;
+  /** Web address of the file, if it is kept elsewhere. */
+  link?: string;
+  /** Where the paper original is, e.g. "Office, blue binder". */
+  keptAt?: string;
+  status: 'draft' | 'final';
+}
+
+export type AwardStatus = 'applied' | 'interviewed' | 'nominated' | 'approved' | 'declined';
+
+export interface AwardPayout {
+  id: ID;
+  on: ISODate;
+  amountCents: Cents;
+  /** Usually the college. */
+  paidTo: string;
+  reference?: string;
+}
+
+/** One application for the school's award, and what became of it. Private. */
+export interface Award extends BaseRecord {
+  /** The year of the ceremony. */
+  year: number;
+  applicantName: string;
+  email?: string;
+  phone?: string;
+  /** Where the applicant works or belongs, e.g. a dining room. */
+  affiliation?: string;
+  college: string;
+  program?: string;
+  statement?: string;
+  interviewNotes?: string;
+  status: AwardStatus;
+  /** Amount awarded; null until decided. */
+  amountCents: Cents | null;
+  /** When the council approved the amount. */
+  approvedOn: ISODate | null;
+  payouts: AwardPayout[];
+}
+
+/** A recording for the public video library. The video itself stays where it is hosted. */
+export interface Video extends BaseRecord {
+  title: string;
+  presenterName?: string;
+  description?: string;
+  url: string;
+  recordedOn: ISODate | null;
+  offeringId: ID | null;
+  termId: ID | null;
+  /** The presenter agreed to be recorded and shown. */
+  permissionOnFile: boolean;
+  published: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -517,6 +786,13 @@ export interface Message extends BaseRecord {
   error?: string;
 }
 
+/** The council's approval of what an account may do. Counts only for the roles it lists. */
+export interface AccessApproval {
+  roles: import('./roles').Role[];
+  on: ISODate;
+  by: string;
+}
+
 /**
  * A person who can sign in to the editors' screens. Passwords are never stored
  * here: the auth provider of the storage mode keeps them (see src/core/auth.ts).
@@ -529,6 +805,8 @@ export interface AppUser extends BaseRecord {
   /** For the 'presenter' role: which presenter record is theirs. */
   presenterId: ID | null;
   lastSignInAt: Timestamp | null;
+  /** Absent = the council has not approved this account's access yet. */
+  accessApproval?: AccessApproval | null;
 }
 
 export interface AuditEntry extends BaseRecord {
@@ -578,6 +856,10 @@ export interface RecordTypes {
   users: AppUser;
   audit: AuditEntry;
   attachments: AttachmentMeta;
+  bookings: Booking;
+  documents: CouncilDocument;
+  awards: Award;
+  videos: Video;
 }
 
 export type CollectionName = keyof RecordTypes;
@@ -586,7 +868,7 @@ export type CollectionName = keyof RecordTypes;
 export const COLLECTIONS: readonly CollectionName[] = [
   'settings', 'users', 'terms', 'series', 'presenters', 'hosts', 'venues', 'attachments',
   'offerings', 'people', 'registrations', 'enrollments', 'batches', 'payments', 'expenses',
-  'sessions', 'attendance', 'messages', 'audit',
+  'sessions', 'attendance', 'bookings', 'documents', 'awards', 'videos', 'messages', 'audit',
 ] as const;
 
 /** What a caller supplies to create a record; the store fills in the rest. */

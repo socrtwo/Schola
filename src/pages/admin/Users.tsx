@@ -10,9 +10,12 @@
 import { useState } from 'react';
 import { CheckCircle2, KeyRound, ShieldCheck, UserPlus, UserX } from 'lucide-react';
 import { localLockOf } from '../../app/localLock';
+import { approvalState } from '../../core/access';
 import { recordAudit } from '../../core/audit';
 import type { AppUser } from '../../core/model';
 import { useAction, useAuth, useQuery, useStore } from '../../core/react';
+import { formatDate } from '../../core/text';
+import { accountChangeProblem } from '../../core/roles';
 import { ConfirmDialog, EmptyState, Notice, PageHeader, useToast } from '../../ui';
 import { RoleTable } from './users/RoleTable';
 import { cannotDeactivate, roleLabels } from './users/rules';
@@ -105,6 +108,7 @@ export default function Users() {
             {list.map(u => {
               const blocked = cannotDeactivate(u, list, me?.userId ?? null, lock);
               const isMe = me?.userId === u.id;
+              const notMine = accountChangeProblem(me, u, u.roles);
               return (
                 <li key={u.id} className="card space-y-2">
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -133,23 +137,25 @@ export default function Users() {
                         <dd>{lock.hasPassword(u.id) ? 'Set' : 'Not set (cannot sign in on this device)'}</dd>
                       </>
                     )}
+                    <dt className="font-semibold">Council approval</dt>
+                    <dd>{{ approved: `Yes, ${formatDate(u.accessApproval?.on)}, by ${u.accessApproval?.by}`, changed: 'Roles changed since it was given', none: 'Not yet' }[approvalState(u)]}</dd>
                     <dt className="font-semibold">Last signed in</dt>
                     <dd>{formatWhen(u.lastSignInAt)}</dd>
                   </dl>
                   <div className="flex flex-wrap gap-2 pt-1">
-                    {canSetRoles && (
+                    {canSetRoles && !notMine && (
                       <button type="button" className="btn-secondary" onClick={() => setDialog({ kind: 'roles', user: u })}>
                         <ShieldCheck className="w-5 h-5" aria-hidden="true" /> Change roles
                         <span className="sr-only"> for {u.displayName}</span>
                       </button>
                     )}
-                    {lock && lock.lockSet && (
+                    {lock && lock.lockSet && (isMe || !accountChangeProblem(me, u, null)) && (
                       <button type="button" className="btn-secondary" onClick={() => setDialog({ kind: 'password', user: u })}>
                         <KeyRound className="w-5 h-5" aria-hidden="true" /> Set password
                         <span className="sr-only"> for {u.displayName}</span>
                       </button>
                     )}
-                    {canSetActive && (u.active ? (
+                    {canSetActive && !accountChangeProblem(me, u, null) && (u.active ? (
                       <button type="button" className="btn-secondary" disabled={!!blocked || busyId === u.id}
                         onClick={() => setDialog({ kind: 'deactivate', user: u })}>
                         <UserX className="w-5 h-5" aria-hidden="true" /> Deactivate
@@ -161,7 +167,8 @@ export default function Users() {
                       </button>
                     ))}
                   </div>
-                  {canSetActive && u.active && blocked && <p className="text-sm text-gray-700">{blocked}</p>}
+                  {notMine && <p className="text-sm text-gray-700">{notMine}</p>}
+                  {canSetActive && u.active && blocked && !notMine && <p className="text-sm text-gray-700">{blocked}</p>}
                 </li>
               );
             })}

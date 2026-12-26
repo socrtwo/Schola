@@ -112,10 +112,10 @@ message that the function is not installed.
 10. Name it exactly **`admin-users`**, replace the example code with the whole
     of `supabase/functions/admin-users/index.ts`, and deploy it.
 
-The function checks for itself that the caller is a Schola administrator, so
-it is safe with Supabase's "Verify JWT" setting for the function either on
+The function checks for itself that the caller is a Schola administrator or
+information manager (who cannot add administrators), so it is safe with Supabase's "Verify JWT" setting for the function either on
 (the default) or off. If adding a staff member fails with a message about
-signing in even though you are signed in as an administrator, turn that
+signing in even though you are signed in, turn that
 setting off for `admin-users` (or deploy with `supabase functions deploy
 admin-users --no-verify-jwt`).
 
@@ -372,12 +372,24 @@ If it says your **sign-in has expired**, sign in again.
 
 ## Part 11. Updating Schola later
 
-39. When a new Schola release adds files to `supabase/migrations`, run only
-    the **new** files, in name order, in the SQL Editor (or run `supabase db
-    push`). Do not run `schola-install.sql` again: it is for new projects
-    only (it stops with "already exists" and changes nothing).
-40. If the release changed `supabase/functions/admin-users`, deploy the
-    function again (Part 3).
+Some Schola updates need changes to the tables. If Schola says "The Supabase
+project has an older version of Schola's tables", it needs this step.
+
+39. Download a backup first (Part 8, step 34).
+40. In Supabase, open **SQL Editor → New query**. Paste all of
+    `supabase/updates/schola-update-2.sql` and press **Run**, once. It takes
+    the tables from version 1 to version 2 and keeps everything the school has
+    entered. If something does not fit, it stops with a message ending in
+    "Nothing was changed". If it says "already has version 2", there is
+    nothing to do.
+    - Run the update **before** the new Schola is put on the web. The older
+      Schola keeps working with the updated tables; the newer one does not work
+      with the older tables.
+    - Do not run `schola-install.sql` again: it is for new projects only (it
+      stops with "already exists" and changes nothing).
+41. If the release changed `supabase/functions/admin-users`, deploy the
+    function again (Part 3). Version 2 of the tables goes with a changed
+    function: it lets an information manager add staff, but not administrators.
 
 ---
 

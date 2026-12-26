@@ -12,7 +12,7 @@ browser can be imported from *Data & storage* or the setup wizard.
 - Offering numbers from configurable series: running numbers, year-first, department codes, or patterns such as 100–135 and 150–160.
 - Storage modes behind one contract: this device's browser (IndexedDB) and Supabase online. Moving between modes copies and verifies every record; the old place is not changed.
 - Backup files with record counts and a checksum, checked on restore; failed restores put the earlier data back.
-- Staff roles (twelve, plus one add-on for catalog editors) with sign-in at `#/admin`; in single-device modes the sign-in is a lock and is labelled as one. Users & roles screen and an audit trail.
+- Staff roles (eighteen, plus one add-on for catalog editors; `docs/JOB-ROLES.md` says which suits which job) with sign-in at `#/admin`; in single-device modes the sign-in is a lock and is labelled as one. Users & roles screen and an audit trail.
 - Public catalog and online registration for phones and tablets; staff entry of mail-in, phone and door registrations; printable mail-in form.
 - People with custom fields, CSV import and export, and duplicate review where merging is always a staff decision.
 - Payments and refunds with offsetting corrections, deposit batches, expenses, presenter yearly totals with W-9 flag.
@@ -24,8 +24,26 @@ browser can be imported from *Data & storage* or the setup wizard.
 - Catalog editors can correct an offering's title and its catalog text (subtitle, description, short catalog text, picture, picture credit, position, featured) from the Offerings screen.
 - By default catalog editors cannot change prices, dates and times, class sizes or offering numbers. An administrator can allow it for each editor separately: the *Catalog prices and dates* tick-box under *Catalog editor* on Users & roles. Presenter pay, other costs, status, venue, host and presenters stay with the program chair either way. Online, the database checks the same rule, and the audit trail records the old and new prices, class size and number.
 
+- Roles for the jobs of a school's council: information manager, president, secretary, curriculum committee, room setups and awards committee. The program chair (dean) now also decides on bookings and approves posters.
+- The school's website: a welcome page, the school's own pages, officers and committees, directions, recordings, the awards program and a notice of what is called off. Staff edit it under *Website*, behind the sign-in; without a welcome page the site opens with the offerings as before.
+- *Booking grid*: presenters and dates are proposed, reserved and accepted; it shows what is still missing, clashes on the same day, and whether the presenter's pay is authorized. Accepting makes a draft offering.
+- *Room setups*: chairs, tables, equipment and confirmation per offering, as a list by day to print or download.
+- *Snow & emergencies*: calls off a day's classes together; the website, the weekly email and the announcements show it, and Schola lists the people to tell.
+- *Mealtime announcements*: short texts to read aloud, and a large-type print.
+- *Council records*: minutes, agendas, notices, bylaws, job descriptions, past catalogs and filed reports.
+- *Treasurer's report* by fund with opening balances, moves between funds, a budget, and which account each payment belongs to; it can be printed, downloaded and filed in the council's records. Optionally an invoice date is needed before an expense is marked as paid.
+- *Thank donors* (from an amount you choose), *Awards* (private to the awards committee and administrators), approval of posters, and *Approve access* for the council's approval of each account.
+- Registrar: an overpayment can be recorded as given to the school instead of refunded.
+- An information manager may add staff but cannot become an administrator, hand out that role or change an administrator's account; the screens, the device lock, the database and the `admin-users` function all check it.
+
+### Upgrading a Supabase project
+- Projects made before this change need `supabase/updates/schola-update-2.sql` run once, **before** the new app is used with them, and the `admin-users` function deployed again (guide, Part 11).
+
 ### Changed
+- Backups on an online project are left to accounts that may see every kind of record; a partial file would erase the rest when restored.
+- Reports show no money figures, instead of zeros, to roles that the server does not show single payments.
 - Offerings grid: once a presenter fee is recorded under Expenses for an offering, it replaces the planned fee in *Presenter's remuneration* and *Profit or loss*, so the pay is counted once. Figures that need records the person may not see (expenses, or meetings and attendance) are left blank instead of being worked out without them.
+- The setup wizard no longer says demonstration records can be cleared from *Data & storage*; it explains how to take them out by restoring a backup made before adding them.
 - On phones, the Offerings, Payments, Registrations and Expenses screens no longer slide sideways into empty space; only the table scrolls.
 - The Offerings screen shows “—” instead of a count of 0 under *Enrolled* to roles that may not see registrations or class lists.
 - Birth dates, accessibility needs and notes are shown and exported only to staff who may see contact details, on a single device as well as online.

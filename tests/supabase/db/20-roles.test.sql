@@ -78,7 +78,7 @@ select schola_test.ok((select email = 'ann@example.org' and custom ? 'medical' a
   'an administrator sees contact details and sensitive fields');
 insert into public.hosts (name) values ('Example Library');
 select schola_test.ok(true, 'an administrator adds a host');
-select schola_test.ok((select count(*) = 36 from public.schola_my_permissions()), 'an administrator holds all 36 permissions');
+select schola_test.ok((select count(*) = 50 from public.schola_my_permissions()), 'an administrator holds all 50 permissions');
 
 -- ── Registrar ─────────────────────────────────────────────────────────────
 select schola_test.login(:'registrar');

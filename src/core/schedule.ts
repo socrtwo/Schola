@@ -134,6 +134,11 @@ export function sessionsBetween(offerings: readonly Offering[], from: ISODate, t
     : a.offering.title.localeCompare(b.offering.title)));
 }
 
+/** The first day after `after` (within a year) with a meeting, or null. */
+export function nextMeetingDay(offerings: readonly Offering[], after: ISODate): ISODate | null {
+  return sessionsBetween(offerings, addDays(after, 1), addDays(after, 366))[0]?.date ?? null;
+}
+
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

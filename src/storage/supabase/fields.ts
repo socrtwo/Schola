@@ -13,9 +13,9 @@
  * src/core/model.ts without a column here is a type error.
  */
 import type {
-  AppUser, Attendance, AttachmentMeta, AuditEntry, BaseRecord, CollectionName, DepositBatch, Enrollment,
-  Expense, Host, Message, NumberingSeries, Offering, Payment, Person, Presenter, RecordTypes, Registration,
-  SessionLog, Settings, Term, Venue,
+  AppUser, Attendance, AttachmentMeta, AuditEntry, Award, BaseRecord, Booking, CollectionName, CouncilDocument,
+  DepositBatch, Enrollment, Expense, Host, Message, NumberingSeries, Offering, Payment, Person, Presenter, RecordTypes,
+  Registration, SessionLog, Settings, Term, Venue, Video,
 } from '../../core/model';
 
 export type ColumnType = 'uuid' | 'text' | 'int' | 'bigint' | 'bool' | 'date' | 'timestamptz' | 'jsonb';
@@ -88,6 +88,10 @@ const settings: FieldTable<Settings> = {
   weekStartsOn: c('int', REQ),
   setupMode: c('text', NUL),
   setupCompletedAt: c('timestamptz', NUL),
+  sitePages: c('jsonb', OPT),
+  positions: c('jsonb', OPT),
+  finance: c('jsonb', OPT),
+  awardsProgram: c('jsonb', OPT),
 };
 
 const users: FieldTable<AppUser> = {
@@ -97,6 +101,7 @@ const users: FieldTable<AppUser> = {
   active: c('bool', REQ),
   presenterId: c('uuid', NUL),
   lastSignInAt: c('timestamptz', NUL),
+  accessApproval: c('jsonb', OPT_NUL),
 };
 
 const terms: FieldTable<Term> = {
@@ -201,6 +206,8 @@ const offerings: FieldTable<Offering> = {
   imageCredit: c('text', OPT),
   catalogOrder: c('int', OPT),
   featured: c('bool', OPT),
+  setup: c('jsonb', OPT_NUL),
+  poster: c('jsonb', OPT_NUL),
   custom: c('jsonb', REQ),
 };
 
@@ -275,6 +282,9 @@ const payments: FieldTable<Payment> = {
   recordedByUserId: c('uuid', NUL),
   notes: c('text', OPT),
   reversesPaymentId: c('uuid', OPT_NUL),
+  fund: c('text', OPT),
+  thankedOn: c('date', OPT_NUL),
+  thankedBy: c('text', OPT),
 };
 
 const expenses: FieldTable<Expense> = {
@@ -288,6 +298,9 @@ const expenses: FieldTable<Expense> = {
   checkNumber: c('text', OPT),
   notes: c('text', OPT),
   method: c('text', OPT_NUL),
+  fund: c('text', OPT),
+  voucherDate: c('date', OPT_NUL),
+  voucherNumber: c('text', OPT),
 };
 
 const sessions: FieldTable<SessionLog> = {
@@ -296,6 +309,7 @@ const sessions: FieldTable<SessionLog> = {
   held: c('bool', REQ),
   walkInCount: c('int', REQ),
   notes: c('text', OPT),
+  calledOffReason: c('text', OPT),
   recordedByUserId: c('uuid', NUL),
 };
 
@@ -304,6 +318,74 @@ const attendance: FieldTable<Attendance> = {
   date: c('date', REQ, 'session_date'),
   personId: c('uuid', REQ),
   present: c('bool', REQ),
+};
+
+const bookings: FieldTable<Booking> = {
+  termId: c('uuid', NUL),
+  title: c('text', REQ),
+  kind: c('text', REQ),
+  category: c('text', REQ),
+  // Column names that are not SQL words, as in sessions.
+  date: c('date', NUL, 'booking_date'),
+  start: c('text', NUL, 'start_time'),
+  end: c('text', NUL, 'end_time'),
+  venueId: c('uuid', NUL),
+  presenterId: c('uuid', NUL),
+  presenterName: c('text', REQ),
+  presenterEmail: c('text', OPT),
+  presenterPhone: c('text', OPT),
+  abstract: c('text', REQ),
+  bio: c('text', REQ),
+  honorariumCents: c('bigint', REQ),
+  honorariumAuthorizedOn: c('date', NUL),
+  honorariumAuthorizedBy: c('text', OPT),
+  hostId: c('uuid', NUL),
+  notes: c('text', OPT),
+  bookedByUserId: c('uuid', NUL),
+  bookedByName: c('text', REQ),
+  status: c('text', REQ),
+  decidedOn: c('date', NUL),
+  decidedBy: c('text', OPT),
+  decisionNote: c('text', OPT),
+  offeringId: c('uuid', NUL),
+};
+
+const documents: FieldTable<CouncilDocument> = {
+  title: c('text', REQ),
+  kind: c('text', REQ),
+  date: c('date', NUL, 'document_date'),
+  body: c('text', REQ),
+  link: c('text', OPT),
+  keptAt: c('text', OPT),
+  status: c('text', REQ),
+};
+
+const awards: FieldTable<Award> = {
+  year: c('int', REQ, 'award_year'),
+  applicantName: c('text', REQ),
+  email: c('text', OPT),
+  phone: c('text', OPT),
+  affiliation: c('text', OPT),
+  college: c('text', REQ),
+  program: c('text', OPT),
+  statement: c('text', OPT),
+  interviewNotes: c('text', OPT),
+  status: c('text', REQ),
+  amountCents: c('bigint', NUL),
+  approvedOn: c('date', NUL),
+  payouts: c('jsonb', REQ),
+};
+
+const videos: FieldTable<Video> = {
+  title: c('text', REQ),
+  presenterName: c('text', OPT),
+  description: c('text', OPT),
+  url: c('text', REQ),
+  recordedOn: c('date', NUL),
+  offeringId: c('uuid', NUL),
+  termId: c('uuid', NUL),
+  permissionOnFile: c('bool', REQ),
+  published: c('bool', REQ),
 };
 
 const messages: FieldTable<Message> = {
@@ -333,7 +415,7 @@ const audit: FieldTable<AuditEntry> = {
 type AllTables = { [K in CollectionName]: FieldTable<RecordTypes[K]> };
 const FIELD_TABLES: AllTables = {
   settings, users, terms, series, presenters, hosts, venues, attachments, offerings, people,
-  registrations, enrollments, batches, payments, expenses, sessions, attendance, messages, audit,
+  registrations, enrollments, batches, payments, expenses, sessions, attendance, bookings, documents, awards, videos, messages, audit,
 };
 
 /** Table names: the collection name, except users (app_users, beside Supabase's auth.users). */
@@ -341,7 +423,8 @@ export const TABLE_NAMES: Record<CollectionName, string> = {
   settings: 'settings', users: 'app_users', terms: 'terms', series: 'series', presenters: 'presenters',
   hosts: 'hosts', venues: 'venues', attachments: 'attachments', offerings: 'offerings', people: 'people',
   registrations: 'registrations', enrollments: 'enrollments', batches: 'batches', payments: 'payments',
-  expenses: 'expenses', sessions: 'sessions', attendance: 'attendance', messages: 'messages', audit: 'audit',
+  expenses: 'expenses', sessions: 'sessions', attendance: 'attendance',
+  bookings: 'bookings', documents: 'documents', awards: 'awards', videos: 'videos', messages: 'messages', audit: 'audit',
 };
 
 /** People are read through people_visible, which blanks contact details for roles without people.viewContact. */

@@ -35,11 +35,21 @@ Linux desktop app, and on Android and iOS.
   one place to the other later; nothing is deleted from the old place.
 - **Backups** – one backup file for every mode, checked with record counts and
   a checksum on restore; import of data saved by Schola 1.x.
-- **Staff roles and sign-in** at `#/admin` – administrator, registrar,
-  assistant registrar, treasurer, program chair, catalog editor, cover editor,
-  publicity, reports, presenter, door volunteer and executive. Online, the
-  server enforces them; on a single device the sign-in is a lock, and Schola
-  says so.
+- **Staff roles and sign-in** at `#/admin` – administrator, information
+  manager, president, secretary, registrar, assistant registrar, treasurer,
+  program chair (dean), curriculum committee, room setups, catalog editor,
+  cover editor, publicity, awards committee, reports, presenter, door volunteer
+  and executive. [docs/JOB-ROLES.md](docs/JOB-ROLES.md) says which role suits
+  which job. Online, the server enforces them; on a single device the sign-in is
+  a lock, and Schola says so.
+- **The school's website** – a welcome page, your own pages, officers and
+  committees, directions, recordings, the awards program, and what is called
+  off today, next to the offerings and registration.
+- **The council's work** – a booking grid for presenters and dates, room
+  setups, calling classes off for snow, minutes and other records, the
+  treasurer's report by fund with a budget, thank-you letters to donors, award
+  applications, poster approval, mealtime announcements, and the approval of
+  staff accounts.
 - **Public catalog and online registration** (`#/`, `#/register`) for phones
   and tablets, with offering and presenter photos, places left, waitlists,
   late fees and member prices.
@@ -69,7 +79,8 @@ Linux desktop app, and on Android and iOS.
 
 - Reports on any field, and PDF and Excel report files (CSV files open in Excel today).
 - Catalog builder, cover editor and cover wizard; emailing posters to the printer.
-- Automatic sending: the Sunday email and confirmation receipts.
+- Automatic sending: the Sunday email, confirmation receipts, and notices of classes called off (Schola lists whom to tell).
+- Uploading pictures and recordings (the website shows those kept elsewhere, by their web address).
 - Online payment (card, PayPal, Stripe, Google Pay). Payments are recorded, not collected.
 - Storage in Google Sheets, a Schola database file, MySQL/MariaDB, PostgreSQL or Microsoft Access.
 - PDFs come from the print window's "Save as PDF" for now.
@@ -126,8 +137,8 @@ Native desktop and mobile builds are documented in [PLATFORMS.md](PLATFORMS.md).
 1. Open the app. The first time, staff choose **Finish setting up**, which opens
    the setup wizard (`#/setup`). To look around first, choose *Load the
    demonstration school* at the wizard's data step.
-2. Staff screens are at `#/admin`; the public catalog is at `#/` and online
-   registration at `#/register`.
+2. Staff screens are at `#/admin`; the public catalog is at `#/` (or `#/classes`,
+   once the school has a welcome page) and online registration at `#/register`.
 3. Make a backup regularly from *Data & storage*.
 
 ## Sample Data 🔒

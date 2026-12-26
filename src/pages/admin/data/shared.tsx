@@ -63,8 +63,8 @@ export function ProgressList({ steps, busy }: { steps: string[]; busy: boolean }
 
 /** "40 people, 34 offerings and 2 attached files" from per-collection counts. */
 export function summarizeCounts(counts: Partial<Record<CollectionName, number>>, attachments = 0, max = 6): string {
-  const order: CollectionName[] = ['people', 'offerings', 'registrations', 'enrollments', 'payments', 'presenters',
-    'terms', 'batches', 'expenses', 'sessions', 'attendance', 'messages', 'venues', 'hosts', 'series', 'users', 'audit', 'attachments', 'settings'];
+  const order: CollectionName[] = ['people', 'offerings', 'registrations', 'enrollments', 'payments', 'presenters', 'bookings',
+    'terms', 'batches', 'expenses', 'sessions', 'attendance', 'documents', 'awards', 'videos', 'messages', 'venues', 'hosts', 'series', 'users', 'audit', 'attachments', 'settings'];
   const parts = order.filter(c => (counts[c] ?? 0) > 0).map(c => `${counts[c]} ${COLLECTION_LABELS[c]}`);
   const shown = parts.slice(0, max);
   const rest = parts.length - shown.length;

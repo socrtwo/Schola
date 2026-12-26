@@ -1,7 +1,8 @@
 /**
  * Schola 2 shell: every address, its layout and its guard.
  *
- *   #/                  public offerings          #/register   online registration
+ *   #/                  welcome page or offerings  #/classes    offerings
+ *   #/register          online registration        #/page/<slug>, #/who-we-are, #/directions, #/recordings, #/awards
  *   #/signin?next=…     editors' sign-in          #/reset-password
  *   #/setup             first-run setup wizard
  *   #/admin             → #/admin/dashboard (or the person's first permitted screen)
@@ -65,7 +66,13 @@ export default function App() {
       <StorageBanner />
       <Routes>
         <Route element={<PublicLayout />}>
-          <Route index element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.catalog} /></WhenSetUp>} />
+          <Route index element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.home} /></WhenSetUp>} />
+          <Route path="classes" element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.catalog} /></WhenSetUp>} />
+          <Route path="page/:slug" element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.onePage} /></WhenSetUp>} />
+          <Route path="who-we-are" element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.whoWeAre} /></WhenSetUp>} />
+          <Route path="directions" element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.directions} /></WhenSetUp>} />
+          <Route path="recordings" element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.recordings} /></WhenSetUp>} />
+          <Route path="awards" element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.awards} /></WhenSetUp>} />
           <Route path="register" element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.register} /></WhenSetUp>} />
           <Route path="signin" element={<LazyPage component={PUBLIC_PAGES.signIn} />} />
           <Route path="reset-password" element={<LazyPage component={PUBLIC_PAGES.resetPassword} />} />

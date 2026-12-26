@@ -7,6 +7,7 @@
  * The store here is a memory store that refuses everything while nobody is
  * signed in, as the database does for the anonymous role.
  */
+import { EMPTY_SITE } from '../../src/core/site';
 import { cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -104,6 +105,7 @@ function publicApi(answer: 'not-set-up' | 'ready' | 'offline'): PublicRegistrati
     },
     listOfferings: async () => [],
     submit: async () => { throw new Error('not used'); },
+    site: async () => EMPTY_SITE,
   };
 }
 

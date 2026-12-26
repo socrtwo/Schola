@@ -21,6 +21,7 @@ import type {
   OfferingOutcome, PublicOffering, PublicRegistrationApi, PublicRegistrationInput, PublicRegistrationResult,
   PublicSchoolInfo,
 } from '../../core/publicRegistration';
+import { EMPTY_SITE, type PublicSite } from '../../core/site';
 import { fromThrown, toScholaError, type SupabaseErrorLike } from './errors';
 
 export const NOT_SET_UP_MESSAGE = 'Registration is not available yet: the school has not been set up.';
@@ -161,6 +162,20 @@ export class SupabasePublicApi implements PublicRegistrationApi {
     const catalog = await this.call<ListedCatalog>('public_list_offerings');
     if (!catalog) throw new DomainError('not-set-up', NOT_SET_UP_MESSAGE);
     return assembleCatalog(catalog);
+  }
+
+  /** Nothing but the offerings while the project still has older tables without public_site(). */
+  async site(): Promise<PublicSite> {
+    let res: { data: unknown; error: SupabaseErrorLike | null; status: number };
+    try {
+      res = await this.client.rpc('public_site') as typeof res;
+    } catch (err) {
+      throw fromThrown(err, { action: 'read' });
+    }
+    if (res.error?.code === 'PGRST202' || res.error?.code === '42883') return EMPTY_SITE;
+    if (res.error) throw toScholaError(res.error, res.status, { action: 'read' });
+    if (!res.data) throw new DomainError('not-set-up', NOT_SET_UP_MESSAGE);
+    return { ...EMPTY_SITE, ...(res.data as Partial<PublicSite>) };
   }
 
   async submit(input: PublicRegistrationInput): Promise<PublicRegistrationResult> {

@@ -1,5 +1,7 @@
 /**
- * Posters (#/admin/posters, permission publicity.edit).
+ * Posters (#/admin/posters): publicity.edit makes them and asks for approval;
+ * posters.approve approves them. A poster can be printed either way: the
+ * approval is shown, not enforced.
  *
  * One US Letter poster per one-off offering (kinds that do not recur:
  * lectures, workshops, trips…), for the coming week or a whole term, printed
@@ -16,6 +18,7 @@ import { isISODate, localISODate } from '../../core/text';
 import { defaultEmailWeek, weekLabel } from '../../core/weekly';
 import { EmptyState, Notice, PageHeader, SelectField, TextField } from '../../ui';
 import { Poster, POSTER_THEMES, PosterFrameStyles, type PosterTheme } from './posters/Poster';
+import { PosterStatus } from './posters/PosterStatus';
 import { registerAddress } from './posters/registerAddress';
 import { postersForTerm, postersForWeek } from './posters/select';
 import { defaultTermKey, LoadError, offeringInTerm, offeringLabel, termName, TermSelect } from './reports/shared';
@@ -24,7 +27,9 @@ import { PRINT_DOC_CLASS, PrintStyles, startPrint } from './rosters/print';
 type Range = 'week' | 'term';
 
 export default function Posters() {
-  const canEdit = usePermission('publicity.edit');
+  const mayMake = usePermission('publicity.edit');
+  const mayApprove = usePermission('posters.approve');
+  const canEdit = mayMake || mayApprove;
   const store = useStore();
   const settings = useSettings();
   const terms = useQuery('terms');
@@ -170,6 +175,7 @@ export default function Posters() {
                         <Printer className="w-5 h-5" aria-hidden="true" />Print this one
                       </button>
                     </div>
+                    <PosterStatus offering={o} mayAsk={mayMake} mayApprove={mayApprove} />
                   </li>
                 ))}
               </ul>

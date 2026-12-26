@@ -27,7 +27,7 @@ export function RoleTable() {
               return (
                 <tr key={role} className="border-t border-gray-200 align-top">
                   <th scope="row" className="px-4 py-3 text-base font-semibold text-gray-900 whitespace-nowrap">{info.label}</th>
-                  <td className="px-4 py-3 text-base text-gray-800 min-w-[14rem]">{info.description}</td>
+                  <td className="px-4 py-3 text-base text-gray-800 min-w-[14rem]">{info.description}{info.jobs && <span className="block mt-1">Also for: {info.jobs.join(', ')}.</span>}</td>
                   <td className="px-4 py-3 text-base text-gray-800 min-w-[16rem]">
                     {everything ? (
                       <p>Everything</p>

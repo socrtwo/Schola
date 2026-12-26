@@ -7,6 +7,7 @@ import { Download } from 'lucide-react';
 import type { Cents, ID, ISODate, Offering, Settings, Term } from '../../../core/model';
 import { formatCents } from '../../../core/money';
 import { formatShortDate, weekContaining } from '../../../core/schedule';
+import { usePermission, useStore } from '../../../core/react';
 import { SelectField, useToast } from '../../../ui';
 import { downloadCsv, type Cell } from './csv';
 
@@ -129,3 +130,16 @@ export function LoadError({ what, error }: { what: string; error: string }) {
 }
 
 export const idsOf = (rows: readonly { id: ID }[]): ID[] => rows.map(r => r.id);
+
+/**
+ * May sums of money be shown? With reports.finance alone, a server that
+ * enforces permissions leaves the single payments and expenses out, and every
+ * sum would come to zero, which would be wrong rather than empty.
+ */
+export function useCanSumMoney(): boolean {
+  const { capabilities } = useStore();
+  const finance = usePermission('reports.finance');
+  const payments = usePermission('payments.view');
+  const expenses = usePermission('expenses.view');
+  return payments && expenses ? true : finance && !capabilities.enforcesPermissions;
+}

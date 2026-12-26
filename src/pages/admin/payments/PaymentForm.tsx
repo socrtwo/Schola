@@ -6,7 +6,8 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { likelyDuplicatePayments, registrationAccounts, type DuplicateHit } from '../../../core/ledger';
 import type { ID, Payment, PaymentKind, PaymentMethod, Person, Registration, Term } from '../../../core/model';
 import { formatCents, parseMoney } from '../../../core/money';
-import { useAction, useAuth, useStore } from '../../../core/react';
+import { useAction, useAuth, useSettings, useStore } from '../../../core/react';
+import { financeRules, fundOfPayment } from '../../../core/finance';
 import { formatDate, isISODate, localISODate } from '../../../core/text';
 import { Modal, MoneyField, Notice, SelectField, TextAreaField, TextField } from '../../../ui';
 import { useFocusFirstInvalid } from '../people/shared';
@@ -50,12 +51,15 @@ export function PaymentForm({ people, registrations, payments, terms, prefill, o
   const [checkNumber, setCheckNumber] = useState(prefill?.checkNumber ?? '');
   const [reference, setReference] = useState('');
   const [notes, setNotes] = useState('');
+  const refund = mode === 'refund';
+  const [fund, setFund] = useState('');
+  const rules = financeRules(useSettings().data);
+  const usualFund = rules.funds.find(f => f.key === fundOfPayment({ kind: refund ? 'refund' : kind }, rules))?.label;
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [dupes, setDupes] = useState<DuplicateHit[] | null>(null);
   const [formRef, focusFirstInvalid] = useFocusFirstInvalid();
-  const refund = mode === 'refund';
 
   const theirRegs = useMemo(
     () => (person ? registrations.filter(r => r.personId === person.id).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt)) : []),
@@ -100,7 +104,7 @@ export function PaymentForm({ people, registrations, payments, terms, prefill, o
     setFailure(null);
     const out = await run(() => recordPayment(store, user, {
       mode, personId: person.id, registrationId: registrationId || null, kind, method, amountCents: cents,
-      receivedOn, checkNumber, reference, notes,
+      receivedOn, checkNumber, reference, notes, fund: fund || undefined,
     }));
     setSaving(false);
     if (out.ok && out.value) onSaved(out.value);
@@ -207,6 +211,12 @@ export function PaymentForm({ people, registrations, payments, terms, prefill, o
           )}
           {method !== 'check' && method !== 'cash' && (
             <TextField label="Reference" optional help="From the card processor or the bank, if there is one." value={reference} onChange={e => setReference(e.target.value)} />
+          )}
+          {rules.funds.length > 1 && (
+            <SelectField label="Fund" value={fund} onChange={e => setFund(e.target.value)}>
+              <option value="">The usual one ({usualFund})</option>
+              {rules.funds.map(f => <option key={f.key} value={f.key}>{f.label}</option>)}
+            </SelectField>
           )}
         </div>
         <TextAreaField label="Notes" optional rows={2} value={notes} onChange={e => setNotes(e.target.value)} />

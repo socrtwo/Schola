@@ -10,7 +10,7 @@ import { recordAudit } from '../../../core/audit';
 import type { AuthProvider, SignedInUser } from '../../../core/auth';
 import type { AppUser, ID, Presenter } from '../../../core/model';
 import { useAction, useStore } from '../../../core/react';
-import type { Role } from '../../../core/roles';
+import { accountChangeProblem, type Role } from '../../../core/roles';
 import { isValidEmail } from '../../../core/text';
 import { Modal, SelectField, TextField, useToast } from '../../../ui';
 import { PasswordField } from '../../../ui/PasswordField';
@@ -117,7 +117,7 @@ export function AddUserDialog({ auth, me, presenters, passwordRequired, onClose 
         <TextField label="Name" value={displayName} onChange={e => setDisplayName(e.target.value)} error={fields.displayName} autoComplete="off" />
         <TextField label="Email address" type="email" value={email} onChange={e => setEmail(e.target.value)} error={fields.email}
           help="They use this to sign in." autoComplete="off" />
-        <RolesChecklist value={roles} onChange={setRoles} error={fields.roles} />
+        <RolesChecklist value={roles} onChange={setRoles} error={fields.roles} withAdmin={!accountChangeProblem(me, null, ['admin'])} />
         {roles.includes('presenter') && <PresenterSelect presenters={presenters} value={presenterId} onChange={setPresenterId} />}
         <PasswordField
           label={passwordRequired ? 'First password' : 'First password (optional)'}
@@ -224,7 +224,7 @@ export function EditRolesDialog({ auth, me, target, users, presenters, lock, onC
         {!canEditRoles && (
           <p className="text-base text-gray-800">Roles cannot be changed in this storage mode.</p>
         )}
-        <RolesChecklist value={roles} onChange={r => { setRoles(r); setError(null); }} />
+        <RolesChecklist value={roles} onChange={r => { setRoles(r); setError(null); }} withAdmin={!accountChangeProblem(me, null, ['admin'])} />
         {losingLastAdmin && (
           <p className="field-error" role="alert">
             {target.displayName} is the only active administrator{lock?.lockSet ? ' who can sign in on this device' : ''}.

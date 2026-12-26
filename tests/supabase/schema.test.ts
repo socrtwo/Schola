@@ -33,6 +33,8 @@ function tableColumns(sql: string, table: string): Map<string, string> {
     if (!c || ['constraint', 'primary', 'unique', 'check', 'foreign'].includes(c[1])) continue;
     cols.set(c[1], c[2]);
   }
+  // Columns added by later migrations.
+  for (const a of sql.matchAll(new RegExp(`alter table public\\.${table} add column ([a-z_]+)\\s+([a-z]+)`, 'g'))) cols.set(a[1], a[2]);
   return cols;
 }
 
@@ -56,7 +58,8 @@ describe('Supabase schema matches the field tables', () => {
       const spec = TABLE_SPECS[name];
       const m = new RegExp(`create table public\\.${spec.table} \\(([\\s\\S]*?)\\n\\);`).exec(allSql)!;
       for (const c of spec.columns.filter(c => c.type === 'text')) {
-        expect(m[1], `${spec.table}.${c.column}`).toMatch(new RegExp(`\\n\\s+${c.column} text collate "C"`));
+        const added = allSql.includes(`alter table public.${spec.table} add column ${c.column} text collate "C"`);
+        expect(added || new RegExp(`\\n\\s+${c.column} text collate "C"`).test(m[1]), `${spec.table}.${c.column}`).toBe(true);
       }
     }
   });
@@ -105,9 +108,13 @@ describe('Supabase schema matches the field tables', () => {
   });
 
   it('every table gets the triggers, row-level security and grants', () => {
-    const loop = /foreach t in array array\[([\s\S]*?)\] loop/.exec(allSql)![1];
-    const tables = [...loop.matchAll(/'([a-z_]+)'/g)].map(m => m[1]);
-    expect(tables.sort()).toEqual(COLLECTIONS.map(c => TABLE_SPECS[c].table).sort());
+    const loops = [...allSql.matchAll(/foreach t in array array\[([\s\S]*?)\] loop([\s\S]*?)\n  end loop/g)];
+    /** The tables of every loop that does this, over all migrations: each exactly once. */
+    const tablesWith = (what: string) => loops.filter(m => m[2].includes(what)).flatMap(m => [...m[1].matchAll(/'([a-z_]+)'/g)].map(x => x[1])).sort();
+    const tables = COLLECTIONS.map(c => TABLE_SPECS[c].table).sort();
+    for (const what of ['schola_00_extra', 'schola_90_stamp', 'enable row level security', 'revoke all on table']) {
+      expect(tablesWith(what), what).toEqual(tables);
+    }
     for (const t of tables) {
       for (const op of ['select', 'insert', 'update', 'delete']) {
         expect(allSql, `${t} ${op} policy`).toMatch(new RegExp(`create policy "[^"]+" on public\\.${t} for ${op} to authenticated`));
@@ -115,11 +122,11 @@ describe('Supabase schema matches the field tables', () => {
     }
   });
 
-  it('only the four public functions are open to the anon key', () => {
+  it('only the five public functions are open to the anon key', () => {
     const grants = [...allSql.matchAll(/grant execute on function([\s\S]*?)to ([a-z_, ]+);/g)]
       .filter(m => /\banon\b/.test(m[2]))
       .flatMap(m => [...m[1].matchAll(/public\.([a-z_]+)\(/g)].map(x => x[1]));
-    expect(grants.sort()).toEqual(['public_list_offerings', 'public_school_info', 'schola_status', 'submit_public_registration']);
+    expect(grants.sort()).toEqual(['public_list_offerings', 'public_school_info', 'public_site', 'schola_status', 'submit_public_registration']);
   });
 
   it('SECURITY DEFINER functions fix their search_path', () => {
