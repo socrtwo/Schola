@@ -30,7 +30,7 @@ import { hasErrors, validateSupabaseInput, type FieldErrors } from '../../core/s
 import type { DataStore, StorageConfig } from '../../core/store';
 import { loadConnector, saveStorageConfig } from '../../storage/registry';
 import { Notice, useSave, useToast } from '../../ui';
-import { ErrorSummary } from '../admin/settings/fields';
+import { ErrorSummary, showFirstProblem } from '../admin/settings/fields';
 import { now, reloadApp, today } from './appEnv';
 import { finishSetup, writeManualSetup, type FinishResult } from './commit';
 import { ProfileStep, StartStep, StorageStep } from './steps/BasicsSteps';
@@ -192,6 +192,7 @@ function Wizard({ settings, existingTerms, existingSeries, adminExists, firstRun
   const finished = useRef(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstStepShown = useRef(true);
+  const cardRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!finished.current) setKept(saveWizardDraft(draft));
@@ -201,6 +202,10 @@ function Wizard({ settings, existingTerms, existingSeries, adminExists, firstRun
     if (firstStepShown.current) { firstStepShown.current = false; return; }
     headingRef.current?.focus();
   }, [draft.step]);
+
+  useEffect(() => {
+    if (hasErrors(errors)) showFirstProblem(cardRef.current);
+  }, [errors]);
 
   const update: DraftUpdate = useCallback(change => {
     setDraft(d => (typeof change === 'function' ? change(d) : { ...d, ...change }));
@@ -447,7 +452,7 @@ function Wizard({ settings, existingTerms, existingSeries, adminExists, firstRun
         </ol>
       </div>
 
-      <section aria-labelledby="setup-step-heading" className="card space-y-5">
+      <section ref={cardRef} aria-labelledby="setup-step-heading" className="card space-y-5">
         <h2 id="setup-step-heading" ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-gray-900 outline-none">
           {stepInfo.title}
         </h2>

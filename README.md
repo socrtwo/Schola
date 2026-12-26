@@ -33,6 +33,9 @@ Linux desktop app, and on Android and iOS.
   Supabase project for several staff and public registration from home (see
   [docs/SUPABASE-SETUP.md](docs/SUPABASE-SETUP.md)). Records can be moved from
   one place to the other later; nothing is deleted from the old place.
+- **One address for everybody** – a published website can be connected to the
+  school's online records, so visitors see the school without setting anything
+  up (Part 7b of the same guide).
 - **Backups** – one backup file for every mode, checked with record counts and
   a checksum on restore; import of data saved by Schola 1.x.
 - **Staff roles and sign-in** at `#/admin` – administrator, information
@@ -96,7 +99,10 @@ Linux desktop app, and on Android and iOS.
 One React/TypeScript code base, packaged for every platform (see [PLATFORMS.md](PLATFORMS.md)):
 
 - **Web / PWA** – installable from the browser; live at [socrtwo.github.io/Schola](https://socrtwo.github.io/Schola/)
-- **Windows** – NSIS installer and portable `.exe` (Electron)
+- **Windows** – NSIS installer and portable `.exe` (Electron). They are not
+  signed at the moment, so Windows may show "Windows protected your PC": choose
+  **More info**, then **Run anyway**. `SHA256SUMS.txt` in each release lets you
+  check the download first.
 - **macOS** – universal `.dmg` / `.zip` (Electron)
 - **Linux** – AppImage, `.deb`, `.rpm` (Electron)
 - **Android** – APK (Capacitor)

@@ -1,7 +1,8 @@
 /**
  * Opens the school's data when Schola starts:
- *   saved storage choice (default: this browser) → connector → store.open()
- *   → sign-in provider → public registration API.
+ *   saved storage choice (or the school this website belongs to; default: this
+ *   browser) → connector → store.open() → sign-in provider → public
+ *   registration API.
  *
  * It never pretends data is kept:
  *  - if this browser cannot store data (private browsing, IndexedDB blocked
@@ -10,13 +11,18 @@
  *  - if a saved online database (e.g. Supabase) cannot be opened, the start-up
  *    screen explains why and offers Retry, or this device's browser storage
  *    for now. The saved choice is never changed or deleted here.
+ *
+ * On a school's own website (schola-connection.json, see siteConnection.ts) a
+ * device on which nobody chose anything opens that school. A browser that
+ * holds records of its own keeps showing them, and the shell offers the school.
  */
 import type { AuthProvider } from '../core/auth';
 import { describeError, StorageError } from '../core/errors';
 import { nowISO } from '../core/ids';
 import type { PublicRegistrationApi } from '../core/publicRegistration';
 import type { DataStore, StorageConfig, StorageKind } from '../core/store';
-import { loadConnector, loadStorageConfig, type ConnectorModule } from '../storage/registry';
+import { loadConnector, loadStorageConfig, saveStorageConfig, type ConnectorModule } from '../storage/registry';
+import { loadSiteConnection, type SiteConnection } from '../storage/siteConnection';
 
 /** Why the shell must warn about where data is (or is not) kept. */
 export type StorageNotice =
@@ -31,6 +37,11 @@ export type StorageNotice =
       kind: 'fallback-browser';
       from: StorageKind;
       fromTitle: string;
+    }
+  | {
+      /** This website belongs to a school that is online, but this browser holds records of its own and shows those. */
+      kind: 'site-online';
+      site: StorageConfig;
     };
 
 export interface BootInfo {
@@ -73,6 +84,7 @@ export interface BootOptions {
   loadConfig?: () => StorageConfig | null;
   loadConnector?: (kind: StorageKind) => Promise<ConnectorModule>;
   hasIndexedDB?: () => boolean;
+  loadSite?: () => Promise<SiteConnection>;
   /** How long an online store may take to open. Default 30 seconds. */
   openTimeoutMs?: number;
 }
@@ -140,13 +152,65 @@ async function runMemory(
   };
 }
 
+/** Whether this browser already holds a school of its own (set up, or with offerings or people). */
+async function browserHoldsRecords(load: (k: StorageKind) => Promise<ConnectorModule>): Promise<boolean> {
+  let store: DataStore | null = null;
+  try {
+    const connector = await load('browser');
+    if (!connector.available()) return false;
+    store = connector.createStore({ kind: 'browser', chosenAt: nowISO() });
+    await store.open();
+    for (const name of ['settings', 'offerings', 'people'] as const) {
+      if (await store.collection(name).count() > 0) return true;
+    }
+    return false;
+  } catch {
+    return false; // nothing that could be shown here
+  } finally {
+    try { await store?.close(); } catch { /* already unusable */ }
+  }
+}
+
+type Start = { config: StorageConfig; notice: StorageNotice | null } | { problem: string };
+
+/** What to open: this device's own choice, else the school this website belongs to, else this browser. */
+async function chooseStart(
+  saved: StorageConfig | null, opts: BootOptions, load: (k: StorageKind) => Promise<ConnectorModule>, hasIDB: () => boolean,
+): Promise<Start> {
+  if (saved && saved.source !== 'site') return { config: saved, notice: null };
+  const browser: StorageConfig = { kind: 'browser', chosenAt: nowISO() };
+  const site = await (opts.loadSite ?? loadSiteConnection)();
+  if (site.state === 'invalid') return { problem: site.message };
+  if (site.state === 'none') return { config: browser, notice: null };
+  // Not readable just now: the school this device opened here before, if any.
+  if (site.state === 'unknown') return { config: saved ?? browser, notice: null };
+  if (saved?.supabase?.url === site.supabase.url && saved.supabase.anonKey === site.supabase.anonKey) return { config: saved, notice: null };
+  const config: StorageConfig = { kind: 'supabase', supabase: site.supabase, source: 'site', chosenAt: nowISO() };
+  if (!saved && hasIDB() && await browserHoldsRecords(load)) return { config: browser, notice: { kind: 'site-online', site: config } };
+  saveStorageConfig(config); // remembered for when the file cannot be read; if this device keeps nothing, it is read again next time
+  return { config, notice: null };
+}
+
 export async function bootstrap(opts: BootOptions = {}): Promise<BootResult> {
   const load = opts.loadConnector ?? loadConnector;
   const hasIDB = opts.hasIndexedDB ?? defaultHasIndexedDB;
-  const config: StorageConfig = opts.override ?? (opts.loadConfig ?? loadStorageConfig)() ?? { kind: 'browser', chosenAt: nowISO() };
+  const start: Start = opts.override
+    ? { config: opts.override, notice: null }
+    : await chooseStart((opts.loadConfig ?? loadStorageConfig)(), opts, load, hasIDB);
+  if ('problem' in start) {
+    return {
+      status: 'failed',
+      config: { kind: 'supabase', source: 'site', chosenAt: nowISO() },
+      title: KIND_TITLES.supabase,
+      message: "This website's connection to the school's records is not set up correctly. Whoever publishes the website " +
+        'needs to correct it. Nothing has been lost.',
+      details: start.problem,
+    };
+  }
+  const config = start.config;
   const fallback: StorageNotice | null = opts.fallbackFrom
     ? { kind: 'fallback-browser', from: opts.fallbackFrom.kind, fromTitle: opts.fallbackFrom.title }
-    : null;
+    : start.notice;
 
   if (config.kind === 'memory') return runMemory(config, { kind: 'not-kept', reason: 'chosen' }, load);
 

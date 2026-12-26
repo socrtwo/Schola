@@ -78,6 +78,8 @@ export function BootErrorScreen({ failure, onRetry, onUseBrowser }: {
   onRetry: () => void;
   onUseBrowser: () => void;
 }) {
+  // On the school's own website most people are visitors: there is nothing for them in this browser's storage.
+  const visitor = failure.config.source === 'site';
   return (
     <div className="min-h-full bg-gray-50">
       <header className="bg-schola-navy text-white px-4 py-3 flex items-center justify-between gap-3">
@@ -88,23 +90,31 @@ export function BootErrorScreen({ failure, onRetry, onUseBrowser }: {
         <div className="card space-y-4">
           <h1 className="text-2xl font-bold text-gray-900 flex items-start gap-3">
             <AlertTriangle className="w-8 h-8 text-amber-700 shrink-0" aria-hidden="true" />
-            Schola can't open your school's data right now
+            {visitor ? "The school's website can't be opened right now" : "Schola can't open your school's data right now"}
           </h1>
           <p className="text-lg text-gray-900" role="alert">{failure.message}</p>
           <div className="flex flex-col sm:flex-row gap-3">
             <button type="button" className="btn-primary" onClick={onRetry}>
               <RefreshCw className="w-5 h-5" aria-hidden="true" /> Try again
             </button>
-            <button type="button" className="btn-secondary" onClick={onUseBrowser}>
-              <HardDrive className="w-5 h-5" aria-hidden="true" /> Use this device's browser storage instead
-            </button>
+            {!visitor && (
+              <button type="button" className="btn-secondary" onClick={onUseBrowser}>
+                <HardDrive className="w-5 h-5" aria-hidden="true" /> Use this device's browser storage instead
+              </button>
+            )}
           </div>
-          <p className="text-base text-gray-700">
-            Using this device's browser storage does not delete anything, and your {failure.title} settings stay
-            saved. You will see only what is kept in this browser on this device, which may be different from
-            your school's online data. Changes made there do not reach {failure.title}. To try {failure.title}
-            {' '}again later, reload Schola.
-          </p>
+          {visitor ? (
+            <p className="text-base text-gray-700">
+              If it still does not open after a few minutes, please contact the school.
+            </p>
+          ) : (
+            <p className="text-base text-gray-700">
+              Using this device's browser storage does not delete anything, and your {failure.title} settings stay
+              saved. You will see only what is kept in this browser on this device, which may be different from
+              your school's online data. Changes made there do not reach {failure.title}. To try {failure.title}
+              {' '}again later, reload Schola.
+            </p>
+          )}
           <details className="text-base">
             <summary className="cursor-pointer font-semibold text-blue-800 min-h-[44px] flex items-center">
               Technical details (for whoever helps you)

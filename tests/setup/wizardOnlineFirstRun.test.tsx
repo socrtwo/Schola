@@ -74,6 +74,8 @@ class OnlineAuth implements AuthProvider {
   readonly methods = ['password'] as const;
   user: SignedInUser | null = null;
   private listeners = new Set<(u: SignedInUser | null) => void>();
+  /** Like Supabase's "Confirm email". */
+  confirmEmail = false;
   constructor(private store: OnlineStore, public adminExists = false) {
     store.who = () => this.user;
   }
@@ -83,6 +85,7 @@ class OnlineAuth implements AuthProvider {
   async signOut() { this.user = null; this.listeners.forEach(l => l(null)); }
   async createFirstAdmin(input: { email: string; displayName: string; password: string }): Promise<SignedInUser> {
     if (this.adminExists) throw new DomainError('admin-exists', 'Schola already has an administrator. Sign in, or ask the administrator to add you.');
+    if (this.confirmEmail) throw new DomainError('confirm-email', `Supabase has sent an email to ${input.email} to confirm the address.`);
     this.user = { userId: ADMIN_ID, email: input.email, displayName: input.displayName, roles: ['admin'], presenterId: null };
     await this.store.collection('users').putMany([{
       id: ADMIN_ID, email: input.email, displayName: input.displayName, roles: ['admin'], active: true, presenterId: null, lastSignInAt: null,
@@ -209,6 +212,25 @@ describe('setup wizard, first run in the online mode (nobody signed in yet)', ()
     expect(store.refusedWrites).toEqual([]);
     expect((await store.collection('settings').get(SETTINGS_ID))?.setupMode).toBe('manual');
     expect(new Set((await store.collection('audit').list()).map(a => a.userId))).toEqual(new Set([ADMIN_ID]));
+  });
+
+  it('when the email address must be confirmed first, says that one step is left (not that it failed)', async () => {
+    const { auth, store } = renderOnline('not-set-up');
+    auth.confirmEmail = true;
+    const user = userEvent.setup();
+    await toAdminStep(user);
+    await user.type(screen.getByLabelText('Your name'), 'Head Admin');
+    await user.type(screen.getByLabelText('Email address'), 'head.admin@example.org');
+    await user.type(screen.getByLabelText(/^Password/), 'another example phrase');
+    await user.type(screen.getByLabelText('Type the password again'), 'another example phrase');
+    await user.click(screen.getByRole('button', { name: 'Create the administrator account' }));
+    expect(await screen.findByText('One more step: confirm your email address')).toBeTruthy();
+    expect(screen.getByText(/has sent an email to head\.admin@example\.org/)).toBeTruthy();
+    expect(screen.queryByText('The account was not created')).toBeNull();
+    expect(screen.queryByText(/Not saved/)).toBeNull();
+    expect(screen.queryByText('The administrator account was created.')).toBeNull();
+    expect(screen.getByRole('link', { name: 'I followed the link: sign in' }).getAttribute('href')).toBe('/signin?next=%2Fsetup');
+    expect(store.refusedWrites).toEqual([]);
   });
 
   it('when the project already has an administrator, says so and offers to sign in (and come back here)', async () => {

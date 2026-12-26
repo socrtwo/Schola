@@ -12,7 +12,9 @@ import { SchoolProvider } from '../../src/core/react';
 import type { StorageConfig, StorageKind } from '../../src/core/store';
 import type { ConnectorModule } from '../../src/storage/registry';
 import { loadConnector } from '../../src/storage/registry';
+import { parseSiteConnection, type SiteConnection } from '../../src/storage/siteConnection';
 import { ToastProvider } from '../../src/ui';
+import { person } from '../helpers/factories';
 
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 afterEach(cleanup);
@@ -134,6 +136,72 @@ function renderStartup(boot: (opts?: BootOptions) => Promise<BootResult>) {
     </Startup>,
   );
 }
+
+const SITE: SiteConnection = { state: 'connected', supabase: { url: 'https://school-site.supabase.co', anonKey: 'sb_publishable_site' } };
+const KEY = 'schola:storage-config';
+
+describe('a website that belongs to a school (schola-connection.json)', () => {
+  const online = fakeConnector('supabase');
+
+  it('opens the school for a visitor whose device chose nothing, and remembers it for when the file cannot be read', async () => {
+    const opened: StorageConfig[] = [];
+    const supabase = fakeConnector('supabase', { createStore: c => { opened.push(c); return new MemoryStore(); } });
+    const opts = { hasIndexedDB: () => true, loadConnector: loaderWith({ supabase, browser: fakeConnector('browser') }) };
+    const r = await bootstrap({ ...opts, loadSite: async () => SITE });
+    expect(r.status === 'ready' && [r.info.activeKind, r.info.notice]).toEqual(['supabase', null]);
+    expect(opened[0].supabase).toEqual(SITE.state === 'connected' && SITE.supabase);
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toMatchObject({ kind: 'supabase', source: 'site', supabase: { url: 'https://school-site.supabase.co' } });
+
+    const offline = await bootstrap({ ...opts, loadSite: async () => ({ state: 'unknown' }) });
+    expect(offline.status === 'ready' && offline.info.activeKind).toBe('supabase');
+  });
+
+  it('follows the website when it moves to another project, or to none', async () => {
+    localStorage.setItem(KEY, JSON.stringify({ ...SUPABASE, source: 'site' }));
+    const opts = { hasIndexedDB: () => true, loadConnector: loaderWith({ supabase: online, browser: fakeConnector('browser') }) };
+    const moved = await bootstrap({ ...opts, loadSite: async () => SITE });
+    expect(moved.status === 'ready' && moved.info.config.supabase?.url).toBe('https://school-site.supabase.co');
+    const none = await bootstrap({ ...opts, loadSite: async () => ({ state: 'none' }) });
+    expect(none.status === 'ready' && none.info.activeKind).toBe('browser');
+  });
+
+  it("never replaces a choice made on the device, and does not even ask the website", async () => {
+    const loadSite = vi.fn(async () => SITE);
+    const own: StorageConfig = { kind: 'browser', chosenAt: '2026-12-01T00:00:00.000Z' };
+    const r = await bootstrap({ loadConfig: () => own, loadSite, hasIndexedDB: () => true,
+      loadConnector: loaderWith({ supabase: online, browser: fakeConnector('browser') }) });
+    expect(r.status === 'ready' && r.info.activeKind).toBe('browser');
+    expect(loadSite).not.toHaveBeenCalled();
+  });
+
+  it('keeps showing records this browser already holds, says so, and opens the school only when asked', async () => {
+    const own = new MemoryStore();
+    await own.collection('people').insert(person());
+    own.close = async () => {}; // the same records are opened twice here
+    renderStartup(() => bootstrap({ loadSite: async () => SITE, hasIndexedDB: () => true,
+      loadConnector: loaderWith({ supabase: online, browser: fakeConnector('browser', { createStore: () => own }) }) }));
+    expect(await screen.findByText(/You are looking at records kept in this browser instead/, {}, { timeout: 5000 })).toBeTruthy();
+    expect(localStorage.getItem(KEY)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open the online school' }));
+    expect(JSON.parse(localStorage.getItem(KEY)!)).toMatchObject({ kind: 'supabase', source: 'site' });
+    expect(await own.collection('people').count()).toBe(1);
+  });
+
+  it("tells a visitor plainly when the school's records cannot be reached, without offering this browser's storage", async () => {
+    renderStartup(() => bootstrap({ loadSite: async () => SITE, hasIndexedDB: () => true,
+      loadConnector: loaderWith({ supabase: fakeConnector('supabase', { createStore: () => new FailingStore() }), browser: fakeConnector('browser') }) }));
+    expect(await screen.findByRole('heading', { name: /The school's website can't be opened right now/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Try again/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /browser storage instead/ })).toBeNull();
+  });
+
+  it('stops with an explanation when the website carries a key that must not be public', async () => {
+    const r = await bootstrap({ loadSite: async () => parseSiteConnection('{"supabase":{"url":"https://a.supabase.co","publicKey":"sb_secret_abc"}}') });
+    expect(r.status === 'failed' && r.message).toMatch(/not set up correctly/);
+    expect(r.status === 'failed' && r.details).toMatch(/secret/);
+    expect(r.status === 'failed' && r.details).not.toContain('sb_secret_abc');
+  });
+});
 
 describe('start-up screens', () => {
   it('shows "Nothing you enter will be kept" when running in memory because IndexedDB is missing', async () => {

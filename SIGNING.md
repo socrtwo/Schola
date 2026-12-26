@@ -1,7 +1,13 @@
 # Code Signing
 
-Windows `.exe` binaries produced by the release workflow are signed with
-**Azure Trusted Signing** using GitHub Actions OIDC federated credentials. No
+> **Right now Windows builds are not signed.** The Azure variables below are not
+> set for this repository, so the signing steps are skipped and the builds carry
+> on without them. Windows may show "Windows protected your PC" for the
+> installer: **More info → Run anyway**. Setting the variables again turns
+> signing back on; nothing else has to change.
+
+When they are set, Windows `.exe` binaries produced by the release workflow are
+signed with **Azure Trusted Signing** using GitHub Actions OIDC federated credentials. No
 client secrets live in the repo, and no signing certificate is ever downloaded
 to the CI runner — GitHub Actions gets a short-lived Azure token, the signing
 happens inside Azure, and the signed binary comes back to the runner.

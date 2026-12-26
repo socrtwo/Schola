@@ -111,6 +111,8 @@ export interface StorageConfig {
   sql?: { host?: string; port?: number; database?: string; user?: string; file?: string; ssl?: boolean };
   /** Google Sheets: spreadsheet id and Apps Script web app URL. */
   sheets?: { spreadsheetId: string; scriptUrl?: string };
+  /** 'site': nobody chose this on the device; it came with the school's website and follows it. */
+  source?: 'site';
   /** When this mode was chosen. */
   chosenAt: string;
 }

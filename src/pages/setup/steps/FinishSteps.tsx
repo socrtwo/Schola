@@ -1,10 +1,10 @@
-import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2, Upload } from 'lucide-react';
 import { recordAudit } from '../../../core/audit';
 import type { AuthProvider, SignedInUser } from '../../../core/auth';
 import type { BackupFile } from '../../../core/backup';
-import { describeError } from '../../../core/errors';
+import { DomainError, describeError } from '../../../core/errors';
 import { formatCents } from '../../../core/money';
 import { formatShortDate } from '../../../core/schedule';
 import { hasErrors, validateNewAdmin, type FieldErrors } from '../../../core/settingsRules';
@@ -12,7 +12,7 @@ import { seriesPreview, termSystemLabel } from '../../../core/termTemplates';
 import { parseBackup } from '../../../storage/backup';
 import { hasLegacyV1Data } from '../../../storage/legacyV1';
 import { Notice, TextField, useSave } from '../../../ui';
-import { RadioGroup, ErrorSummary } from '../../admin/settings/fields';
+import { RadioGroup, ErrorSummary, showFirstProblem } from '../../admin/settings/fields';
 import { numberingLabel, STEPS, type StartData, type StepId } from '../wizardDraft';
 import type { StepProps } from './types';
 
@@ -39,6 +39,12 @@ export function AdminStep({ draft, update, ctx, auth, user, situation, errors: s
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
+  /** The login was made; its email address must be confirmed before it can be used. */
+  const [confirmEmail, setConfirmEmail] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (failure || confirmEmail || hasErrors(errors)) showFirstProblem(box.current);
+  }, [failure, confirmEmail, errors]);
 
   if (draft.admin === 'created') {
     return (
@@ -70,13 +76,24 @@ export function AdminStep({ draft, update, ctx, auth, user, situation, errors: s
     const e = validateNewAdmin(form);
     setErrors(e);
     setFailure(null);
+    setConfirmEmail(null);
     if (hasErrors(e)) return;
     setBusy(true);
+    let toConfirm: string | null = null;
     const r = await save(
-      () => auth.createFirstAdmin!({ email: form.email.trim(), displayName: form.displayName.trim(), password: form.password }),
-      'The administrator account was created.',
+      async () => {
+        try {
+          return await auth.createFirstAdmin!({ email: form.email.trim(), displayName: form.displayName.trim(), password: form.password });
+        } catch (err) {
+          if (!(err instanceof DomainError && err.code === 'confirm-email')) throw err;
+          toConfirm = err.message; // not a failure: one step is left
+          return null;
+        }
+      },
+      who => (who ? 'The administrator account was created.' : ''),
     );
     setBusy(false);
+    if (toConfirm) { setConfirmEmail(toConfirm); return; }
     if (!r.ok) { setFailure(r.error ?? 'The account was not created.'); return; }
     await recordAudit(ctx.store, r.value ?? null, {
       action: 'create', collection: 'users', recordId: r.value?.userId, summary: `Created the first administrator account (${form.email.trim()}) during setup`,
@@ -86,7 +103,7 @@ export function AdminStep({ draft, update, ctx, auth, user, situation, errors: s
   };
 
   return (
-    <div className="space-y-5">
+    <div ref={box} className="space-y-5">
       <p>
         The first administrator can use every screen and add accounts for the other staff. Use your own name and an
         email address you can read.
@@ -99,6 +116,17 @@ export function AdminStep({ draft, update, ctx, auth, user, situation, errors: s
       )}
       {draft.admin === 'skipped' && <Notice>You chose to skip this. You can still create the account here, or press Next.</Notice>}
       {stepErrors.admin && <p role="alert" className="field-error">{stepErrors.admin}</p>}
+      {confirmEmail && (
+        <div role="alert">
+          <Notice
+            tone="info"
+            title="One more step: confirm your email address"
+            action={<Link to={SIGN_IN_FOR_SETUP} className="btn-primary">I followed the link: sign in</Link>}
+          >
+            {confirmEmail} Then come back to this window. Your answers are kept, and the setup carries on.
+          </Notice>
+        </div>
+      )}
       {failure && (
         <Notice
           tone="danger"

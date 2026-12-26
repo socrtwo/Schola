@@ -155,6 +155,14 @@ export function OptionalDateField({ label, value, onValue, error, help }: {
   );
 }
 
+/**
+ * Brings the first problem inside `box` into view. On a phone the button that
+ * was pressed is often far below the message that says why nothing happened.
+ */
+export function showFirstProblem(box: HTMLElement | null): void {
+  box?.querySelector('[role="alert"]')?.scrollIntoView?.({ block: 'center' });
+}
+
 /** A list of problems at the top of a form, announced when it appears. */
 export function ErrorSummary({ errors, title = 'Please check these answers' }: { errors: string[]; title?: string }) {
   if (!errors.length) return null;
