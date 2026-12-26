@@ -1,11 +1,13 @@
 /**
  * The public pages (#/ and #/register) in Supabase mode. The public is not
- * signed in and cannot read any table; it calls three database functions that
- * are open to the anon key (supabase/migrations/*_public_api.sql):
+ * signed in and cannot read any table; it calls a few database functions that
+ * are open to the anon key (supabase/migrations/*_public_api.sql and later):
  *   public_school_info()            what the catalog and form need from Settings
  *   public_list_offerings()         published offerings with presenters, venue,
  *                                   host, term and the number enrolled
  *   submit_public_registration(j)   the registration rules, in one transaction
+ *   public_find_people(q),
+ *   public_person_places(id, digits)  finding yourself in the school's list
  * The registration window of each offering is worked out here with the same
  * registrationWindow() code as everywhere else, using the school's date from
  * the database.
@@ -17,9 +19,10 @@ import type {
   CustomFieldDef, ID, ISODate, Offering, OfferingKind, OrgProfile, PolicyPage, RegistrationRules, Schedule,
   Settings, Term,
 } from '../../core/model';
+import { sortPlaces } from '../../core/directory';
 import type {
-  OfferingOutcome, PublicOffering, PublicRegistrationApi, PublicRegistrationInput, PublicRegistrationResult,
-  PublicSchoolInfo,
+  FindPersonQuery, FoundPerson, OfferingOutcome, PersonPlaces, PublicDirectory, PublicOffering, PublicRegistrationApi,
+  PublicRegistrationInput, PublicRegistrationResult, PublicSchoolInfo,
 } from '../../core/publicRegistration';
 import { EMPTY_SITE, type PublicSite } from '../../core/site';
 import { fromThrown, toScholaError, type SupabaseErrorLike } from './errors';
@@ -112,19 +115,28 @@ export function assembleCatalog(catalog: ListedCatalog): PublicOffering[] {
 interface SchoolInfoRow {
   org: OrgProfile; offeringKinds: OfferingKind[]; registration: RegistrationRules;
   formFields: CustomFieldDef[]; policies: PolicyPage[]; membershipLabel: string | null;
+  /** These two are missing while the project still has older tables. */
+  currentTermId?: ID | null;
+  directory?: PublicDirectory | null;
 }
 
-type SubmitResponse =
-  | { ok: true; confirmationCode: string; registrationId: ID; outcomes: OfferingOutcome[]; totalCents: number; lateFeeCents: number }
+type Refused =
   | { ok: false; kind: 'validation'; message: string; fields: Record<string, string> }
   | { ok: false; kind: 'domain'; code: string; message: string; details?: unknown };
+type SubmitResponse =
+  | { ok: true; confirmationCode: string; registrationId: ID; outcomes: OfferingOutcome[]; totalCents: number; lateFeeCents: number }
+  | Refused;
+
+function refusal(r: Refused): DomainError | ValidationError {
+  return r.kind === 'validation' ? new ValidationError(r.message, r.fields ?? {}) : new DomainError(r.code, r.message, r.details);
+}
 
 /** Only the fields the public may send. */
 function publicInput(input: PublicRegistrationInput): Record<string, unknown> {
   const keys: (keyof PublicRegistrationInput)[] = [
-    'firstName', 'lastName', 'email', 'phone', 'street', 'city', 'state', 'zip', 'birthDate', 'isMember',
+    'firstName', 'lastName', 'email', 'phone', 'building', 'unit', 'street', 'city', 'state', 'zip', 'birthDate', 'isMember',
     'emergencyContactName', 'emergencyContactPhone', 'accessibilityNeeds', 'contactPrefs', 'offeringIds',
-    'acceptWaitlist', 'custom', 'howHeard',
+    'acceptWaitlist', 'custom', 'howHeard', 'personId', 'phoneCheck',
   ];
   const out: Record<string, unknown> = {};
   for (const k of keys) if (input[k] !== undefined) out[k] = input[k];
@@ -155,6 +167,8 @@ export class SupabasePublicApi implements PublicRegistrationApi {
       formFields: info.formFields ?? [],
       policies: info.policies ?? [],
       membershipLabel: info.membershipLabel ?? null,
+      currentTermId: info.currentTermId ?? null,
+      directory: info.directory ?? null,
     };
   }
 
@@ -190,7 +204,21 @@ export class SupabasePublicApi implements PublicRegistrationApi {
         lateFeeCents: r.lateFeeCents,
       };
     }
-    if (r.kind === 'validation') throw new ValidationError(r.message, r.fields ?? {});
-    throw new DomainError(r.code, r.message, r.details);
+    throw refusal(r);
+  }
+
+  async findPeople(query: FindPersonQuery): Promise<FoundPerson[]> {
+    const { firstName = '', lastName = '', building = '', unit = '' } = query;
+    const r = await this.call<{ ok: true; people: FoundPerson[] } | Refused>('public_find_people', { query: { firstName, lastName, building, unit } });
+    if (!r) throw new DomainError('not-set-up', NOT_SET_UP_MESSAGE);
+    if (!r.ok) throw refusal(r);
+    return r.people;
+  }
+
+  async personPlaces(personId: ID, phoneCheck?: string): Promise<PersonPlaces> {
+    const r = await this.call<({ ok: true } & PersonPlaces) | Refused>('public_person_places', { person_id: personId, phone_check: phoneCheck ?? null });
+    if (!r) throw new DomainError('not-set-up', NOT_SET_UP_MESSAGE);
+    if (!r.ok) throw refusal(r);
+    return { isMember: r.isMember, places: sortPlaces(r.places) };
   }
 }

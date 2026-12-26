@@ -14,17 +14,19 @@ import { centsToDecimal, formatCents, parseMoney } from '../../core/money';
 import { personName } from '../../core/people';
 import { useAuth, usePermission, useQuery, useSettings, useStore } from '../../core/react';
 import {
-  isMemberStatus, planRegistration, registrationFormFields, submitRegistration, type RegistrationInput,
+  isMemberStatus, planRegistration, registrationFormFields, submitRegistration, toPublicOffering, type RegistrationInput,
   type RegistrationPlan, type SubmitResult,
 } from '../../core/registration';
 import { describeSchedule } from '../../core/schedule';
 import { formatPhone, isISODate, localISODate } from '../../core/text';
 import { EmptyState, Notice, PageHeader } from '../../ui';
+import { homeInside, livesInside } from './people/shared';
 import { DetailsFields } from '../shared/registration/DetailsFields';
 import { blankDetails, detailsToInput, orderedProblems, validateDetails, type DetailsDraft } from '../shared/registration/details';
 import { CheckInput, ErrorSummary, RadioGroup, SelectInput, TextArea, TextInput } from '../shared/registration/fields';
 import { OutcomeSummary } from '../shared/registration/OutcomeSummary';
 import { priceText, staffErrorMessage } from '../shared/registration/text';
+import { directoryRules, heldPlaces, passRows, registrationList } from '../../core/directory';
 import { parseOfferingNumbers, personCandidates, pickableOfferings, searchPeople, type Candidate } from './paper/entryModel';
 
 type EntrySource = Extract<RegistrationSource, 'paper' | 'phone' | 'door' | 'staff'>;
@@ -99,7 +101,20 @@ export default function PaperEntry() {
   const candidateKey = candidates.map(c => c.person.id).join(',');
   useEffect(() => { setNewConfirmed(false); }, [candidateKey]);
 
-  const parsed = useMemo(() => parseOfferingNumbers(numbers, offeringsQ.data, effectiveTerm), [numbers, offeringsQ.data, effectiveTerm]);
+  const directory = directoryRules(settings);
+  /** What "001" on the form stands for: everything of its kinds with a place left that this person does not have yet. */
+  const passes = useMemo(() => {
+    if (!settings || directory.passes.length === 0) return [];
+    const inTerm = offeringsQ.data.filter(o => o.status === 'published' && (effectiveTerm === null || o.termId === effectiveTerm));
+    const ctx = { settings, terms: terms.data, presenters: [], hosts: [], venues: [], enrollments: enrollmentsQ.data, today };
+    const held = chosenId ? heldPlaces(chosenId, enrollmentsQ.data, offeringsQ.data, terms.data) : [];
+    const list = registrationList(inTerm.map(o => toPublicOffering(o, ctx)), settings.offeringKinds, held);
+    return directory.passes.map(p => {
+      const ids = new Set(passRows(p, [...list.events, ...list.classes]).map(r => r.offering.id));
+      return { number: p.number, title: p.title, offerings: inTerm.filter(o => ids.has(o.id)) };
+    });
+  }, [settings, directory.passes, offeringsQ.data, terms.data, enrollmentsQ.data, effectiveTerm, chosenId, today]);
+  const parsed = useMemo(() => parseOfferingNumbers(numbers, offeringsQ.data, effectiveTerm, passes), [numbers, offeringsQ.data, effectiveTerm, passes]);
   const pickable = useMemo(() => pickableOfferings(offeringsQ.data, effectiveTerm), [offeringsQ.data, effectiveTerm]);
 
   const input: RegistrationInput = useMemo(() => {
@@ -270,7 +285,7 @@ export default function PaperEntry() {
             <>
               <div>
                 <label htmlFor={`${P}-search`} className="field-label">Find someone on file</label>
-                <p id={`${P}-search-help`} className="field-help">Type part of a name, an email address or a phone number.</p>
+                <p id={`${P}-search-help`} className="field-help">Type part of a name, a student ID, an email address, {livesInside(settings) ? 'a building and unit, ' : ''}or a phone number.</p>
                 <div className="relative">
                   <Search className="w-5 h-5 text-gray-600 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                   <input id={`${P}-search`} ref={searchRef} type="search" className="input pl-10" autoComplete="off" aria-describedby={`${P}-search-help`}
@@ -287,7 +302,7 @@ export default function PaperEntry() {
               <div className="border-t border-gray-200 pt-4">
                 <h3 className="text-base font-bold flex items-center gap-2"><UserPlus className="w-5 h-5" aria-hidden="true" />Or enter a new person</h3>
                 <div className="mt-3">
-                  <DetailsFields idPrefix={P} staff value={details} onChange={setDetails} errors={errors}
+                  <DetailsFields idPrefix={P} staff buildings={livesInside(settings) ? directory.buildings : null} value={details} onChange={setDetails} errors={errors}
                     rules={settings.registration} formFields={formFields} membershipLabel={settings.membership.enabled ? settings.membership.label || 'Membership' : null} />
                 </div>
                 {candidates.length > 0 && (
@@ -299,7 +314,7 @@ export default function PaperEntry() {
                           <li key={c.person.id} className="flex flex-wrap items-center justify-between gap-2 bg-white/70 rounded-lg px-3 py-2">
                             <span>
                               <strong>{personName(c.person)}</strong>
-                              {' '}<span className="text-gray-800">{[c.person.email, c.person.phone && formatPhone(c.person.phone), c.person.city].filter(Boolean).join(' · ')}</span>
+                              {' '}<span className="text-gray-800">{fileLine(c.person)}</span>
                               <span className="block text-sm">{c.kind === 'same' ? 'Very likely the same person' : 'Possibly the same person'}: {c.why}.</span>
                             </span>
                             <button type="button" className="btn-secondary" onClick={() => choose(c.person)}>
@@ -323,7 +338,7 @@ export default function PaperEntry() {
         <section className="card space-y-4" aria-labelledby={`${P}-what-h`}>
           <h2 id={`${P}-what-h`} className="text-lg font-bold">3. Offerings</h2>
           <TextInput id={`${P}-numbers`} label="Offering numbers" autoComplete="off"
-            help="Type the numbers from the form, separated by spaces or commas, for example 101 105 230."
+            help={`Type the numbers from the form, separated by spaces or commas, for example 101 105 230.${passes.length ? ` ${passes.map(p => `${p.number} adds ${p.title.charAt(0).toLowerCase()}${p.title.slice(1)}`).join('; ')}.` : ''}`}
             value={numbers} onChange={e => setNumbers(e.target.value)} error={errors.offerings}
             onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} />
           {pickable.length > 0 && (
@@ -386,6 +401,11 @@ export default function PaperEntry() {
   );
 }
 
+/** Student ID, home and contact details in one line, to tell people apart. */
+function fileLine(p: Person, place = p.city ?? ''): string {
+  return [p.studentNumber, homeInside(p), p.email, ...[p.phone, p.cellPhone].filter(Boolean).map(x => formatPhone(x!)), place].filter(Boolean).join(' · ');
+}
+
 function PeopleList({ people, onChoose }: { people: Person[]; onChoose: (p: Person) => void }) {
   return (
     <ul className="divide-y divide-gray-200 border border-gray-300 rounded-lg" aria-label="People on file">
@@ -393,7 +413,7 @@ function PeopleList({ people, onChoose }: { people: Person[]; onChoose: (p: Pers
         <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
           <span className="text-base">
             <strong>{personName(p)}</strong>{' '}
-            <span className="text-gray-700">{[p.email, p.phone && formatPhone(p.phone), p.city].filter(Boolean).join(' · ')}</span>
+            <span className="text-gray-700">{fileLine(p)}</span>
           </span>
           <button type="button" className="btn-secondary" onClick={() => onChoose(p)}>
             <UserCheck className="w-5 h-5" aria-hidden="true" />Use {personName(p)}
@@ -412,7 +432,7 @@ function ChosenPerson({ person, memberPrice, setMemberPrice, onChange }: {
     <div className="border-2 border-blue-700 bg-blue-50 rounded-xl p-4 space-y-2">
       <p className="text-base"><span className="font-bold text-lg">{personName(person)}</span> (on file)</p>
       <p className="text-base text-gray-800">
-        {[person.email, person.phone && formatPhone(person.phone), [person.street, person.city, person.state].filter(Boolean).join(', ')].filter(Boolean).join(' · ') || 'No contact details on file'}
+        {fileLine(person, [person.street, person.city, person.state].filter(Boolean).join(', ')) || 'No contact details on file'}
       </p>
       <p className="text-base">{member ? 'Member: member prices apply.' : 'Not recorded as a member.'}</p>
       {!member && (

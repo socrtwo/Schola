@@ -21,7 +21,18 @@ export function phoneKey(phone: string | undefined): string {
   return d.length >= 7 ? d.slice(-10) : '';
 }
 
-type Identity = Pick<Person, 'firstName' | 'lastName' | 'email' | 'phone'>;
+type Identity = Pick<Person, 'firstName' | 'lastName' | 'email' | 'phone' | 'cellPhone'>;
+
+/** Both phone numbers, ready to compare. */
+export function phoneKeys(p: Pick<Person, 'phone' | 'cellPhone'>): string[] {
+  return [phoneKey(p.phone), phoneKey(p.cellPhone)].filter(Boolean);
+}
+
+/** The two have a phone number in common, whichever box it was typed in. */
+export function sharePhone(a: Pick<Person, 'phone' | 'cellPhone'>, b: Pick<Person, 'phone' | 'cellPhone'>): boolean {
+  const mine = phoneKeys(a);
+  return phoneKeys(b).some(k => mine.includes(k));
+}
 
 export function sameName(a: Identity, b: Identity): boolean {
   return normalizeName(personName(a)) === normalizeName(personName(b)) && personName(a) !== '';
@@ -33,9 +44,7 @@ export function samePerson(a: Identity, b: Identity): boolean {
   const ea = normalizeEmail(a.email ?? '');
   const eb = normalizeEmail(b.email ?? '');
   if (ea && eb && ea === eb) return true;
-  const pa = phoneKey(a.phone);
-  const pb = phoneKey(b.phone);
-  return !!pa && pa === pb;
+  return sharePhone(a, b);
 }
 
 /**
@@ -47,6 +56,5 @@ export function possibleDuplicate(a: Identity, b: Identity): boolean {
   if (sameName(a, b)) return true;
   const ea = normalizeEmail(a.email ?? '');
   if (ea && ea === normalizeEmail(b.email ?? '')) return true;
-  const pa = phoneKey(a.phone);
-  return !!pa && pa === phoneKey(b.phone);
+  return sharePhone(a, b);
 }

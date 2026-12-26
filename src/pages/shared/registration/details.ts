@@ -10,6 +10,8 @@ export interface DetailsDraft {
   lastName: string;
   email: string;
   phone: string;
+  building: string;
+  unit: string;
   street: string;
   city: string;
   state: string;
@@ -30,7 +32,7 @@ export interface DetailsDraft {
 
 export function blankDetails(): DetailsDraft {
   return {
-    firstName: '', lastName: '', email: '', phone: '', street: '', city: '', state: '', zip: '', birthDate: '',
+    firstName: '', lastName: '', email: '', phone: '', building: '', unit: '', street: '', city: '', state: '', zip: '', birthDate: '',
     member: '', emergencyContactName: '', emergencyContactPhone: '', accessibilityNeeds: '',
     contactEmail: true, contactSms: false, contactMail: false, custom: {},
   };
@@ -52,7 +54,7 @@ export function detailsFieldId(prefix: string, key: string): string {
 
 /** The order of the fields on screen, so problems are listed top to bottom. */
 export const DETAILS_ORDER = [
-  'firstName', 'lastName', 'email', 'phone', 'contact', 'street', 'city', 'state', 'zip', 'birthDate',
+  'firstName', 'lastName', 'email', 'phone', 'contact', 'building', 'unit', 'street', 'city', 'state', 'zip', 'birthDate',
   'emergencyContactName', 'emergencyContactPhone', 'accessibilityNeeds',
 ];
 
@@ -88,6 +90,8 @@ export function detailsToInput(
     lastName: d.lastName.trim(),
     email: opt(d.email),
     phone: opt(d.phone),
+    building: opt(d.building),
+    unit: opt(d.unit),
     street: opt(d.street),
     city: opt(d.city),
     state: opt(d.state),
@@ -112,7 +116,7 @@ export function detailsToInput(
 export function validateDetails(
   d: DetailsDraft,
   school: { registration: RegistrationRules; formFields: readonly CustomFieldDef[] },
-  opts: { staff: boolean; today: ISODate },
+  opts: { staff: boolean; known?: boolean; today: ISODate },
 ): Record<string, string> {
   const input = detailsToInput(d, school.formFields, ['placeholder'], false);
   const errors = validateRegistrationInput(input, { registration: school.registration, customFields: [...school.formFields] }, opts);

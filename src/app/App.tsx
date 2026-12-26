@@ -2,7 +2,7 @@
  * Schola 2 shell: every address, its layout and its guard.
  *
  *   #/                  welcome page or offerings  #/classes    offerings
- *   #/register          online registration        #/page/<slug>, #/who-we-are, #/directions, #/recordings, #/awards
+ *   #/register          online registration        #/page/<slug>, #/who-we-are, #/directions, #/recordings, #/awards, #/donate
  *   #/signin?next=…     editors' sign-in          #/reset-password
  *   #/setup             first-run setup wizard
  *   #/admin             → #/admin/dashboard (or the person's first permitted screen)
@@ -73,6 +73,7 @@ export default function App() {
           <Route path="directions" element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.directions} /></WhenSetUp>} />
           <Route path="recordings" element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.recordings} /></WhenSetUp>} />
           <Route path="awards" element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.awards} /></WhenSetUp>} />
+          <Route path="donate" element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.donate} /></WhenSetUp>} />
           <Route path="register" element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.register} /></WhenSetUp>} />
           <Route path="signin" element={<LazyPage component={PUBLIC_PAGES.signIn} />} />
           <Route path="reset-password" element={<LazyPage component={PUBLIC_PAGES.resetPassword} />} />

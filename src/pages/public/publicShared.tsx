@@ -87,6 +87,18 @@ export function useFallbackOrg(): OrgProfile | null {
   return data?.org ?? null;
 }
 
+/** The school's details as the public sees them; null until they are there (or cannot be loaded). */
+export function usePublicOrg(): OrgProfile | null {
+  const api = usePublicApi();
+  const [org, setOrg] = useState<OrgProfile | null>(null);
+  useEffect(() => {
+    let live = true;
+    api?.schoolInfo().then(i => { if (live) setOrg(i.org); }, () => { /* the page says the rest without it */ });
+    return () => { live = false; };
+  }, [api]);
+  return org;
+}
+
 // ── Frame ───────────────────────────────────────────────────────────────────
 
 function telHref(phone: string): string | null {

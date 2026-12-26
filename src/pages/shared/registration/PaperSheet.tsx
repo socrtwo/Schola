@@ -4,8 +4,9 @@
  * Only what the school has set is printed; nothing is invented.
  */
 import type { ReactNode } from 'react';
-import type { Cents, CustomFieldDef, OrgProfile, PolicyPage, RegistrationRules } from '../../../core/model';
+import type { Cents, CustomFieldDef, OfferingKind, OrgProfile, PolicyPage, RegistrationRules } from '../../../core/model';
 import { formatCents } from '../../../core/money';
+import type { PublicDirectory } from '../../../core/publicRegistration';
 import { PolicyText } from './PolicyText';
 import { mailingAddress, payableTo, priceText } from './text';
 
@@ -13,6 +14,7 @@ export interface SheetRow {
   id: string;
   number: string;
   title: string;
+  kind: string;
   when: string;
   feeCents: Cents;
   memberFeeCents: Cents | null;
@@ -26,6 +28,11 @@ interface Props {
   rules: RegistrationRules;
   membership: { label: string; feeCents: Cents } | null;
   policies: readonly PolicyPage[];
+  kinds: readonly OfferingKind[];
+  /** For a school with its own list of people: student ID, building and unit instead of an address, and the lines that stand for several events. */
+  directory: PublicDirectory | null;
+  /** Print the form a second time, for the person to keep. */
+  keepCopy?: boolean;
 }
 
 /** Letter paper, half-inch margins. Only applies while printing. */
@@ -83,7 +90,16 @@ function CustomWriteIn({ def }: { def: CustomFieldDef }) {
   }
 }
 
-export function PaperSheet({ org, termName, rows, formFields, rules, membership, policies }: Props) {
+export function PaperSheet({ keepCopy = false, ...form }: Props) {
+  return (
+    <>
+      <Sheet {...form} />
+      {keepCopy && <div className="hidden print:block print:break-before-page" aria-hidden="true"><Sheet {...form} policies={[]} copy /></div>}
+    </>
+  );
+}
+
+function Sheet({ org, termName, rows, formFields, rules, membership, policies, kinds, directory, copy = false }: Omit<Props, 'keepCopy'> & { copy?: boolean }) {
   const orgName = org.name?.trim();
   const cityLine = [org.city, [org.state, org.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   const address = [org.street, cityLine].filter(Boolean).join(', ');
@@ -91,6 +107,30 @@ export function PaperSheet({ org, termName, rows, formFields, rules, membership,
   const payee = payableTo(org);
   const mailTo = mailingAddress(org);
   const showMember = !!membership && rows.some(r => r.memberFeeCents !== null && r.memberFeeCents !== r.feeCents);
+  const passes = (directory?.passes ?? []).filter(p => rows.some(r => p.kinds.includes(r.kind)));
+  const recurring = (r: SheetRow) => kinds.find(k => k.key === r.kind)?.recurring ?? false;
+  const classes = directory ? rows.filter(recurring) : [];
+  const events = directory ? rows.filter(r => !recurring(r)) : rows;
+  const sum = (list: readonly SheetRow[], fee: (r: SheetRow) => Cents) => list.reduce((n, r) => n + fee(r), 0);
+  const columns = showMember ? 5 : 4;
+  const line = (r: Omit<SheetRow, 'kind'>, bold = false) => (
+    <tr key={r.id} className={`border-b border-gray-500 break-inside-avoid align-top ${bold ? 'font-bold' : ''}`}>
+      <td className="py-1 pr-2"><span className="inline-block w-[0.19in] h-[0.19in] border-2 border-black mt-0.5" aria-hidden="true" /></td>
+      <td className="py-1 pr-3 font-semibold whitespace-nowrap">{r.number}</td>
+      <td className="py-1 pr-3">
+        <span className="font-semibold">{r.title}</span>
+        {r.when && <span className="block text-[10pt]">{r.when}</span>}
+      </td>
+      <td className="py-1 pr-2 text-right tabular-nums whitespace-nowrap">{priceText(r.feeCents)}</td>
+      {showMember && <td className="py-1 text-right tabular-nums whitespace-nowrap">{r.memberFeeCents === null ? '' : priceText(r.memberFeeCents)}</td>}
+    </tr>
+  );
+  const heading = (text: string, note?: string) => (
+    <tr className="break-inside-avoid break-after-avoid"><th scope="colgroup" colSpan={columns} className="pt-3 pb-1 text-left">
+      <span className="text-[12pt] font-bold">{text}</span>
+      {note && <PolicyText body={note} className="text-[10pt] font-normal" />}
+    </th></tr>
+  );
   const lateNote = rules.deadlineMode !== 'none' && rules.allowLateRegistration && rules.lateFeeCents > 0;
 
   return (
@@ -110,6 +150,7 @@ export function PaperSheet({ org, termName, rows, formFields, rules, membership,
           <div className="text-right ml-auto">
             <h2 className="text-[16pt] font-bold leading-tight">Registration Form</h2>
             {termName && <p className="text-[12pt]">{termName}</p>}
+            {copy && <p className="text-[12pt] font-bold border-2 border-black px-2 mt-1">Copy for your records</p>}
           </div>
         </header>
 
@@ -118,6 +159,7 @@ export function PaperSheet({ org, termName, rows, formFields, rules, membership,
           {mailTo ? <>mail this form with your check to <strong>{mailTo}</strong>.</> : 'return this form with your payment.'}
           {payee && <> Make checks payable to <strong>{payee}</strong>.</>}
           {' '}Please do not send cash by mail.
+          {directory && <> Use a separate form and a separate check for each person, and write that person’s name on the memo line of the check.</>}
           {org.phone && <> Questions? Call <strong className="whitespace-nowrap">{org.phone}</strong>.</>}
         </p>
 
@@ -126,24 +168,32 @@ export function PaperSheet({ org, termName, rows, formFields, rules, membership,
           <div className="grid grid-cols-6 gap-x-[0.25in] gap-y-[0.08in]">
             <WriteIn label="First name" span={3} />
             <WriteIn label="Last name" span={3} />
-            <WriteIn label={`Street address${rules.requireAddress ? '' : ' (optional)'}`} span={6} />
-            <WriteIn label="City" span={3} />
-            <WriteIn label="State" span={1} />
-            <WriteIn label="ZIP" span={2} />
+            {directory && <><WriteIn label="Building" span={3} /><WriteIn label="Unit" span={1} /><WriteIn label="Student ID, if you know it" span={2} /></>}
+            {(!directory || rules.requireAddress) && (
+              <>
+                <WriteIn label={`Street address${rules.requireAddress ? '' : ' (optional)'}`} span={6} />
+                <WriteIn label="City" span={3} />
+                <WriteIn label="State" span={1} />
+                <WriteIn label="ZIP" span={2} />
+              </>
+            )}
             <WriteIn label="Phone" span={2} />
-            <WriteIn label="Email" span={4} />
-            <WriteIn label={`Date of birth${rules.requireBirthDate ? '' : ' (optional)'}`} span={2} />
+            {directory && <WriteIn label="Cell phone" span={2} />}
+            <WriteIn label="Email" span={directory ? 6 : 4} />
+            {/* What the school has on file already is not asked again. */}
+            {(!directory || rules.requireBirthDate) && <WriteIn label={`Date of birth${rules.requireBirthDate ? '' : ' (optional)'}`} span={2} />}
             {membership && (
               <div className={`${SPAN[4]} flex items-end`}>
                 <span className="mr-4">Are you a member ({membership.label})?</span><Tick>Yes</Tick><Tick>No</Tick>
               </div>
             )}
-            <WriteIn label="Emergency contact name (optional)" span={4} />
-            <WriteIn label="Emergency contact phone (optional)" span={2} />
+            {!directory && <><WriteIn label="Emergency contact name (optional)" span={4} /><WriteIn label="Emergency contact phone (optional)" span={2} /></>}
             <WriteIn label="Anything we should arrange so you can take part? (optional)" span={6} />
-            <div className={SPAN[6]}>
-              <span className="mr-4">You are happy to hear from us by:</span><Tick>Email</Tick><Tick>Text message</Tick><Tick>Post</Tick>
-            </div>
+            {!directory && (
+              <div className={SPAN[6]}>
+                <span className="mr-4">You are happy to hear from us by:</span><Tick>Email</Tick><Tick>Text message</Tick><Tick>Post</Tick>
+              </div>
+            )}
             {formFields.map(f => <CustomWriteIn key={f.key} def={f} />)}
           </div>
         </section>
@@ -165,18 +215,14 @@ export function PaperSheet({ org, termName, rows, formFields, rules, membership,
                 </tr>
               </thead>
               <tbody>
-                {rows.map(r => (
-                  <tr key={r.id} className="border-b border-gray-500 break-inside-avoid align-top">
-                    <td className="py-1 pr-2"><span className="inline-block w-[0.19in] h-[0.19in] border-2 border-black mt-0.5" aria-hidden="true" /></td>
-                    <td className="py-1 pr-3 font-semibold whitespace-nowrap">{r.number}</td>
-                    <td className="py-1 pr-3">
-                      <span className="font-semibold">{r.title}</span>
-                      {r.when && <span className="block text-[10pt]">{r.when}</span>}
-                    </td>
-                    <td className="py-1 pr-2 text-right tabular-nums whitespace-nowrap">{priceText(r.feeCents)}</td>
-                    {showMember && <td className="py-1 text-right tabular-nums whitespace-nowrap">{r.memberFeeCents === null ? '' : priceText(r.memberFeeCents)}</td>}
-                  </tr>
-                ))}
+                {passes.map(p => {
+                  const mine = rows.filter(r => p.kinds.includes(r.kind));
+                  return line({ id: p.id, number: p.number, title: p.title, when: '', feeCents: sum(mine, r => r.feeCents), memberFeeCents: sum(mine, r => r.memberFeeCents ?? r.feeCents) }, true);
+                })}
+                {classes.length > 0 && events.length > 0 && heading('Events')}
+                {events.map(r => line(r))}
+                {classes.length > 0 && heading(directory?.classesHeading?.trim() || 'Classes', directory?.classesNote?.trim())}
+                {classes.map(r => line(r))}
               </tbody>
             </table>
           )}

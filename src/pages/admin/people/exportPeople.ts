@@ -23,8 +23,8 @@ export function peopleExportRows(
     .filter(f => f.entity === 'person' && (withContact || !f.sensitive))
     .sort((a, b) => a.order - b.order);
   const header: Cell[] = [
-    'First Name', 'Last Name',
-    ...(withContact ? ['Email', 'Phone', 'Street', 'City', 'State', 'ZIP', 'Emergency Contact', 'Emergency Contact Phone']
+    'First Name', 'Last Name', 'Student ID',
+    ...(withContact ? ['Email', 'Phone', 'Cell Phone', 'Building', 'Unit', 'Street', 'City', 'State', 'ZIP', 'Emergency Contact', 'Emergency Contact Phone']
       : withEmail ? ['Email'] : []),
     ...(withContact ? ['Birth Date'] : []), 'Member Status', 'Member Since', ...(withContact ? ['Accessibility Needs'] : []),
     'Contact by Email', 'Contact by Text', 'Contact by Mail', 'How Heard', ...(withContact ? ['Notes'] : []),
@@ -32,8 +32,8 @@ export function peopleExportRows(
   ];
   const yes = (b: boolean) => (b ? 'Yes' : 'No');
   const rows = [...people].filter(p => !p.mergedIntoId).sort(byName).map(p => [
-    p.firstName, p.lastName,
-    ...(withContact ? [p.email, p.phone, p.street, p.city, p.state, p.zip, p.emergencyContactName, p.emergencyContactPhone]
+    p.firstName, p.lastName, p.studentNumber,
+    ...(withContact ? [p.email, p.phone, p.cellPhone, p.building, p.unit, p.street, p.city, p.state, p.zip, p.emergencyContactName, p.emergencyContactPhone]
       : withEmail ? [p.email] : []),
     ...(withContact ? [p.birthDate ?? ''] : []), MEMBER_STATUS_LABELS[p.memberStatus] ?? p.memberStatus, p.memberSince ?? '',
     ...(withContact ? [p.accessibilityNeeds] : []),

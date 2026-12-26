@@ -10,6 +10,9 @@ import { addDays, sessionDates } from '../core/schedule';
 
 type Base = { id: string; createdAt: string; updatedAt: string; version: number };
 
+/** Invented buildings of the community the demonstration school belongs to. */
+export const DEMO_BUILDINGS = ['Birch Hall', 'Cedar Court', 'Maple House', 'Willow Cottages'];
+
 export function councilDemo(x: {
   today: ISODate; setupDay: ISODate; fallYear: number; spring: Term; presenters: readonly Presenter[];
   did: (key: string) => string; base: (id: string, day: ISODate) => Base; offering: (term: string, key: string) => Offering;
@@ -80,13 +83,33 @@ export function councilDemo(x: {
   const holders: Record<string, string> = {
     President: 'June Whitlock', Dean: 'Arthur Penrose', Secretary: 'Ida Fairbanks', Treasurer: 'Leon Castle', Registrar: 'Olive Brandt', 'Information Manager': 'Hugh Merriweather',
   };
-  const settings: Pick<Settings, 'sitePages' | 'positions' | 'finance' | 'awardsProgram'> = {
+  const settings: Pick<Settings, 'home' | 'directory' | 'sitePages' | 'positions' | 'finance' | 'awardsProgram'> = {
     sitePages: [
       { id: did('page:home'), slug: HOME_SLUG, title: 'Welcome to Keese School', inMenu: false, published: true, order: 1,
         body: 'Classes, lectures, concerts and trips for adults who like to keep learning. No exams, no grades: come as you are.\n\nThis is a demonstration. The people and events are invented.' },
       { id: did('page:about'), slug: 'about', title: 'About us', inMenu: true, published: true, order: 2,
         body: '# Who we are\nA school run by volunteers. Anyone may attend.\n\n# How we are organized\nA council of officers and committees plans each term. It meets every other month.\n\n# Bylaws\nAsk the secretary for a copy.' },
     ],
+    home: {
+      showTerm: true,
+      news: [
+        { id: did('news:open'), text: `Registration for ${spring.name} is open.`, published: true, order: 1 },
+        { id: did('news:demo'), text: 'This is a demonstration: search for Margaret Ashby, or for Birch Hall and unit 101.', published: true, order: 2 },
+      ],
+      links: [],
+      footer: 'A demonstration school. Its people, places and events are invented.',
+      donate: { published: true, label: 'Donate', body: 'Gifts pay for the education awards and keep the fees low.\n\nThis is a demonstration: please do not send money.' },
+    },
+    directory: {
+      enabled: true, allowNew: true, personLabel: 'Resident', buildings: DEMO_BUILDINGS, phoneCheck: false, studentNumberPattern: 'S{n:0000}',
+      instructions: '- Enter your first and last name, **or** choose your building and enter your unit\n- Press Search\n- Click the circle beside your name and press Confirm\n- Tick what you would like, then press “Show payable course details”\n\nEach person registers separately, also in a couple.',
+      passes: [
+        { id: did('pass:001'), number: '001', title: 'All lectures and performances', kinds: ['lecture', 'performance'] },
+        { id: did('pass:002'), number: '002', title: 'All performances', kinds: ['performance'] },
+        { id: did('pass:003'), number: '003', title: 'All lectures', kinds: ['lecture'] },
+      ],
+      classesHeading: 'Classes', classesNote: 'If a class is full you can join its waitlist. You pay only if you get a place.',
+    },
     positions: STARTER_POSITIONS.map((p, i) => ({
       ...p, id: did(`position:${p.title}`), published: true, order: i + 1,
       ...(holders[p.title] ? { holder: `${holders[p.title]} (demonstration)`, email: `${p.title.toLowerCase().replace(/ /g, '.')}@example.org` } : {}),

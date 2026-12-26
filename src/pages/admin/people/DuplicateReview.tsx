@@ -137,7 +137,7 @@ export function DuplicateReview({ onBack, onOpenPerson }: Props) {
 function shown(p: Person, key: MergeField): string {
   const v = p[key];
   if (v === undefined || v === null || v === '') return '';
-  if (key === 'phone' || key === 'emergencyContactPhone') return formatPhone(String(v));
+  if (key === 'phone' || key === 'cellPhone' || key === 'emergencyContactPhone') return formatPhone(String(v));
   if (key === 'birthDate' || key === 'memberSince') return formatDate(String(v));
   if (key === 'memberStatus') return MEMBER_STATUS_LABELS[p.memberStatus] ?? String(v);
   if (key === 'contactPrefs') {

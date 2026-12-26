@@ -64,13 +64,10 @@ describe('Supabase schema matches the field tables', () => {
     }
   });
 
-  it('people_visible has every column of people (in every migration that defines it)', () => {
-    const views = [...allSql.matchAll(/create or replace view public\.people_visible[\s\S]*?from public\.people p/g)].map(m => m[0]);
-    expect(views.length).toBeGreaterThan(0);
-    for (const view of views) {
-      for (const col of [...BASE_COLUMNS, ...TABLE_SPECS.people.columns.map(c => c.column)]) {
-        expect(view, col).toMatch(new RegExp(`(p\\.${col}\\b|end as ${col}\\b|as ${col}\\b)`));
-      }
+  it('the newest people_visible has every column of people', () => {
+    const view = [...allSql.matchAll(/create or replace view public\.people_visible[\s\S]*?from public\.people p/g)].pop()![0];
+    for (const col of [...BASE_COLUMNS, ...TABLE_SPECS.people.columns.map(c => c.column)]) {
+      expect(view, col).toMatch(new RegExp(`(p\\.${col}\\b|end as ${col}\\b|as ${col}\\b)`));
     }
   });
 
@@ -79,7 +76,7 @@ describe('Supabase schema matches the field tables', () => {
     expect(view).toMatch(/schola_has_permission\('people\.viewEmail'\)/);
     expect(view).toMatch(/case when a\.email_ok then p\.email end as email/);
     for (const col of ['phone', 'street', 'city', 'state', 'zip', 'birth_date', 'emergency_contact_name', 'emergency_contact_phone',
-      'accessibility_needs', 'notes']) {
+      'accessibility_needs', 'notes', 'cell_phone', 'building', 'unit']) {
       expect(view, col).toMatch(new RegExp(`case when a\\.contact then p\\.${col} end as ${col}\\b`));
     }
   });
@@ -122,11 +119,11 @@ describe('Supabase schema matches the field tables', () => {
     }
   });
 
-  it('only the five public functions are open to the anon key', () => {
+  it('only the public functions are open to the anon key', () => {
     const grants = [...allSql.matchAll(/grant execute on function([\s\S]*?)to ([a-z_, ]+);/g)]
       .filter(m => /\banon\b/.test(m[2]))
       .flatMap(m => [...m[1].matchAll(/public\.([a-z_]+)\(/g)].map(x => x[1]));
-    expect(grants.sort()).toEqual(['public_list_offerings', 'public_school_info', 'public_site', 'schola_status', 'submit_public_registration']);
+    expect([...new Set(grants)].sort()).toEqual(['public_find_people', 'public_list_offerings', 'public_person_places', 'public_school_info', 'public_site', 'schola_status', 'submit_public_registration']);
   });
 
   it('SECURITY DEFINER functions fix their search_path', () => {

@@ -3,16 +3,20 @@
  * details, check and send) and a confirmation screen. The confirmation is
  * built only from what the registration service returned after saving.
  *
+ * A school whose students all live in one community can let people find
+ * themselves in its own list instead (register/FindYourself.tsx); then this
+ * form is for whoever is not on the list, if the school allows that.
+ *
  * For a shared tablet or kiosk: after a few quiet minutes the person is asked
  * whether they are still there, and the form is cleared if nobody answers.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowLeft, Check, ChevronLeft, ChevronRight, PartyPopper, Printer } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { DomainError, ValidationError } from '../../core/errors';
 import type { ID } from '../../core/model';
 import { formatCents } from '../../core/money';
-import type { PublicOffering, PublicRegistrationResult, PublicSchoolInfo } from '../../core/publicRegistration';
+import type { PublicOffering, PublicSchoolInfo } from '../../core/publicRegistration';
 import { usePublicApi } from '../../core/react';
 import { priceFor } from '../../core/registration';
 import { describeSchedule } from '../../core/schedule';
@@ -21,11 +25,13 @@ import { Notice } from '../../ui';
 import { DetailsFields } from '../shared/registration/DetailsFields';
 import { blankDetails, detailsToInput, detailsTouched, orderedProblems, validateDetails, type DetailsDraft } from '../shared/registration/details';
 import { CheckInput, ErrorSummary } from '../shared/registration/fields';
-import { OutcomeSummary, type OfferingLabel } from '../shared/registration/OutcomeSummary';
+import type { OfferingLabel } from '../shared/registration/OutcomeSummary';
 import { PolicyText } from '../shared/registration/PolicyText';
-import { availabilityOf, availabilityText, contactSentence, howToPay, priceText, publicErrorMessage } from '../shared/registration/text';
+import { availabilityOf, availabilityText, priceText, publicErrorMessage } from '../shared/registration/text';
 import { Loading, PublicLayout, Unavailable, useBasket, useFallbackOrg, usePublicCatalog } from './publicShared';
-import { formatRemaining, InactivityDialog, spokenRemaining } from './register/InactivityDialog';
+import { FindYourself } from './register/FindYourself';
+import { InactivityDialog } from './register/InactivityDialog';
+import { Done, Nav, StepCard, StepIndicator, type Saved } from './register/pieces';
 import { IDLE_COUNTDOWN_MS, IDLE_WARNING_MS, SUCCESS_RETURN_MS, useInactivityCountdown } from './register/useInactivity';
 
 type Step = 'choose' | 'details' | 'review' | 'done';
@@ -35,15 +41,10 @@ const STEPS: { id: Exclude<Step, 'done'>; label: string }[] = [
   { id: 'review', label: 'Check and send' },
 ];
 
-interface Saved {
-  result: PublicRegistrationResult;
-  labels: Record<ID, OfferingLabel>;
-  firstName: string;
-}
-
 export default function PublicRegister() {
   const { state, reload } = usePublicCatalog();
   const fallbackOrg = useFallbackOrg();
+  const [asNew, setAsNew] = useState(false);
   if (state.status === 'unavailable') {
     return <PublicLayout org={fallbackOrg}><Unavailable org={fallbackOrg} reason="none" /></PublicLayout>;
   }
@@ -59,10 +60,18 @@ export default function PublicRegister() {
       </PublicLayout>
     );
   }
-  return <RegisterFlow info={state.info} offerings={state.offerings} reload={reload} />;
+  const { info, offerings } = state;
+  if (info.directory && !(asNew && info.directory.allowNew)) {
+    return <FindYourself info={info} directory={info.directory} offerings={offerings} reload={reload} onNewPerson={() => setAsNew(true)} />;
+  }
+  return <RegisterFlow info={info} offerings={offerings} reload={reload} onFind={info.directory ? () => setAsNew(false) : undefined} />;
 }
 
-function RegisterFlow({ info, offerings, reload }: { info: PublicSchoolInfo; offerings: PublicOffering[]; reload: () => void }) {
+function RegisterFlow({ info, offerings, reload, onFind }: {
+  info: PublicSchoolInfo; offerings: PublicOffering[]; reload: () => void;
+  /** Back to finding yourself in the list, where the school has that. */
+  onFind?: () => void;
+}) {
   const api = usePublicApi();
   const basket = useBasket();
   const [step, setStep] = useState<Step>('choose');
@@ -137,7 +146,7 @@ function RegisterFlow({ info, offerings, reload }: { info: PublicSchoolInfo; off
     for (const o of chosen) labels[o.id] = { number: o.number, title: o.title, when: describeSchedule(o.schedule) };
     try {
       const result = await api.submit(detailsToInput(details, info.formFields, chosen.map(o => o.id), acceptWaitlist));
-      setSaved({ result, labels, firstName: details.firstName.trim() });
+      setSaved({ result, labels, firstName: details.firstName.trim(), on: localISODate() });
       basket.clear();
       setStep('done');
     } catch (err) {
@@ -163,7 +172,7 @@ function RegisterFlow({ info, offerings, reload }: { info: PublicSchoolInfo; off
       {idle.secondsLeft !== null && (
         <InactivityDialog secondsLeft={idle.secondsLeft} onStay={idle.stay} onStartOver={() => { clearAll(); idle.stay(); }} />
       )}
-      {step !== 'done' && <StepIndicator index={index} />}
+      {step !== 'done' && <StepIndicator index={index} steps={STEPS} />}
       {cleared && step === 'choose' && (
         <div className="mb-4">
           <Notice tone="info" action={<button type="button" className="btn-secondary" onClick={() => setCleared(false)}>OK</button>}>
@@ -181,7 +190,9 @@ function RegisterFlow({ info, offerings, reload }: { info: PublicSchoolInfo; off
             </Notice>
           )}
           <ChooseList offerings={offerings} membershipLabel={info.membershipLabel} isChosen={basket.has} onToggle={id => { basket.toggle(id); setChooseError(null); }} />
-          <Nav back={<Link to="/classes" className="btn-xl-secondary"><ArrowLeft className="w-5 h-5" aria-hidden="true" />Back to the list</Link>}
+          <Nav back={onFind
+            ? <button type="button" className="btn-xl-secondary" onClick={onFind}><ArrowLeft className="w-5 h-5" aria-hidden="true" />Back to the search</button>
+            : <Link to="/classes" className="btn-xl-secondary"><ArrowLeft className="w-5 h-5" aria-hidden="true" />Back to the list</Link>}
             next={<button type="button" className="btn-xl-primary" onClick={goDetails}>Continue<ChevronRight className="w-5 h-5" aria-hidden="true" /></button>} />
         </StepCard>
       )}
@@ -192,7 +203,7 @@ function RegisterFlow({ info, offerings, reload }: { info: PublicSchoolInfo; off
             <div id="reg-problems">
               <ErrorSummary size="large" problems={orderedProblems(detailErrors, 'reg')} />
             </div>
-            <DetailsFields idPrefix="reg" size="large" value={details} onChange={setDetails} errors={detailErrors}
+            <DetailsFields idPrefix="reg" size="large" buildings={info.directory?.buildings ?? null} value={details} onChange={setDetails} errors={detailErrors}
               rules={info.registration} formFields={info.formFields} membershipLabel={info.membershipLabel} />
             <Nav back={<button type="button" className="btn-xl-secondary" onClick={() => setStep('choose')}><ChevronLeft className="w-5 h-5" aria-hidden="true" />Back</button>}
               next={<button type="submit" className="btn-xl-primary">Continue<ChevronRight className="w-5 h-5" aria-hidden="true" /></button>} />
@@ -287,44 +298,6 @@ function RegisterFlow({ info, offerings, reload }: { info: PublicSchoolInfo; off
   );
 }
 
-function StepIndicator({ index }: { index: number }) {
-  return (
-    <nav aria-label="Registration steps" className="mb-6 print:hidden">
-      <p id="reg-progress" className="text-lg font-semibold text-gray-900 mb-2">Step {index + 1} of {STEPS.length}: {STEPS[index].label}</p>
-      <ol className="flex gap-2">
-        {STEPS.map((s, i) => (
-          <li key={s.id} aria-current={i === index ? 'step' : undefined}
-            className={`flex-1 rounded-lg px-2 py-2 text-center text-base border-2 ${i === index ? 'border-blue-700 bg-blue-50 font-bold text-blue-950' : i < index ? 'border-blue-700 bg-blue-700 text-white' : 'border-gray-400 bg-white text-gray-800'}`}>
-            {i < index && <Check className="inline w-4 h-4 mr-1" aria-hidden="true" />}
-            <span className="sr-only">Step {i + 1}: </span>{s.label}
-            {i < index && <>{' '}<span className="sr-only">(done)</span></>}
-          </li>
-        ))}
-      </ol>
-    </nav>
-  );
-}
-
-function StepCard({ title, subtitle, children, headingRef }: { title: string; subtitle?: ReactNode; children: ReactNode; headingRef: React.RefObject<HTMLHeadingElement> }) {
-  return (
-    <section className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-8 space-y-6">
-      <div>
-        <h1 ref={headingRef} tabIndex={-1} aria-describedby="reg-progress" className="text-3xl sm:text-4xl font-extrabold text-gray-900 outline-none">{title}</h1>
-        {subtitle && <p className="mt-2 text-lg text-gray-800">{subtitle}</p>}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-function Nav({ back, next }: { back: ReactNode; next: ReactNode }) {
-  return (
-    <div className="pt-6 border-t border-gray-200 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 print:hidden">
-      {back}{next}
-    </div>
-  );
-}
-
 function ChooseList({ offerings, membershipLabel, isChosen, onToggle }: {
   offerings: PublicOffering[]; membershipLabel: string | null; isChosen: (id: string) => boolean; onToggle: (id: string) => void;
 }) {
@@ -384,58 +357,5 @@ function DetailsReview({ d, info }: { d: DetailsDraft; info: PublicSchoolInfo })
         </div>
       ))}
     </dl>
-  );
-}
-
-function Done({ saved, info, secondsLeft, onStay, onReset, headingRef }: {
-  saved: Saved; info: PublicSchoolInfo; secondsLeft: number | null; onStay: () => void; onReset: () => void; headingRef: React.RefObject<HTMLHeadingElement>;
-}) {
-  const { result } = saved;
-  const anyEnrolled = result.outcomes.some(o => o.result === 'enrolled');
-  const contact = contactSentence(info.org);
-  return (
-    <section className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-8 space-y-6 print:border-0 print:shadow-none print:p-0">
-      <div className="hidden print:block border-b-2 border-black pb-2">
-        {info.org.name && <p className="text-2xl font-bold">{info.org.name}</p>}
-        <p>Registration confirmation</p>
-      </div>
-      {secondsLeft !== null && (
-        <div className="print:hidden">
-          <Notice tone="info" action={<button type="button" className="btn-secondary" onClick={onStay}>Stay on this page</button>}>
-            For privacy, this page will go back to the start in <strong className="tabular-nums">{formatRemaining(secondsLeft)}</strong>.
-          </Notice>
-          <p className="sr-only" role="status">{secondsLeft <= 30 ? `This page will go back to the start within ${spokenRemaining(secondsLeft)}.` : ''}</p>
-        </div>
-      )}
-      <div className="text-center">
-        <div className="w-16 h-16 mx-auto bg-green-100 rounded-full flex items-center justify-center print:hidden" aria-hidden="true">
-          <PartyPopper className="w-8 h-8 text-green-800" />
-        </div>
-        <h1 ref={headingRef} tabIndex={-1} className="mt-4 text-3xl sm:text-4xl font-extrabold text-gray-900 outline-none">
-          {anyEnrolled ? 'You’re registered' : 'You’re on the waitlist'}
-        </h1>
-        <p className="mt-3 text-lg text-gray-800">
-          Thank you{saved.firstName ? `, ${saved.firstName}` : ''}. Your registration has been saved. Please keep your confirmation code.
-        </p>
-      </div>
-      <div className="mx-auto max-w-xl bg-gray-50 border border-gray-300 rounded-xl p-5 print:bg-white print:border-black">
-        <p className="text-base text-gray-700">Confirmation code</p>
-        <p className="text-3xl font-mono font-bold tracking-[0.2em] text-gray-900" data-testid="confirmation-code">{result.confirmationCode}</p>
-      </div>
-      <OutcomeSummary size="large" audience="public" outcomes={result.outcomes} totalCents={result.totalCents} lateFeeCents={result.lateFeeCents}
-        label={id => saved.labels[id] ?? null} />
-      <section aria-labelledby="done-pay" className="space-y-1 text-lg">
-        <h2 id="done-pay" className="text-xl font-bold">How to pay</h2>
-        {howToPay(info.org, result.totalCents, result.confirmationCode).map(line => <p key={line}>{line}</p>)}
-        {contact && <p>Questions? {contact}.</p>}
-      </section>
-      <div className="flex flex-col sm:flex-row flex-wrap gap-3 print:hidden">
-        <button type="button" className="btn-xl-primary" onClick={() => window.print()}>
-          <Printer className="w-5 h-5" aria-hidden="true" />Print this page
-        </button>
-        <button type="button" className="btn-xl-secondary" onClick={onReset}>Register someone else</button>
-        <Link to="/classes" className="btn-xl-secondary">Back to the list</Link>
-      </div>
-    </section>
   );
 }

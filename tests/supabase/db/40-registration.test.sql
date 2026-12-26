@@ -64,10 +64,10 @@ select schola_test.ok((select r -> 'fields' ? 'phone' from public.submit_public_
   'a phone number with fewer than 7 digits is refused');
 select schola_test.ok((select r -> 'fields' ? 'offeringIds' from public.submit_public_registration(schola_test.form('Ann', 'Alpha', 'ann@example.org', null, '[]', :'lunch')) r),
   'at least one offering must be chosen');
-select schola_test.ok((select r -> 'fields' ->> 'offeringIds' = 'Please choose at most 20 at a time.'
+select schola_test.ok((select r -> 'fields' ->> 'offeringIds' = 'Please choose at most 100 at a time.'
                        from public.submit_public_registration(schola_test.form('Ann', 'Alpha', 'ann@example.org', null,
-                              (select jsonb_agg(gen_random_uuid()) from generate_series(1, 21)), :'lunch')) r),
-  'at most 20 offerings at a time');
+                              (select jsonb_agg(gen_random_uuid()) from generate_series(1, 101)), :'lunch')) r),
+  'at most 100 offerings at a time');
 select schola_test.ok((select r -> 'fields' ->> 'firstName' like 'Please shorten this to 100 characters%'
                        from public.submit_public_registration(schola_test.form(repeat('A', 101), 'Alpha', 'ann@example.org', null, '["x"]', :'lunch')) r),
   'overlong answers are refused');

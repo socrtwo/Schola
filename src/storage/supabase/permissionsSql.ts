@@ -54,6 +54,7 @@ export const PERMISSIONS_MIGRATION_SUFFIX = '_role_permissions.sql';
  */
 export const UPDATES: readonly { version: number; migrations: readonly string[] }[] = [
   { version: 2, migrations: ['20261226000001_council_and_website.sql', '20261226000002_role_permissions.sql'] },
+  { version: 3, migrations: ['20261227000001_find_yourself.sql'] },
 ];
 
 export const updateFileName = (version: number) => `schola-update-${version}.sql`;

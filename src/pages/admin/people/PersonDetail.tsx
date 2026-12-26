@@ -12,7 +12,7 @@ import { EmptyState, Notice, Stat } from '../../../ui';
 import { KIND_LABELS, receiptNumber, tenderLabel } from '../payments/paymentText';
 import { customDisplay } from './CustomFields';
 import { PersonForm } from './PersonForm';
-import { MEMBER_STATUS_LABELS, formatDateTime, personName, plural, visibleCustomFields } from './shared';
+import { formatDateTime, homeInside, livesInside, MEMBER_STATUS_LABELS, personName, plural, visibleCustomFields } from './shared';
 
 interface Props {
   personId: string;
@@ -70,16 +70,20 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
   const mergedInto = person.mergedIntoId ? people.data.find(p => p.id === person.mergedIntoId) : undefined;
 
   const detailRows: [string, string][] = [
+    ['Student ID', person.studentNumber ?? ''],
     ['Membership', MEMBER_STATUS_LABELS[person.memberStatus] ?? person.memberStatus],
     ['Member since', formatDate(person.memberSince ?? '')],
     ...(showEmail ? [['Email', person.email ?? ''] as [string, string]] : []),
     ...(showContact ? [
       ['Date of birth', formatDate(person.birthDate ?? '')],
       ['Phone', person.phone ? formatPhone(person.phone) : ''],
+      ['Cell phone', person.cellPhone ? formatPhone(person.cellPhone) : ''],
+      ...(livesInside(settings, person) ? [['Building and unit', homeInside(person)]] : []),
       ['Address', [person.street, [person.city, person.state].filter(Boolean).join(', '), person.zip].filter(Boolean).join(' ')],
       ['Emergency contact', [person.emergencyContactName, person.emergencyContactPhone ? formatPhone(person.emergencyContactPhone) : ''].filter(Boolean).join(', ')],
     ] as [string, string][] : []),
     ['Contact by', [person.contactPrefs?.email && 'email', person.contactPrefs?.sms && 'text message', person.contactPrefs?.mail && 'mail'].filter(Boolean).join(', ') || 'No preference recorded'],
+    ...(person.unlisted ? [['Online registration list', 'Left out, as they asked']] as [string, string][] : []),
     ...(showContact ? [['Accessibility needs', person.accessibilityNeeds ?? ''] as [string, string]] : []),
     ['How they heard about us', person.howHeard ?? ''],
     ...(showContact ? [['Notes', person.notes ?? ''] as [string, string]] : []),

@@ -344,7 +344,8 @@ If it says your **sign-in has expired**, sign in again.
 - Presenters see only their own offerings and rosters.
 - Visitors to the public registration page can only read the school's public
   information and published catalog, and submit a registration. They cannot
-  read any person, registration or payment. The registration rules (places,
+  read any person, registration or payment, unless the school turns on the
+  registration list (below). The registration rules (places,
   waitlist, prices, deadlines, late fees) are applied by the database, so a
   full class cannot be overfilled even when many people register at once.
 - The last active administrator cannot be removed, turned off or lose the
@@ -356,6 +357,25 @@ If it says your **sign-in has expired**, sign in again.
   catalog must therefore be web addresses, not attachments.
 - Only the public key is in the app; the secret key stays on Supabase's
   servers.
+
+**If people find themselves in the school's list** (*Settings → Registration
+list*, off for a new school):
+
+- Anyone on the internet who types a whole name, or a building and unit, is
+  shown who that is: the name, student ID and building, with the email
+  address, phone numbers and unit partly hidden (the unit is shown when it was
+  searched for). They can also see what that person is registered for, and
+  register them.
+- Nobody can page through the school's people: a search needs the whole first
+  and last name, or the building and the unit. One visitor can make 120
+  searches in ten minutes, all visitors together 2,000 in an hour.
+- Payments, addresses, birth dates and notes are never shown.
+- Safer: turn on **Ask for the last four digits of the phone number**. Then
+  nobody sees or adds to a person's registrations without them. People without
+  a phone number on file must then contact the office.
+- Tell people that the school does this. For anyone who does not want to be
+  found, tick **Leave out of the online registration list** on their record
+  under *People*; they register with the paper form or at the office.
 
 **What it does not do:**
 
@@ -377,11 +397,13 @@ project has an older version of Schola's tables", it needs this step.
 
 39. Download a backup first (Part 8, step 34).
 40. In Supabase, open **SQL Editor → New query**. Paste all of
-    `supabase/updates/schola-update-2.sql` and press **Run**, once. It takes
-    the tables from version 1 to version 2 and keeps everything the school has
-    entered. If something does not fit, it stops with a message ending in
-    "Nothing was changed". If it says "already has version 2", there is
-    nothing to do.
+    `supabase/updates/schola-update-2.sql` and press **Run**, once. Then do the
+    same with `supabase/updates/schola-update-3.sql`. The first takes the
+    tables from version 1 to version 2, the second from version 2 to
+    version 3; both keep everything the school has entered. If something does
+    not fit, the file stops with a message ending in "Nothing was changed". If
+    it says "already has version …", there is nothing to do for that file: go
+    on with the next one.
     - Run the update **before** the new Schola is put on the web. The older
       Schola keeps working with the updated tables; the newer one does not work
       with the older tables.

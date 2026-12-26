@@ -74,7 +74,14 @@ deleted. The same code restores a backup file (`src/core/backup.ts`).
    enrolled prices + late fee), one `enrollments` row per offering, and, when money came
    with it (paper form, staff entry), one `payments` row. On any failure nothing is kept
    (transaction, or undo of the rows already written).
-7. **Helpers:** `schedule.ts` (meeting dates, "this week"), `numbering.ts` (offering numbers).
+7. **A person from the school's list** (`personId` in the request, only while
+   `settings.directory.enabled`): that record is used as it is and never changed; what
+   else was sent about the person is ignored, and the price follows the membership on file.
+   With `phoneCheck` the last four digits of a phone number on file are needed. Merged
+   and `unlisted` people cannot be found or registered this way.
+8. **Lines such as 001** (`directory.passes`) are only a quick way to tick events of some
+   kinds. What is saved is one enrollment per event, at the event's own price.
+9. **Helpers:** `schedule.ts` (meeting dates, "this week"), `numbering.ts` (offering numbers).
 
 ## Roles
 
@@ -98,11 +105,16 @@ UI says so (`AuthProvider.enforced === false`).
 | `announcements.ts`: texts to read aloud | Mealtime announcements |
 | `site.ts`: public pages, officers, directions, recordings, awards, what is called off | Website and the public pages |
 | `access.ts`: the council's approval of each account | Approve access |
+| `directory.ts`: finding yourself in the list, what is hidden, the lines 001–003, student IDs | Registration, Settings (Registration list), People, the printed form |
 | `lists.ts`: small ordered lists kept in the settings, saved with conflict checks | Website, Treasurer's report |
 
 - `toPublicSite()` decides what visitors see. In Supabase the function `public_site()`
   gives the same (`tests/supabase/transfer-db.test.ts` compares the two): only published
   pages, positions and videos, and never notes, unpublished names or who called a class off.
+- `directory.ts` decides what a search shows. In Supabase `public_find_people()` and
+  `public_person_places()` follow the same rules (`tests/supabase/db/60-find-yourself.test.sql`,
+  `sql-crosscheck.test.ts`). Contact details are masked before they leave the database,
+  never in the browser.
 - A class called off is a `sessions` row with `held: false` and a reason; the website,
   the announcements and the weekly email read it from there.
 - An overpayment given to the school is two `payments` rows that cancel out (less on the
@@ -119,7 +131,7 @@ UI says so (`AuthProvider.enforced === false`).
 
 ## Addresses
 
-`#/` the school's welcome page (or the offerings, when it has none), `#/classes`
+`#/` the school's first page (or the offerings, when it has none), `#/donate`, `#/classes`
 public offerings, `#/register` online registration, `#/page/…`, `#/who-we-are`,
 `#/directions`, `#/recordings` and `#/awards` the school's website, `#/signin`,
 `#/setup`, and the editors' screens under `#/admin/…` (see `src/app/routes.tsx`).

@@ -11,7 +11,7 @@
  * records, and record ids do not depend on `today` at all (stableId), so
  * `isDemoRecordId()` can recognise demonstration records.
  */
-import { councilDemo } from './demoCouncil';
+import { councilDemo, DEMO_BUILDINGS } from './demoCouncil';
 import { recordAudit } from '../core/audit';
 import type { SignedInUser } from '../core/auth';
 import type { BackupCollections } from '../core/backup';
@@ -415,8 +415,10 @@ export function buildDemoData(options: DemoOptions = {}): BackupCollections {
     const id = did(`person:${i}`);
     const emailUser = i === 36 ? 'patmorgan.reads' : `${first}.${last}`.toLowerCase();
     const p: Person = {
-      ...base(id, setupDay), firstName: first, lastName: last,
+      ...base(id, setupDay), firstName: first, lastName: last, studentNumber: `S${String(i + 1).padStart(4, '0')}`,
       email: `${emailUser}@example.org`, phone: `(555) 555-01${String(i + 10).padStart(2, '0')}`,
+      ...(i % 3 === 1 ? { cellPhone: `(555) 555-01${String(i + 55).padStart(2, '0')}` } : {}),
+      building: DEMO_BUILDINGS[i % DEMO_BUILDINGS.length], unit: String(100 * (1 + Math.floor(i / 16)) + 1 + Math.floor((i % 16) / 4)),
       street: `${100 + i * 7} ${STREETS[i % STREETS.length]}`, city, state: 'OH', zip,
       birthDate: `${year}-${String((i % 12) + 1).padStart(2, '0')}-${String((i % 27) + 1).padStart(2, '0')}`,
       memberStatus: status, memberSince: status === 'member' || status === 'honorary' ? `${2015 + (i % 9)}-09-01` : null,
@@ -699,6 +701,8 @@ export async function loadDemoData(
         offeringKinds: mergeKinds(existing.offeringKinds, demoSettings.offeringKinds),
         categories: mergeCategories(existing.categories, demoSettings.categories),
         // The school's own website, officers, funds and awards program stay as they are.
+        ...(existing.home ? {} : { home: demoSettings.home }),
+        ...(existing.directory ? {} : { directory: demoSettings.directory }),
         ...(existing.sitePages?.length ? {} : { sitePages: demoSettings.sitePages?.map(p => (p.slug === HOME_SLUG && existing.org.name.trim() ? { ...p, title: `Welcome to ${existing.org.shortName?.trim() || existing.org.name.trim()}` } : p)) }),
         ...(existing.positions?.length ? {} : { positions: demoSettings.positions }),
         ...(existing.finance ? {} : { finance: demoSettings.finance }),

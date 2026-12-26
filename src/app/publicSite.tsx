@@ -1,7 +1,7 @@
 /** The public website's own content (pages, officers, venues, recordings, classes called off), loaded once per visit. */
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { usePublicApi } from '../core/react';
-import { EMPTY_SITE, HOME_SLUG, type PublicSite } from '../core/site';
+import { EMPTY_SITE, HOME_SLUG, safeWebAddress, type PublicSite } from '../core/site';
 
 export interface PublicSiteState { status: 'loading' | 'ready' | 'error'; site: PublicSite }
 
@@ -27,17 +27,23 @@ export function PublicSiteProvider({ when, children }: { when: boolean; children
 
 export const usePublicSite = (): PublicSiteState => useContext(Context);
 
-export interface MenuLink { to: string; label: string }
+/** `to`: a page of this website; `href`: a document or another website. */
+export type MenuLink = { label: string; to: string; href?: undefined } | { label: string; href: string; to?: undefined };
 
 /** The website's menu besides the offerings, registration and signing in. */
 export function siteMenu(site: PublicSite): MenuLink[] {
   return [
+    ...(hasHome(site) ? [{ to: '/', label: 'Home' }] : []),
     ...site.pages.filter(p => p.inMenu && p.slug !== HOME_SLUG).map(p => ({ to: `/page/${p.slug}`, label: p.title })),
     ...(site.positions.length ? [{ to: '/who-we-are', label: 'Who we are' }] : []),
     ...(site.venues.length ? [{ to: '/directions', label: 'Directions' }] : []),
     ...(site.videos.length ? [{ to: '/recordings', label: 'Recordings' }] : []),
     ...(site.awards ? [{ to: '/awards', label: site.awards.name }] : []),
+    ...site.home.links.flatMap(l => { const href = safeWebAddress(l.url); return href ? [{ href, label: l.label }] : []; }),
   ];
 }
 
 export const homePage = (site: PublicSite) => site.pages.find(p => p.slug === HOME_SLUG) ?? null;
+
+/** The website has a first page of its own; otherwise it opens with the list of offerings. */
+export const hasHome = (site: PublicSite) => !!homePage(site) || site.home.news.length > 0 || !!site.home.picture;

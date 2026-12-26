@@ -43,8 +43,9 @@ Linux desktop app, and on Android and iOS.
   which job. Online, the server enforces them; on a single device the sign-in is
   a lock, and Schola says so.
 - **The school's website** – a welcome page, your own pages, officers and
-  committees, directions, recordings, the awards program, and what is called
-  off today, next to the offerings and registration.
+  committees, directions, recordings, the awards program, news, links to
+  documents, a page on giving, and what is called off today, next to the
+  offerings and registration.
 - **The council's work** – a booking grid for presenters and dates, room
   setups, calling classes off for snow, minutes and other records, the
   treasurer's report by fund with a budget, thank-you letters to donors, award
@@ -53,6 +54,11 @@ Linux desktop app, and on Android and iOS.
 - **Public catalog and online registration** (`#/`, `#/register`) for phones
   and tablets, with offering and presenter photos, places left, waitlists,
   late fees and member prices.
+- **Registering from the school's own list** (optional) – find yourself by name,
+  or by building and unit, confirm, tick what you want in one table (with lines
+  such as *001 All lectures* that tick a whole group), check, and enroll.
+  Contact details are partly hidden; the school can ask for the last four digits
+  of the phone number, and leaves out whoever does not want to be found.
 - **Mail-in, phone and door registrations** entered by staff, and a printable
   mail-in form with your policy pages.
 - **People** – directory, custom fields, CSV import and export, duplicate

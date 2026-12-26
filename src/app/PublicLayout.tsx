@@ -1,18 +1,18 @@
 import { Suspense, useEffect, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { CloudSnow, GraduationCap, LogIn, Menu } from 'lucide-react';
+import { CloudSnow, ExternalLink, GraduationCap, HeartHandshake, LogIn, Menu, PencilLine } from 'lucide-react';
 import { formatShortDate, formatTime } from '../core/schedule';
 import type { CalledOffMeeting } from '../core/site';
 import { DisplaySettingsButton } from './DisplaySettings';
 import { useFocusMainOnNavigate, usePageTitle } from './pageChrome';
-import { homePage, PublicSiteProvider, siteMenu, usePublicSite } from './publicSite';
+import { hasHome, homePage, PublicSiteProvider, siteMenu, usePublicSite } from './publicSite';
 import { usePublicSchool } from './schoolStatus';
 import { PageErrorBoundary, PageLoading } from './ShellPages';
 
 const TITLES: Record<string, string> = {
   '/': 'Offerings',
   '/classes': 'Offerings',
-  '/register': 'Register',
+  '/register': 'Register online',
   '/signin': 'Staff sign-in',
   '/reset-password': 'Choose a new password',
   '/setup': 'Set up Schola',
@@ -22,6 +22,8 @@ const PLAIN = ['/signin', '/reset-password', '/setup'];
 
 const headerLink = 'inline-flex items-center gap-2 min-h-[44px] px-3 rounded-lg font-semibold text-white ' +
   'hover:bg-white/10 underline-offset-4 hover:underline focus:outline-none focus-visible:ring-4 focus-visible:ring-white/70';
+const headerButton = 'inline-flex items-center gap-2 min-h-[44px] px-3 sm:px-4 rounded-lg font-semibold bg-white text-schola-navy border-2 border-white ' +
+  'hover:bg-blue-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/70';
 const menuLink = 'inline-flex items-center min-h-[44px] px-3 rounded-lg font-semibold text-blue-900 text-lg sm:text-base ' +
   'hover:bg-blue-50 underline-offset-4 hover:underline aria-[current=page]:bg-blue-100 focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300';
 
@@ -39,7 +41,9 @@ function Shell({ schoolName }: { schoolName: string | null }) {
   const menu = siteMenu(site);
   const home = homePage(site);
   const plain = PLAIN.includes(pathname);
-  const title = pathname === '/' && home ? home.title
+  const { donate, tagline, termName, footer } = site.home;
+  const title = pathname === '/' && hasHome(site) ? home?.title ?? 'Home'
+    : pathname === '/donate' ? donate?.label
     : pathname.startsWith('/page/') ? site.pages.find(p => `/page/${p.slug}` === pathname)?.title
     : TITLES[pathname] ?? menu.find(m => m.to === pathname)?.label;
   useFocusMainOnNavigate(main);
@@ -53,11 +57,15 @@ function Shell({ schoolName }: { schoolName: string | null }) {
         <div className="max-w-5xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <Link to="/" className="flex items-center gap-3 min-h-[44px] rounded-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-white/70">
             <GraduationCap className="w-8 h-8 shrink-0" aria-hidden="true" />
-            <span className="text-xl font-bold leading-tight">{name}</span>
+            <span className="leading-tight">
+              <span className="block text-xl font-bold">{name}</span>
+              {tagline && <span className="block text-sm font-medium text-white/90">{tagline}</span>}
+            </span>
           </Link>
           <nav aria-label="Site" className="flex flex-wrap items-center gap-1">
             <Link to="/classes" className={headerLink}>Offerings</Link>
-            <Link to="/register" className={headerLink}>Register</Link>
+            <Link to="/register" className={headerButton}><PencilLine className="w-5 h-5 max-sm:hidden" aria-hidden="true" />Register online</Link>
+            {donate && <Link to="/donate" className={headerButton}><HeartHandshake className="w-5 h-5 max-sm:hidden" aria-hidden="true" />{donate.label}</Link>}
             {pathname !== '/signin' && (
               <Link to="/admin" className={headerLink}>
                 <LogIn className="w-5 h-5" aria-hidden="true" /> Staff sign-in
@@ -74,11 +82,18 @@ function Shell({ schoolName }: { schoolName: string | null }) {
               <Menu className="w-6 h-6" aria-hidden="true" />About the school
             </button>
             <nav id="site-menu" aria-label="About the school" className={`${menuOpen ? 'flex' : 'hidden sm:flex'} flex-col sm:flex-row sm:flex-wrap gap-x-1`}>
-              {menu.map(m => <Link key={m.to} to={m.to} className={menuLink} aria-current={pathname === m.to ? 'page' : undefined}>{m.label}</Link>)}
+              {menu.map(m => (m.to !== undefined
+                ? <Link key={m.to} to={m.to} className={menuLink} aria-current={pathname === m.to ? 'page' : undefined}>{m.label}</Link>
+                : (
+                  <a key={`${m.href} ${m.label}`} href={m.href} target="_blank" rel="noopener noreferrer" className={`${menuLink} gap-1`}>
+                    {m.label}<ExternalLink className="w-4 h-4" aria-hidden="true" /><span className="sr-only">(opens in a new tab)</span>
+                  </a>
+                )))}
             </nav>
           </div>
         </div>
       )}
+      {!plain && termName && <p className="bg-white border-b border-gray-300 text-center text-xl font-bold text-gray-900 px-4 py-2 print:hidden">{termName}</p>}
       <main id="main" ref={main} tabIndex={-1} className="flex-1 w-full max-w-5xl mx-auto px-4 py-6 sm:py-8 outline-none">
         {!plain && <CalledOff meetings={site.calledOff} />}
         <PageErrorBoundary key={pathname}>
@@ -87,7 +102,8 @@ function Shell({ schoolName }: { schoolName: string | null }) {
           </Suspense>
         </PageErrorBoundary>
       </main>
-      <footer className="text-center text-sm text-gray-700 py-4 print:hidden" style={{ paddingBottom: 'calc(1rem + var(--sab))' }}>
+      <footer className="text-center text-sm text-gray-700 px-4 py-4 print:hidden" style={{ paddingBottom: 'calc(1rem + var(--sab))' }}>
+        {!plain && footer && <p className="whitespace-pre-line text-base mb-1">{footer}</p>}
         {name !== 'Schola' ? `${name} · ` : ''}Powered by Schola
       </footer>
     </div>

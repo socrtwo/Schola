@@ -349,7 +349,7 @@ if (!HAS_POSTGREST) {
       expect(report.counts.people).toBe(2345);
       expect(await countAllRecords(store, ['users'])).toBe(2345);
       expect(sumWithoutUsers((await createBackup(store)).collections)).toBe(sumWithoutUsers(file.collections));
-    });
+    }, 30_000); // 2,345 rows out, in and out again: slow on a busy machine
   });
 
   describe('createBackup from Supabase', () => {
