@@ -47,7 +47,7 @@ export default function ThankDonors() {
               {waiting.map(p => (
                 <tr key={p.id}>
                   <td className={`${TD} whitespace-nowrap`}>{formatDate(p.receivedOn)}</td>
-                  <td className={`${TD} font-semibold`}>{name(p)}{p.notes && <span className="block font-normal text-gray-700">{p.notes}</span>}</td>
+                  <td data-main className={`${TD} font-semibold`}>{name(p)}{p.notes && <span className="block font-normal text-gray-700">{p.notes}</span>}</td>
                   <td className={TD_NUM}>{formatCents(p.amountCents)}</td>
                   <td className={TD}><div className="flex flex-wrap gap-2 justify-end">
                     <button type="button" className="btn-primary" onClick={() => setWriting(p)}>Write a letter<span className="sr-only"> to {name(p)}</span></button>
@@ -65,7 +65,7 @@ export default function ThankDonors() {
             <caption className="sr-only">Donors thanked lately</caption>
             <thead className="bg-gray-50"><tr><th scope="col" className={TH}>Thanked</th><th scope="col" className={TH}>Donor</th><th scope="col" className={TH_NUM}>Amount</th><th scope="col" className={TH}>By</th></tr></thead>
             <tbody className="divide-y divide-gray-200">
-              {done.map(p => <tr key={p.id}><td className={`${TD} whitespace-nowrap`}>{formatDate(p.thankedOn!)}</td><td className={TD}>{name(p)}</td><td className={TD_NUM}>{formatCents(p.amountCents)}</td><td className={TD}>{p.thankedBy}</td></tr>)}
+              {done.map(p => <tr key={p.id}><td className={`${TD} whitespace-nowrap`}>{formatDate(p.thankedOn!)}</td><td data-main className={TD}>{name(p)}</td><td className={TD_NUM}>{formatCents(p.amountCents)}</td><td className={TD}>{p.thankedBy}</td></tr>)}
             </tbody>
           </table>
         </TableCard>

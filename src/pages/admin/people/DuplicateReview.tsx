@@ -12,7 +12,7 @@ import {
 import type { CustomFieldDef, Enrollment, ID, Person } from '../../../core/model';
 import { useAction, useAuth, useCanSeeEmail, usePermission, useQuery, useSettings, useStore } from '../../../core/react';
 import { formatDate, formatPhone } from '../../../core/text';
-import { ConfirmDialog, EmptyState, Modal, Notice, PageHeader, useToast } from '../../../ui';
+import { ConfirmDialog, EmptyState, Modal, Notice, PageHeader, TableBox, useToast } from '../../../ui';
 import { customDisplay } from './CustomFields';
 import { MEMBER_STATUS_LABELS, formatDateTime, personDetail, personName, plural, visibleCustomFields } from './shared';
 
@@ -263,7 +263,7 @@ function CompareDialog({ a, b, usage, enrollments, offeringTitle, onClose }: {
           <p className="text-base text-gray-800">
             Where the two records differ, choose the value to keep. Details that agree are shown once.
           </p>
-          <div className="overflow-x-auto border border-gray-200 rounded-lg">
+          <TableBox className="border border-gray-200 rounded-lg">
             <table className="w-full min-w-[36rem]">
               <caption className="sr-only">The two records side by side</caption>
               <thead className="bg-gray-50 border-b border-gray-200">
@@ -309,7 +309,7 @@ function CompareDialog({ a, b, usage, enrollments, offeringTitle, onClose }: {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableBox>
 
           <fieldset>
             <legend className="field-label">If this is the same person, which record should stay in use?</legend>

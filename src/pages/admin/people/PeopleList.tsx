@@ -6,7 +6,7 @@ import { directoryRules, nextStudentNumbers } from '../../../core/directory';
 import { duplicateCandidates, runAllOrNothing } from '../../../core/merge';
 import { useAuth, useCanSeeEmail, usePermission, useQuery, useSettings, useStore } from '../../../core/react';
 import { formatDate, formatPhone } from '../../../core/text';
-import { ConfirmDialog, EmptyState, Notice, PageHeader, TextField, useSave, useToast } from '../../../ui';
+import { ConfirmDialog, EmptyState, Notice, PageHeader, TableBox, TextField, useSave, useToast } from '../../../ui';
 import { datedFileName, downloadCsv } from './csv';
 import { peopleExportRows } from './exportPeople';
 import { ImportPeople } from './ImportPeople';
@@ -148,7 +148,7 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
           People are added when they register, or you can add them here{canImport ? ' or import a CSV file' : ''}.
         </EmptyState>
       ) : matches.length > 0 && (
-        <div className="card p-0 overflow-x-auto">
+        <TableBox className="card p-0">
           <table className="w-full min-w-[36rem]">
             <caption className="sr-only">People</caption>
             <thead className="bg-gray-50 border-b border-gray-200">
@@ -172,7 +172,7 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
                   </th>
                   {numbered && <td className="table-cell text-base whitespace-nowrap">{p.studentNumber}</td>}
                   {inside && <td className="table-cell text-base">{homeInside(p)}</td>}
-                  {showEmail && <td className="table-cell text-base break-words min-w-[12rem]">{p.email}</td>}
+                  {showEmail && <td className="table-cell text-base [overflow-wrap:anywhere] min-w-[13rem]">{p.email}</td>}
                   {showContact && <td className="table-cell text-base whitespace-nowrap">{[p.phone, p.cellPhone].filter(Boolean).map((x, i) => <span key={i} className="block">{formatPhone(x!)}</span>)}</td>}
                   <td className="table-cell text-base">{MEMBER_STATUS_LABELS[p.memberStatus] ?? p.memberStatus}</td>
                   {!showContact && <td className="table-cell text-base">{formatDate(p.createdAt.slice(0, 10))}</td>}
@@ -186,7 +186,7 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
               <button type="button" className="btn-secondary" onClick={() => setShown(n => n + PAGE)}>Show {Math.min(PAGE, matches.length - shown)} more</button>
             </div>
           )}
-        </div>
+        </TableBox>
       )}
 
       {adding && (

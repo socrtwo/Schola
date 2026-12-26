@@ -8,7 +8,7 @@ import { personAccount, registrationAccounts, reversedPaymentIds } from '../../.
 import { formatCents } from '../../../core/money';
 import { useCanSeeEmail, usePermission, useQuery, useRecord, useSettings } from '../../../core/react';
 import { formatDate, formatPhone } from '../../../core/text';
-import { EmptyState, Notice, Stat } from '../../../ui';
+import { EmptyState, Notice, Stat, TableBox } from '../../../ui';
 import { KIND_LABELS, receiptNumber, tenderLabel } from '../payments/paymentText';
 import { customDisplay } from './CustomFields';
 import { PersonForm } from './PersonForm';
@@ -119,7 +119,7 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
       {seeMoney && (
         <section aria-labelledby="balance-heading" className="space-y-3">
           <h2 id="balance-heading" className="text-xl font-bold text-gray-900">Balance</h2>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="stat-grid">
             <Stat label="Charged for registrations" value={formatCents(acc.dueCents)} />
             <Stat label="Paid (after refunds)" value={formatCents(acc.netPaidCents)} hint={acc.otherPaymentsCents ? `Plus ${formatCents(acc.otherPaymentsCents)} in donations and other payments` : undefined} />
             <Stat
@@ -155,7 +155,7 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
           {regs.data.length === 0 ? (
             <EmptyState title="No registrations">This person has not registered for anything yet.</EmptyState>
           ) : (
-            <div className="overflow-x-auto card p-0">
+            <TableBox className="card p-0">
               <table className="w-full min-w-[40rem]">
                 <caption className="sr-only">Registrations of {personName(person)}</caption>
                 <thead className="bg-gray-50 border-b border-gray-200">
@@ -190,14 +190,14 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
                   })}
                 </tbody>
               </table>
-            </div>
+            </TableBox>
           )}
 
           <h3 className="text-lg font-semibold text-gray-900">Offerings</h3>
           {enrolls.data.length === 0 ? (
             <p className="text-base text-gray-700">Not enrolled in any offering.</p>
           ) : (
-            <div className="overflow-x-auto card p-0">
+            <TableBox className="card p-0">
               <table className="w-full min-w-[32rem]">
                 <caption className="sr-only">Offerings of {personName(person)}</caption>
                 <thead className="bg-gray-50 border-b border-gray-200">
@@ -225,7 +225,7 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
                   })}
                 </tbody>
               </table>
-            </div>
+            </TableBox>
           )}
         </section>
       )}
@@ -236,7 +236,7 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
           {payments.length === 0 ? (
             <p className="text-base text-gray-700">No payments recorded.</p>
           ) : (
-            <div className="overflow-x-auto card p-0">
+            <TableBox className="card p-0">
               <table className="w-full min-w-[40rem]">
                 <caption className="sr-only">Payments of {personName(person)}</caption>
                 <thead className="bg-gray-50 border-b border-gray-200">
@@ -269,7 +269,7 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
                   })}
                 </tbody>
               </table>
-            </div>
+            </TableBox>
           )}
         </section>
       )}

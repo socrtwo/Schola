@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Lock, Users } from 'lucide-react';
 import { rosterTable, type Roster, type RosterRow } from '../../../core/attendance';
 import type { Offering } from '../../../core/model';
-import { CheckboxField, EmptyState } from '../../../ui';
+import { CheckboxField, EmptyState, TableBox } from '../../../ui';
 import { fileSlug } from '../reports/csv';
 import { ExportButton, offeringLabel, TD, TH, useCsvExport } from '../reports/shared';
 
@@ -81,7 +81,7 @@ function RosterTable({ roster, rows, caption, numberHeader, waitlist = false }: 
   roster: Roster; rows: RosterRow[]; caption: string; numberHeader: string; waitlist?: boolean;
 }) {
   return (
-    <div className="overflow-x-auto -mx-2" role="region" aria-label={caption} tabIndex={0}>
+    <TableBox className="-mx-2" role="region" aria-label={caption} tabIndex={0}>
       <table className="w-full">
         <caption className="sr-only">{caption}</caption>
         <thead className="bg-gray-50">
@@ -119,7 +119,7 @@ function RosterTable({ roster, rows, caption, numberHeader, waitlist = false }: 
           ))}
         </tbody>
       </table>
-    </div>
+    </TableBox>
   );
 }
 

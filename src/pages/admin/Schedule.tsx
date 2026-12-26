@@ -12,7 +12,7 @@ import type { ID, Offering, Venue } from '../../core/model';
 import { useAuth, useQuery, useSettings } from '../../core/react';
 import { addDays, formatShortDate, formatTime, weekdayOf, type ScheduledSession } from '../../core/schedule';
 import { isISODate, localISODate } from '../../core/text';
-import { CheckboxField, Notice, PageHeader, SelectField } from '../../ui';
+import { CheckboxField, Notice, PageHeader, SelectField, TableBox } from '../../ui';
 import { offeringLabel } from './offerings/actions';
 import { defaultTermId, seesOnlyOwnOfferings, TERM_ALL, visibleOfferings } from './offerings/shared';
 import { addMonths, meetingsBetween, monthWeeks, visibleRange, type View } from './schedule/calendar';
@@ -212,8 +212,8 @@ function MonthView({ anchor, weekStartsOn, byDay, clashing, today }: {
   const month = anchor.slice(0, 7);
   const heads = Array.from({ length: 7 }, (_, i) => WEEKDAYS[(i + weekStartsOn) % 7]);
   return (
-    <div className="card p-0 overflow-x-auto">
-      <table className="w-full table-fixed min-w-[56rem] border-collapse">
+    <TableBox className="card p-0" data-calendar data-nothing={byDay.size === 0 ? '' : undefined}>
+      <table className="w-full table-fixed min-w-[54rem] border-collapse">
         <caption className="sr-only">Meetings by day</caption>
         <thead>
           <tr>{heads.map(h => <th key={h} scope="col" className="text-left text-base font-semibold text-gray-800 px-2 py-2 border-b border-gray-300">{h}</th>)}</tr>
@@ -225,7 +225,7 @@ function MonthView({ anchor, weekStartsOn, byDay, clashing, today }: {
                 const list = byDay.get(d) ?? [];
                 const other = d.slice(0, 7) !== month;
                 return (
-                  <td key={d} className={`align-top border border-gray-200 p-1 h-28 ${other ? 'bg-gray-50' : ''} ${d === today ? 'outline outline-2 outline-blue-600' : ''}`}>
+                  <td key={d} data-empty={list.length === 0 ? '' : undefined} className={`align-top border border-gray-200 p-1 h-28 ${other ? 'bg-gray-50' : ''} ${d === today ? 'outline outline-2 outline-blue-600' : ''}`}>
                     <p className={`text-base font-semibold ${other ? 'text-gray-600' : 'text-gray-900'}`}>
                       <span className="sr-only">{formatShortDate(d)}</span><span aria-hidden="true">{Number(d.slice(8))}</span>
                     </p>
@@ -250,6 +250,6 @@ function MonthView({ anchor, weekStartsOn, byDay, clashing, today }: {
           ))}
         </tbody>
       </table>
-    </div>
+    </TableBox>
   );
 }

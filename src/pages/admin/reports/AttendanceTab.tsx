@@ -33,7 +33,7 @@ export function AttendanceTab({ data, termKey, termLabel, canExport }: {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="stat-grid">
         <Stat label="Meetings recorded" value={held} icon={<CalendarCheck className="w-6 h-6" />} />
         <Stat label="Attendance" value={formatRate(marked > 0 ? present / marked : null)} icon={<Percent className="w-6 h-6" />} hint={marked > 0 ? `${present} present out of ${marked} marks` : undefined} />
         <Stat label="Walk-ins" value={walkIns} icon={<UserPlus className="w-6 h-6" />} hint="People who came without registering" />

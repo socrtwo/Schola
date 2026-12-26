@@ -28,14 +28,16 @@ interface Props {
   elsewhere: number;
 }
 
-const cell = 'px-2 sm:px-3 py-2 align-top border border-gray-400';
+const cell = 'px-2 wide:px-3 py-2 align-top border border-gray-400';
+/** Around a tick box, so that a finger has 44px to aim at. */
+const target = 'inline-flex items-center justify-center min-h-[44px] min-w-[44px] -my-2 cursor-pointer';
 const HEAD = [
-  { label: 'ID', className: 'max-sm:hidden sm:w-20 text-left' },
-  { label: 'Date', className: 'max-sm:hidden sm:w-40 text-left' },
+  { label: 'ID', className: 'narrow:hidden wide:w-20 text-left' },
+  { label: 'Date', className: 'narrow:hidden wide:w-40 text-left' },
   { label: 'Title', className: 'text-left' },
-  { label: 'Fee', className: 'max-sm:hidden sm:w-24 text-right' },
-  { label: 'Choose', className: 'w-20 sm:w-24 text-center' },
-  { label: 'Enrollment status', className: 'max-sm:hidden sm:w-36 text-left' },
+  { label: 'Fee', className: 'narrow:hidden wide:w-24 text-right' },
+  { label: 'Choose', className: 'w-[5.25rem] narrow:text-base wide:w-24 text-center' },
+  { label: 'Enrollment status', className: 'narrow:hidden wide:w-36 text-left' },
 ];
 
 function when(r: ListRow): string {
@@ -90,27 +92,29 @@ export function CourseList({ list, kinds, directory, isMember, ticked, onTicked,
     const off = !canTick(r);
     return (
       <tr key={o.id} className={`${off ? 'bg-gray-100 text-gray-600' : ticked.includes(o.id) ? 'bg-blue-50' : r.highlight ? 'bg-amber-50' : 'bg-white'}`}>
-        <td className={`${cell} max-sm:hidden font-semibold break-words`}>{o.number}</td>
-        <td className={`${cell} max-sm:hidden`}>{when(r)}</td>
+        <td className={`${cell} narrow:hidden font-semibold break-words`}>{o.number}</td>
+        <td className={`${cell} narrow:hidden`}>{when(r)}</td>
         <td className={`${cell} break-words`}>
-          <label htmlFor={id} className={`font-semibold ${off ? '' : 'cursor-pointer'}`}><span className="sm:hidden">{o.number} · </span>{o.title}</label>
-          <span className="block sm:hidden text-base">{when(r)} · <span className="font-semibold">{priceText(priceFor(o, isMember))}</span></span>
+          <label htmlFor={id} className={`font-semibold ${off ? '' : 'cursor-pointer'}`}><span className="wide:hidden">{o.number} · </span>{o.title}</label>
+          <span className="block wide:hidden text-base">{when(r)} · <span className="font-semibold">{priceText(priceFor(o, isMember))}</span></span>
           {o.schedule.kind !== 'single' && <span className="block text-base">{describeSchedule(o.schedule)}</span>}
           {o.presenterNames.length > 0 && <span className="block text-base">{o.presenterNames.join(', ')}</span>}
-          {status && <span className="block sm:hidden text-base font-semibold">{status}</span>}
+          {status && <span className="block wide:hidden text-base font-semibold">{status}</span>}
         </td>
-        <td className={`${cell} max-sm:hidden text-right tabular-nums whitespace-nowrap`}>{priceText(priceFor(o, isMember))}</td>
+        <td className={`${cell} narrow:hidden text-right tabular-nums whitespace-nowrap`}>{priceText(priceFor(o, isMember))}</td>
         <td className={`${cell} text-center`}>
-          <input id={id} type="checkbox" className="checkbox h-7 w-7" disabled={off} checked={r.state === 'held' || (!off && ticked.includes(o.id))} onChange={() => toggle(r)}
-            aria-describedby={status ? `${id}-status` : undefined} />
+          <label htmlFor={id} className={target}>
+            <input id={id} type="checkbox" className="checkbox h-7 w-7" disabled={off} checked={r.state === 'held' || (!off && ticked.includes(o.id))} onChange={() => toggle(r)}
+              aria-describedby={status ? `${id}-status` : undefined} />
+          </label>
         </td>
-        <td id={`${id}-status`} className={`${cell} max-sm:hidden font-semibold`}>{status}</td>
+        <td id={`${id}-status`} className={`${cell} narrow:hidden font-semibold`}>{status}</td>
       </tr>
     );
   };
 
   const table = (caption: string, rows: ListRow[], withPasses: boolean) => (
-    <table className="w-full max-sm:w-[calc(100%+1.5rem)] max-sm:-mx-3 table-fixed border-collapse text-lg">
+    <table className="w-full narrow:w-[calc(100%+1.5rem)] narrow:-mx-3 table-fixed border-collapse text-lg">
       <caption className="sr-only">{caption}</caption>
       <thead>
         <tr className="bg-gray-200">{HEAD.map(h => <th key={h.label} scope="col" className={`${cell} ${h.className}`}>{h.label}</th>)}</tr>
@@ -123,18 +127,20 @@ export function CourseList({ list, kinds, directory, isMember, ticked, onTicked,
           const note = other ? `${other.number} is ticked` : rowsOf.length === 0 ? 'Nothing left to add' : '';
           return (
             <tr key={p.id} className="bg-white font-bold">
-              <td className={`${cell} max-sm:hidden`}>{p.number}</td>
-              <td className={`${cell} max-sm:hidden`}>{count(rowsOf.length)}</td>
+              <td className={`${cell} narrow:hidden`}>{p.number}</td>
+              <td className={`${cell} narrow:hidden`}>{count(rowsOf.length)}</td>
               <td className={`${cell} break-words`}>
-                <label htmlFor={id} className={note ? '' : 'cursor-pointer'}><span className="sm:hidden">{p.number} · </span>{p.title}</label>
-                <span className="block sm:hidden text-base">{count(rowsOf.length)} · {priceText(passFee(p, all, isMember))}</span>
-                {note && <span className="block sm:hidden text-base">{note}</span>}
+                <label htmlFor={id} className={note ? '' : 'cursor-pointer'}><span className="wide:hidden">{p.number} · </span>{p.title}</label>
+                <span className="block wide:hidden text-base">{count(rowsOf.length)} · {priceText(passFee(p, all, isMember))}</span>
+                {note && <span className="block wide:hidden text-base">{note}</span>}
               </td>
-              <td className={`${cell} max-sm:hidden text-right tabular-nums whitespace-nowrap`}>{priceText(passFee(p, all, isMember))}</td>
+              <td className={`${cell} narrow:hidden text-right tabular-nums whitespace-nowrap`}>{priceText(passFee(p, all, isMember))}</td>
               <td className={`${cell} text-center`}>
-                <input id={id} type="checkbox" className="checkbox h-7 w-7" disabled={!!note} checked={passes.includes(p.id)} onChange={() => togglePass(p)} />
+                <label htmlFor={id} className={target}>
+                  <input id={id} type="checkbox" className="checkbox h-7 w-7" disabled={!!note} checked={passes.includes(p.id)} onChange={() => togglePass(p)} />
+                </label>
               </td>
-              <td className={`${cell} max-sm:hidden`}>{note}</td>
+              <td className={`${cell} narrow:hidden`}>{note}</td>
             </tr>
           );
         })}

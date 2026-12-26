@@ -9,7 +9,7 @@ import type { Expense } from '../../core/model';
 import { formatCents } from '../../core/money';
 import { useAuth, usePermission, useQuery, useSettings, useStore } from '../../core/react';
 import { formatDate } from '../../core/text';
-import { CheckboxField, ConfirmDialog, EmptyState, Notice, PageHeader, SelectField, Stat, TabPanel, Tabs, useSave } from '../../ui';
+import { CheckboxField, ConfirmDialog, EmptyState, Notice, PageHeader, SelectField, Stat, TableBox, TabPanel, Tabs, useSave } from '../../ui';
 import { deleteExpense } from './expenses/expenseActions';
 import { ExpenseForm } from './expenses/ExpenseForm';
 import { OfferingSummary, PresenterTotals } from './expenses/Summaries';
@@ -104,7 +104,7 @@ export default function Expenses() {
                 <CheckboxField label="Only not yet paid" checked={unpaidOnly} onChange={e => setUnpaidOnly(e.target.checked)} />
               </div>
             </div>
-            <div className="grid gap-4 sm:grid-cols-3" aria-live="polite">
+            <div className="stat-grid" aria-live="polite">
               <Stat label="Total shown" value={formatCents(total)} hint={plural(filtered.length, 'expense')} />
               <Stat label="Paid" value={formatCents(paid)} />
               <Stat label="Not yet paid" value={formatCents(total - paid)} />
@@ -114,7 +114,7 @@ export default function Expenses() {
                 {expenses.data.length === 0 ? 'Record presenter fees and other costs here.' : 'Try fewer filters.'}
               </EmptyState>
             ) : (
-              <div className="card p-0 overflow-x-auto">
+              <TableBox className="card p-0">
                 <table className="w-full min-w-[48rem]">
                   <caption className="sr-only">Expenses</caption>
                   <thead className="bg-gray-50 border-b border-gray-200">
@@ -163,7 +163,7 @@ export default function Expenses() {
                     })}
                   </tbody>
                 </table>
-              </div>
+              </TableBox>
             )}
           </div>
         </TabPanel>

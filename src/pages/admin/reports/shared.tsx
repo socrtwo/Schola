@@ -8,7 +8,7 @@ import type { Cents, ID, ISODate, Offering, Settings, Term } from '../../../core
 import { formatCents } from '../../../core/money';
 import { formatShortDate, weekContaining } from '../../../core/schedule';
 import { usePermission, useStore } from '../../../core/react';
-import { SelectField, useToast } from '../../../ui';
+import { SelectField, TableBox, useToast } from '../../../ui';
 import { downloadCsv, type Cell } from './csv';
 
 /** The term picker's value for "offerings that belong to no term". */
@@ -108,7 +108,7 @@ export function TableCard({ title, description, actions, children, id }: {
         </div>
         {actions && <div className="flex flex-wrap gap-2 print:hidden">{actions}</div>}
       </div>
-      <div className="overflow-x-auto">{children}</div>
+      <TableBox>{children}</TableBox>
     </section>
   );
 }

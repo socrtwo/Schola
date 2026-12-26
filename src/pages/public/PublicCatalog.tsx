@@ -184,7 +184,7 @@ function Catalog({ info, offerings, onPrintForm }: { info: PublicSchoolInfo; off
             : filtered ? `Showing ${shown.length} of ${offerings.length}.` : `${offerings.length} ${offerings.length === 1 ? 'offering' : 'offerings'}.`}
         </p>
 
-        <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Classes and events">
+        <ul className="grid gap-5 grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))]" aria-label="Classes and events">
           {shown.map(o => (
             <li key={o.id}>
               <OfferingCard o={o} info={info} chosen={basket.has(o.id)} online={online}

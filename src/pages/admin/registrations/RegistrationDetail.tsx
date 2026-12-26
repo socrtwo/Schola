@@ -15,7 +15,7 @@ import {
 } from '../../../core/registration';
 import { describeSchedule } from '../../../core/schedule';
 import { formatDate, formatPhone, localISODate } from '../../../core/text';
-import { ConfirmDialog, Notice, TextAreaField, useToast } from '../../../ui';
+import { ConfirmDialog, Notice, TableBox, TextAreaField, useToast } from '../../../ui';
 import { giveOverpayment } from '../payments/recordPayment';
 import { howToPay, priceText, staffErrorMessage } from '../../shared/registration/text';
 import { enrollmentStatus, formatMoment, SOURCE_LABEL, STATUS_LABEL, STATUS_TONE } from './labels';
@@ -175,7 +175,7 @@ export function RegistrationDetail({ registration: reg, person, allEnrollments, 
         <section className="card space-y-3" aria-labelledby="reg-places-h">
           <h2 id="reg-places-h" className="text-lg font-bold">Places</h2>
           {mine.length === 0 ? <p className="text-base">This registration has no places.</p> : (
-            <div className="overflow-x-auto">
+            <TableBox>
               <table className="w-full text-base">
                 <caption className="sr-only">Places in this registration</caption>
                 <thead>
@@ -217,7 +217,7 @@ export function RegistrationDetail({ registration: reg, person, allEnrollments, 
                   })}
                 </tbody>
               </table>
-            </div>
+            </TableBox>
           )}
         </section>
 

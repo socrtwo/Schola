@@ -54,7 +54,7 @@ export function RadioGroup<T extends string>({ legend, help, name, value, option
               aria-describedby={o.description ? `${optId}-desc` : undefined}
             />
             <div className="min-w-0">
-              <label htmlFor={optId} className={`text-base font-semibold ${o.disabled ? 'text-gray-600' : 'text-gray-900 cursor-pointer'}`}>
+              <label htmlFor={optId} className={`block py-3 -my-3 text-base font-semibold ${o.disabled ? 'text-gray-600' : 'text-gray-900 cursor-pointer'}`}>
                 {o.label}
               </label>
               {o.description && <div id={`${optId}-desc`} className="text-base text-gray-700">{o.description}</div>}

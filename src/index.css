@@ -30,12 +30,20 @@
   }
 
   /*
-   * Wide tables scroll inside their own box. Labels for screen readers
+   * Wide things scroll inside their own box. Labels for screen readers
    * (sr-only) inside them are absolutely positioned, so the box must be their
    * containing block; otherwise they stick out and the whole page slides
    * sideways on a phone.
    */
   .overflow-x-auto { position: relative; }
+
+  /*
+   * With large text on a small screen a single long word can be wider than its
+   * column. Let it break there instead of pushing the page past the edge.
+   */
+  body { overflow-wrap: break-word; }
+  .grid > * { min-width: 0; }
+  fieldset { min-width: 0; }
 
   /* iOS safe-area insets for Capacitor */
   :root {
@@ -149,6 +157,11 @@
   .stat-card {
     @apply card flex flex-col gap-2;
   }
+  /* Figures side by side: as many as fit at the chosen text size. */
+  .stat-grid {
+    @apply grid gap-4;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+  }
 
   .table-header {
     @apply text-left text-sm font-semibold text-gray-700 uppercase tracking-wider px-4 py-3;
@@ -159,7 +172,7 @@
   }
 
   .badge {
-    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium;
+    @apply inline-flex items-center px-2.5 py-0.5 rounded-full text-sm font-medium;
   }
 
   .nav-item {
@@ -199,7 +212,7 @@
   .btn-xl-primary {
     @apply inline-flex items-center justify-center gap-2
            bg-blue-700 text-white text-lg font-semibold
-           px-8 min-h-[3.5rem] rounded-xl shadow-sm
+           px-4 sm:px-8 min-h-[3.5rem] rounded-xl shadow-sm
            hover:bg-blue-800 active:bg-blue-900 transition-colors
            focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300
            disabled:bg-gray-300 disabled:text-gray-600 disabled:cursor-not-allowed;
@@ -208,7 +221,7 @@
   .btn-xl-secondary {
     @apply inline-flex items-center justify-center gap-2
            bg-white text-gray-900 text-lg font-semibold
-           px-8 min-h-[3.5rem] rounded-xl border-2 border-gray-500
+           px-4 sm:px-8 min-h-[3.5rem] rounded-xl border-2 border-gray-500
            hover:bg-gray-100 active:bg-gray-200 transition-colors
            focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300;
   }
@@ -225,7 +238,7 @@
   /* Course "choose" card — large, visually selectable tile. */
   .course-tile {
     @apply relative block w-full text-left
-           bg-white border-2 border-gray-400 rounded-2xl p-5
+           bg-white border-2 border-gray-400 rounded-2xl p-4 sm:p-5
            transition-all cursor-pointer
            hover:border-blue-400 hover:shadow-md
            focus:outline-none focus:ring-4 focus:ring-blue-200;
@@ -253,12 +266,65 @@
   @apply bg-gray-500;
 }
 
-/* Capacitor/mobile-specific overrides */
-@media (max-width: 768px) {
-  .card { @apply p-4; }
-  .table-cell { @apply px-3 py-2; }
-  .table-header { @apply px-3 py-2; }
+/*
+ * Tighter spacing on small screens. In the components layer, so that a card
+ * with its own padding (`card p-0` around a table) keeps it.
+ */
+@layer components {
+  @media (max-width: 768px) {
+    .card { @apply p-4; }
+    .table-cell { @apply px-3 py-2; }
+    .table-header { @apply px-3 py-2; }
+  }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Tables on small screens (src/ui/TableBox.tsx). A table that does not fit gets
+   `data-stacked` on its box: each row becomes a card with the column headings
+   beside the values, one column of them on a phone and two or three on a tablet.
+   Paper always gets the table.
+   ═══════════════════════════════════════════════════════════════════════════ */
+@media screen {
+  .table-box[data-stacked] { overflow: visible; }
+  .table-box[data-stacked] > table,
+  .table-box[data-stacked] > table > tbody,
+  .table-box[data-stacked] > table > tfoot { display: block; width: 100%; min-width: 0; }
+  .table-box[data-stacked] > table > thead { display: none; }
+  .table-box[data-stacked] > table > * > tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: 0.375rem 1.5rem;
+    padding: 0.875rem 1rem;
+  }
+  .table-box[data-stacked] > table > * > tr > * {
+    display: block;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .table-box[data-stacked] > table > * > tr > :empty { display: none; }
+  .table-box[data-stacked] [data-cell='main'] { grid-column: 1 / -1; order: -1; font-size: 1.125rem; line-height: 1.5rem; font-weight: 600; }
+  .table-box[data-stacked] [data-cell='wide'] { grid-column: 1 / -1; }
+  .table-box[data-stacked] [data-label]::before { content: attr(data-label) ': '; font-weight: 600; color: #374151; }
+  .table-box[data-stacked] [data-cell] > .justify-end { justify-content: flex-start; }
+  /* Headings between groups of rows, e.g. "Money in". */
+  .table-box[data-stacked] > table > * > tr > [scope='rowgroup'] { padding-top: 0.5rem; }
+
+  /* A month calendar becomes a list of the days that have something on them. */
+  .table-box[data-stacked][data-calendar] tr { display: block; padding: 0; }
+  .table-box[data-stacked][data-calendar] tr > td { height: auto; padding: 0.75rem 1rem; font-size: inherit; font-weight: inherit; background: none; border-width: 0 0 1px; }
+  .table-box[data-stacked][data-calendar] tr > [data-empty] { display: none; }
+  .table-box[data-stacked][data-calendar] tr > td > p { display: inline; color: #111827; }
+  .table-box[data-stacked][data-calendar] tr > td > p > .sr-only {
+    position: static; width: auto; height: auto; margin: 0; overflow: visible; clip: auto; white-space: normal;
+  }
+  .table-box[data-stacked][data-calendar] tr > td > p > [aria-hidden] { display: none; }
+  .table-box[data-stacked][data-nothing] { border-color: transparent; box-shadow: none; }
+}
+html.schola-high-contrast .table-box [data-label]::before { color: #000; }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    App shell (src/app/): display preferences chosen under "Text size" and

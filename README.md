@@ -107,7 +107,8 @@ One React/TypeScript code base, packaged for every platform (see [PLATFORMS.md](
 - **Linux** – AppImage, `.deb`, `.rpm` (Electron)
 - **Android** – APK (Capacitor)
 - **iOS / iPadOS** – Capacitor project; simulator build in each release, or install the PWA from Safari
-- Responsive design for desktop, tablet and phone
+- Phone, tablet and desktop layouts, chosen by the width of the screen; every
+  page is checked at six phone and tablet sizes (`npm run check:screens`)
 
 ## Technology Stack 💻
 

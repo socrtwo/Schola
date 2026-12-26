@@ -35,7 +35,7 @@ export function AdminLayout() {
   useFocusMainOnNavigate(main);
   usePageTitle(route?.label ?? null, setup.name);
 
-  // The slide-out menu on phones: focus moves into it when it opens; it closes
+  // The slide-out menu on phones and tablets: focus moves into it when it opens; it closes
   // on Escape, on its Close button, by tapping outside, and after choosing a page.
   useEffect(() => { setMenuOpen(false); }, [pathname]);
   const closeMenu = () => { setMenuOpen(false); menuButton.current?.focus(); };
@@ -98,20 +98,21 @@ export function AdminLayout() {
             ref={menuButton}
             type="button"
             onClick={() => setMenuOpen(o => !o)}
-            className="md:hidden min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg hover:bg-white/10 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/70"
+            className="lg:hidden shrink-0 min-h-[44px] min-w-[44px] sm:px-2 flex items-center justify-center gap-1.5 rounded-lg hover:bg-white/10 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/70"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={menuOpen}
             aria-controls="editors-menu"
           >
             {menuOpen ? <X className="w-6 h-6" aria-hidden="true" /> : <Menu className="w-6 h-6" aria-hidden="true" />}
-            <span className="sr-only">{menuOpen ? 'Close menu' : 'Open menu'}</span>
+            <span className="max-sm:hidden font-semibold" aria-hidden="true">Menu</span>
           </button>
           <Link to="/admin" className="flex items-center gap-2 min-h-[44px] min-w-0 rounded-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-white/70">
             <GraduationCap className="w-7 h-7 shrink-0" aria-hidden="true" />
-            <span className="text-lg sm:text-xl font-bold leading-tight truncate">{schoolName}</span>
+            <span className="text-lg sm:text-xl font-bold leading-tight">{schoolName}</span>
           </Link>
           <div className="flex-1" />
-          <div className="hidden md:block max-w-xs text-right">{userBox}</div>
-          <div className="hidden md:block">{signOutButton}</div>
+          <div className="hidden lg:block max-w-xs text-right">{userBox}</div>
+          <div className="hidden lg:block">{signOutButton}</div>
           <DisplaySettingsButton tone="dark" />
         </div>
       </header>
@@ -120,17 +121,17 @@ export function AdminLayout() {
 
       <div className="flex flex-1 min-h-0">
         {menuOpen && (
-          <div className="fixed inset-0 bg-black/50 z-20 md:hidden print:hidden" onClick={closeMenu} aria-hidden="true" />
+          <div className="fixed inset-0 bg-black/50 z-20 lg:hidden print:hidden" onClick={closeMenu} aria-hidden="true" />
         )}
         <aside
           id="editors-menu"
           className={`fixed inset-y-0 left-0 z-30 w-72 max-w-[85vw] bg-schola-navy flex flex-col overflow-y-auto
             transform transition-transform duration-200 ease-in-out print:hidden
-            md:sticky md:top-0 md:h-screen md:translate-x-0 md:visible md:z-auto md:w-64 md:shrink-0
+            lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 lg:visible lg:z-auto lg:w-64 lg:shrink-0 lg:transition-none
             ${menuOpen ? 'translate-x-0 visible' : '-translate-x-full invisible'}`}
           style={{ paddingTop: 'var(--sat)' }}
         >
-          <div className="px-4 py-3 md:hidden border-b border-white/20 space-y-2">
+          <div className="px-4 py-3 lg:hidden border-b border-white/20 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-white font-bold text-lg">Menu</span>
               <button ref={closeButton} type="button" onClick={closeMenu}

@@ -4,6 +4,7 @@ import type { Attendance, ISODate, Offering, SessionLog } from '../../../core/mo
 import { sessionDates } from '../../../core/schedule';
 import { TD, TD_NUM, TH, TH_NUM } from '../reports/shared';
 import { longDate } from './AttendanceForm';
+import { TableBox } from '../../../ui';
 
 /**
  * Every meeting of the offering with what has been saved for it, so gaps are
@@ -35,7 +36,7 @@ export function MeetingHistory({ offering, sessions, attendance, openDate, onOpe
       {dates.length === 0 ? (
         <p className="px-6 py-4 text-base text-gray-800">This offering's dates are to be announced, so there are no meetings to list yet.</p>
       ) : (
-        <div className="overflow-x-auto">
+        <TableBox>
           <table className="w-full">
             <caption className="sr-only">Attendance at each meeting of {offering.title}</caption>
             <thead className="bg-gray-50">
@@ -76,7 +77,7 @@ export function MeetingHistory({ offering, sessions, attendance, openDate, onOpe
               })}
             </tbody>
           </table>
-        </div>
+        </TableBox>
       )}
     </section>
   );

@@ -142,6 +142,12 @@ public offerings, `#/register` online registration, `#/page/…`, `#/who-we-are`
 - Every connector runs `runDataStoreConformance`.
 - Pure logic gets unit tests; screens get component tests with
   `tests/helpers/renderWithSchool.tsx` (in-memory store, chosen roles).
+- `npm run check:screens` opens every page of the built website in Chrome at the
+  sizes of phones and tablets, with standard and with the largest text, and
+  fails when something is cut off, off the screen, only reachable by sliding
+  sideways, or too small for a finger. It runs on every push. Wide tables go in
+  `TableBox` (`src/ui/TableBox.tsx`), which shows them as cards where they do
+  not fit.
 - `npm run typecheck` and `npm run build` must pass.
 
 ## Shared entry points (keep these names and signatures)

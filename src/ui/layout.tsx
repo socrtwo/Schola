@@ -3,12 +3,12 @@ import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 /** Page title with a one-line explanation and the page's main buttons. */
 export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between print:hidden">
-      <div>
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between print:hidden">
+      <div className="sm:flex-1 sm:basis-80">
         <h1 className="text-2xl font-bold text-gray-900">{title}</h1>
         {description && <p className="text-gray-700 text-base mt-1 max-w-3xl">{description}</p>}
       </div>
-      {actions && <div className="flex flex-wrap gap-2 shrink-0">{actions}</div>}
+      {actions && <div className="flex flex-wrap gap-2 max-w-full">{actions}</div>}
     </div>
   );
 }
@@ -118,7 +118,7 @@ export function Stat({ label, value, hint, icon }: { label: string; value: React
   return (
     <div className="card flex items-start gap-4" role="group" aria-labelledby={id}>
       {icon && <div className="shrink-0 rounded-xl bg-blue-50 text-blue-800 p-3" aria-hidden="true">{icon}</div>}
-      <div>
+      <div className="min-w-0">
         <p id={id} className="text-sm font-medium text-gray-700">{label}</p>
         <p className="text-2xl font-bold text-gray-900 tabular-nums">{value}</p>
         {hint && <p className="text-sm text-gray-700 mt-0.5">{hint}</p>}
