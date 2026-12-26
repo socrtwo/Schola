@@ -116,9 +116,10 @@ export function TabPanel({ idBase, id, children }: { idBase: string; id: string;
 export function Stat({ label, value, hint, icon }: { label: string; value: ReactNode; hint?: ReactNode; icon?: ReactNode }) {
   const id = useId();
   return (
-    <div className="card flex items-start gap-4" role="group" aria-labelledby={id}>
+    <div className="card flex flex-wrap items-start gap-4" role="group" aria-labelledby={id}>
       {icon && <div className="shrink-0 rounded-xl bg-blue-50 text-blue-800 p-3" aria-hidden="true">{icon}</div>}
-      <div className="min-w-0">
+      {/* Under the icon when there is not enough room beside it. */}
+      <div className="min-w-0 flex-1 basis-36">
         <p id={id} className="text-sm font-medium text-gray-700">{label}</p>
         <p className="text-2xl font-bold text-gray-900 tabular-nums">{value}</p>
         {hint && <p className="text-sm text-gray-700 mt-0.5">{hint}</p>}

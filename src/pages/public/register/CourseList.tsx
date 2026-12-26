@@ -36,7 +36,7 @@ const HEAD = [
   { label: 'Date', className: 'narrow:hidden wide:w-40 text-left' },
   { label: 'Title', className: 'text-left' },
   { label: 'Fee', className: 'narrow:hidden wide:w-24 text-right' },
-  { label: 'Choose', className: 'w-[5.25rem] narrow:text-base wide:w-24 text-center' },
+  { label: 'Choose', className: 'w-[5.75rem] narrow:text-base wide:w-28 text-center' },
   { label: 'Enrollment status', className: 'narrow:hidden wide:w-36 text-left' },
 ];
 

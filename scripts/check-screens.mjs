@@ -91,6 +91,9 @@ function chromePath() {
   return path ? { executablePath: path } : { channel: 'chrome' };
 }
 
+const problems = [];
+let measured = 0;
+
 const button = (page, name) => page.getByRole('button', { name }).first();
 const settle = async page => {
   await page.waitForFunction(() => !/Loading/.test(document.querySelector('main')?.innerText ?? 'Loading'), null, { timeout: 10_000 });
@@ -116,14 +119,15 @@ async function demonstrationSchool(browser, url) {
   await button(page, /^Finish/).click();
   await page.waitForURL(/#\/admin/, { timeout: 20_000 });
   await settle(page);
+  // Without it every device shows its own typeface, with letters of another width.
+  if (!await page.evaluate(() => [...document.fonts].some(f => /Inter Variable/.test(f.family) && f.status === 'loaded'))) {
+    problems.push('the typeface that comes with the website (Inter) was not loaded');
+  }
   const staff = await page.locator('#editors-menu a[href^="#/admin/"]').evaluateAll(links => [...new Set(links.map(a => a.getAttribute('href').slice(1)))]);
   const memory = await context.storageState({ indexedDB: true });
   await context.close();
   return { staff, memory };
 }
-
-const problems = [];
-let measured = 0;
 
 async function look(page, where, text) {
   const byProblem = new Map();

@@ -117,7 +117,7 @@ function Sheet({ org, termName, rows, formFields, rules, membership, policies, k
     <tr key={r.id} className={`border-b border-gray-500 break-inside-avoid align-top ${bold ? 'font-bold' : ''}`}>
       <td className="py-1 pr-2"><span className="inline-block w-[0.19in] h-[0.19in] border-2 border-black mt-0.5" aria-hidden="true" /></td>
       <td className="py-1 pr-3 font-semibold whitespace-nowrap">{r.number}</td>
-      <td className="py-1 pr-3">
+      <td className="py-1 pr-3 [overflow-wrap:anywhere]">
         <span className="font-semibold">{r.title}</span>
         {r.when && <span className="block text-[10pt]">{r.when}</span>}
       </td>

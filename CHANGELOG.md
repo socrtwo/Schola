@@ -56,6 +56,7 @@ browser can be imported from *Data & storage* or the setup wizard.
   - The staff menu opens from a *Menu* button up to a tablet's width (1,023 pixels), so that a tablet and a phone held sideways have the whole width for the page.
   - The registration list no longer squeezes the titles into a two-letter column on tablets.
   - With the *Largest* text the Offerings, registration and setup pages no longer run past the edge of a phone.
+  - The website brings its own typeface (Inter) again, so that every device shows the same letters; since the rebuild each device had used its own.
   - Forms that open over the page always show their title and Close button, also while the browser's address bar is showing; buttons, tick boxes and their labels are at least 44 pixels high.
 - The Offerings screen shows “—” instead of a count of 0 under *Enrolled* to roles that may not see registrations or class lists.
 - Birth dates, accessibility needs and notes are shown and exported only to staff who may see contact details, on a single device as well as online.

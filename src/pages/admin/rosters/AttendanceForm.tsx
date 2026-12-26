@@ -260,7 +260,7 @@ export function AttendanceForm({ offering, date, roster, sessions, attendance, p
       {dirty && !failure && <p className="text-base text-amber-900">You have changes that are not saved yet.</p>}
 
       <div>
-        <button type="button" className="btn-primary text-lg px-6" onClick={() => { void save(); }} disabled={saving}>
+        <button type="button" className="btn-primary text-lg sm:px-6" onClick={() => { void save(); }} disabled={saving}>
           <Save className="w-5 h-5" aria-hidden="true" />{saving ? 'Saving…' : 'Save attendance'}
         </button>
       </div>
