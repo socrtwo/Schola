@@ -216,7 +216,7 @@ export function ErrorSummary({ title, problems, size = 'normal' }: {
           <li key={p.id + p.message}>
             <button
               type="button"
-              className="text-left underline underline-offset-2 font-semibold text-red-900 min-h-[32px]"
+              className="text-left align-top underline underline-offset-2 font-semibold text-red-900 min-h-[32px]"
               onClick={() => focusField(p.id)}
             >
               {p.message}

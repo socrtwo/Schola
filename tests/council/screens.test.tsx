@@ -296,6 +296,7 @@ describe('Money', () => {
 describe('Website and access', () => {
   it('a page appears on the website only when it is ticked', async () => {
     const { store } = await renderWithSchool(<Website />, { roles: ['information-manager'] });
+    await user.click(await screen.findByRole('tab', { name: 'Pages' }));
     await press(/^Add starting pages/);
     await waitFor(async () => expect((await store.collection('settings').get(SETTINGS_ID))!.sitePages).toHaveLength(3));
     expect((await store.collection('settings').get(SETTINGS_ID))!.sitePages!.every(p => !p.published)).toBe(true);

@@ -6,7 +6,7 @@
  * Addresses (HashRouter):
  *   #/                public: the school's welcome page, or the offerings when it has none
  *   #/classes         public: offerings open for registration (#/offerings is Schola 1's staff address)
- *   #/page/<slug>, #/who-we-are, #/directions, #/recordings, #/awards   public: the school's website
+ *   #/page/<slug>, #/who-we-are, #/directions, #/recordings, #/awards, #/donate   public: the school's website
  *   #/register        public: online registration
  *   #/signin          editors' sign-in ("the editors' URL" is #/admin)
  *   #/setup           first-run setup wizard (admins)
@@ -45,6 +45,7 @@ export const PUBLIC_PAGES = {
   directions: page(() => import('../pages/public/SitePages').then(m => ({ default: m.Directions }))),
   recordings: page(() => import('../pages/public/SitePages').then(m => ({ default: m.Recordings }))),
   awards: page(() => import('../pages/public/SitePages').then(m => ({ default: m.AwardsPage }))),
+  donate: page(() => import('../pages/public/SitePages').then(m => ({ default: m.Donate }))),
   register: page(() => import('../pages/public/PublicRegister')),
   signIn: page(() => import('../pages/auth/SignIn')),
   resetPassword: page(() => import('../pages/auth/ResetPassword')),

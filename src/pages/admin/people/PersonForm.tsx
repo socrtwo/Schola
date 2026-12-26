@@ -7,13 +7,14 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { recordAudit } from '../../../core/audit';
 import { ConflictError } from '../../../core/errors';
+import { directoryRules, nextStudentNumbers, studentNumberTaken } from '../../../core/directory';
 import type { MemberStatus, NewRecord, Person, RecordPatch } from '../../../core/model';
 import { personName as corePersonName, possibleDuplicate, samePerson } from '../../../core/people';
 import { useAction, useAuth, useCanSeeEmail, usePermission, useSettings, useStore } from '../../../core/react';
 import { isISODate, isValidEmail, localISODate, phoneDigits } from '../../../core/text';
 import { CheckboxField, Modal, Notice, SelectField, TextAreaField, TextField, useToast } from '../../../ui';
 import { CustomFieldInput, collectCustom, customToText } from './CustomFields';
-import { MEMBER_STATUS_LABELS, personDetail, personName, useFocusFirstInvalid, visibleCustomFields } from './shared';
+import { livesInside, MEMBER_STATUS_LABELS, personDetail, personName, useFocusFirstInvalid, visibleCustomFields } from './shared';
 
 interface Props {
   /** The record to change, or null to add a new person. */
@@ -27,19 +28,20 @@ interface Props {
 }
 
 interface Draft {
-  firstName: string; lastName: string; email: string; phone: string; street: string; city: string; state: string; zip: string;
+  firstName: string; lastName: string; studentNumber: string; email: string; phone: string; cellPhone: string; building: string; unit: string; street: string; city: string; state: string; zip: string;
   birthDate: string; memberStatus: MemberStatus; memberSince: string; emergencyContactName: string; emergencyContactPhone: string;
-  accessibilityNeeds: string; howHeard: string; notes: string; prefEmail: boolean; prefSms: boolean; prefMail: boolean;
+  accessibilityNeeds: string; howHeard: string; notes: string; prefEmail: boolean; prefSms: boolean; prefMail: boolean; unlisted: boolean;
 }
 
 function draftFrom(p: Person | null): Draft {
   return {
-    firstName: p?.firstName ?? '', lastName: p?.lastName ?? '', email: p?.email ?? '', phone: p?.phone ?? '',
+    firstName: p?.firstName ?? '', lastName: p?.lastName ?? '', studentNumber: p?.studentNumber ?? '', email: p?.email ?? '', phone: p?.phone ?? '',
+    cellPhone: p?.cellPhone ?? '', building: p?.building ?? '', unit: p?.unit ?? '',
     street: p?.street ?? '', city: p?.city ?? '', state: p?.state ?? '', zip: p?.zip ?? '',
     birthDate: p?.birthDate ?? '', memberStatus: p?.memberStatus ?? 'non-member', memberSince: p?.memberSince ?? '',
     emergencyContactName: p?.emergencyContactName ?? '', emergencyContactPhone: p?.emergencyContactPhone ?? '',
     accessibilityNeeds: p?.accessibilityNeeds ?? '', howHeard: p?.howHeard ?? '', notes: p?.notes ?? '',
-    prefEmail: p?.contactPrefs?.email ?? true, prefSms: p?.contactPrefs?.sms ?? false, prefMail: p?.contactPrefs?.mail ?? true,
+    prefEmail: p?.contactPrefs?.email ?? true, prefSms: p?.contactPrefs?.sms ?? false, prefMail: p?.contactPrefs?.mail ?? true, unlisted: !!p?.unlisted,
   };
 }
 
@@ -66,25 +68,33 @@ export function PersonForm({ person, people, onClose, onSaved, onOpenPerson }: P
   const [lookAlikes, setLookAlikes] = useState<Person[] | null>(null);
   const [formRef, focusFirstInvalid] = useFocusFirstInvalid();
   const editing = !!base;
+  const directory = directoryRules(settings);
+  const inside = livesInside(settings, base);
+  const buildings = [...new Set([...directory.buildings, base?.building ?? ''])].filter(Boolean);
 
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => {
     setD(x => ({ ...x, [k]: v }));
     if (errors[k]) setErrors(e => ({ ...e, [k]: '' }));
-    if (k === 'firstName' || k === 'lastName' || k === 'email' || k === 'phone') setLookAlikes(null);
+    if (k === 'firstName' || k === 'lastName' || k === 'email' || k === 'phone' || k === 'cellPhone') setLookAlikes(null);
   };
 
   const live = people.filter(p => !p.mergedIntoId && p.id !== base?.id);
-  const identity = { firstName: d.firstName.trim(), lastName: d.lastName.trim(), email: d.email, phone: d.phone };
+  const identity = { firstName: d.firstName.trim(), lastName: d.lastName.trim(), email: d.email, phone: d.phone, cellPhone: d.cellPhone };
   // Adding someone who is already here by the identity rule (same name and email or phone).
   const already = !editing ? live.find(p => samePerson(p, identity)) : undefined;
+
+  const nextNumber = useMemo(() => nextStudentNumbers(directory.studentNumberPattern, people, 1)[0] ?? null, [directory.studentNumberPattern, people]);
 
   const validate = (): { errors: Record<string, string>; custom: ReturnType<typeof collectCustom> } => {
     const e: Record<string, string> = {};
     if (!d.firstName.trim()) e.firstName = 'Enter the first name.';
     if (!d.lastName.trim()) e.lastName = 'Enter the last name.';
+    const taken = studentNumberTaken(d.studentNumber, people, base?.id);
+    if (taken) e.studentNumber = `${personName(taken)} has this student ID already.`;
     if (showEmail && d.email.trim() && !isValidEmail(d.email)) e.email = 'This is not an email address. It should look like name@example.org.';
     if (showContact) {
       if (d.phone.trim() && phoneDigits(d.phone).length < 7) e.phone = 'Enter the whole phone number, with the area code.';
+      if (d.cellPhone.trim() && phoneDigits(d.cellPhone).length < 7) e.cellPhone = 'Enter the whole phone number, with the area code.';
       if (d.emergencyContactPhone.trim() && phoneDigits(d.emergencyContactPhone).length < 7) {
         e.emergencyContactPhone = 'Enter the whole phone number, with the area code.';
       }
@@ -112,13 +122,14 @@ export function PersonForm({ person, people, onClose, onSaved, onOpenPerson }: P
     // A new record leaves blank text out; a change stores '' so a cleared detail really is cleared.
     const opt = (s: string): string | undefined => (s.trim() ? s.trim() : editing ? '' : undefined);
     const common = {
-      firstName: d.firstName.trim(), lastName: d.lastName.trim(),
+      firstName: d.firstName.trim(), lastName: d.lastName.trim(), studentNumber: opt(d.studentNumber),
       memberStatus: d.memberStatus, memberSince: d.memberSince || null, howHeard: opt(d.howHeard),
       contactPrefs: { email: d.prefEmail, sms: d.prefSms, mail: d.prefMail },
       custom: v.custom.values,
+      ...(d.unlisted !== !!base?.unlisted ? { unlisted: d.unlisted } : {}),
     };
     const contact = showContact ? {
-      email: opt(d.email), phone: opt(d.phone), street: opt(d.street), city: opt(d.city), state: opt(d.state), zip: opt(d.zip),
+      email: opt(d.email), phone: opt(d.phone), cellPhone: opt(d.cellPhone), building: opt(d.building), unit: opt(d.unit), street: opt(d.street), city: opt(d.city), state: opt(d.state), zip: opt(d.zip),
       emergencyContactName: opt(d.emergencyContactName), emergencyContactPhone: opt(d.emergencyContactPhone),
       birthDate: d.birthDate || null, accessibilityNeeds: opt(d.accessibilityNeeds), notes: opt(d.notes),
     } : showEmail ? { email: opt(d.email) } : {};
@@ -224,6 +235,11 @@ export function PersonForm({ person, people, onClose, onSaved, onOpenPerson }: P
             <TextField label="First name" autoComplete="off" value={d.firstName} onChange={e => set('firstName', e.target.value)} error={errors.firstName} />
             <TextField label="Last name" autoComplete="off" value={d.lastName} onChange={e => set('lastName', e.target.value)} error={errors.lastName} />
           </div>
+          <TextField label="Student ID" optional autoComplete="off" className="sm:max-w-xs" value={d.studentNumber} onChange={e => set('studentNumber', e.target.value)} error={errors.studentNumber}
+            help={nextNumber && nextNumber !== d.studentNumber.trim() ? `The next free one is ${nextNumber}.` : undefined} />
+          {nextNumber && !d.studentNumber.trim() && (
+            <button type="button" className="btn-secondary" onClick={() => set('studentNumber', nextNumber)}>Give them {nextNumber}</button>
+          )}
         </fieldset>
 
         {!showContact && showEmail && (
@@ -238,7 +254,19 @@ export function PersonForm({ person, people, onClose, onSaved, onOpenPerson }: P
             <div className="grid gap-4 sm:grid-cols-2">
               <TextField label="Email" type="email" optional autoComplete="off" value={d.email} onChange={e => set('email', e.target.value)} error={errors.email} />
               <TextField label="Phone" type="tel" optional autoComplete="off" value={d.phone} onChange={e => set('phone', e.target.value)} error={errors.phone} />
+              <TextField label="Cell phone" type="tel" optional autoComplete="off" value={d.cellPhone} onChange={e => set('cellPhone', e.target.value)} error={errors.cellPhone} />
             </div>
+            {inside && (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {buildings.length > 0 ? (
+                  <SelectField label="Building" value={d.building} onChange={e => set('building', e.target.value)}>
+                    <option value="">Not recorded</option>
+                    {buildings.map(b => <option key={b} value={b}>{b}</option>)}
+                  </SelectField>
+                ) : <TextField label="Building" optional autoComplete="off" value={d.building} onChange={e => set('building', e.target.value)} />}
+                <TextField label="Unit" optional autoComplete="off" value={d.unit} onChange={e => set('unit', e.target.value)} />
+              </div>
+            )}
             <TextField label="Street address" optional autoComplete="off" value={d.street} onChange={e => set('street', e.target.value)} />
             <div className="grid gap-4 sm:grid-cols-3">
               <TextField label="City" optional autoComplete="off" value={d.city} onChange={e => set('city', e.target.value)} />
@@ -258,6 +286,11 @@ export function PersonForm({ person, people, onClose, onSaved, onOpenPerson }: P
           <CheckboxField label="By text message" checked={d.prefSms} onChange={e => set('prefSms', e.target.checked)} />
           <CheckboxField label="By mail" checked={d.prefMail} onChange={e => set('prefMail', e.target.checked)} />
         </fieldset>
+
+        {(directory.enabled || d.unlisted) && (
+          <CheckboxField label="Leave out of the online registration list" help="For anyone who does not want to be found on the website. They register with the paper form or at the office."
+            checked={d.unlisted} onChange={e => set('unlisted', e.target.checked)} />
+        )}
 
         <fieldset className="space-y-4">
           <legend className="text-lg font-semibold text-gray-900">Membership and other details</legend>

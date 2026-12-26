@@ -59,7 +59,7 @@ describe('planPeopleImport', () => {
 
   it('exports email addresses, and no other contact details, for viewers who may see only email', () => {
     const rows = peopleExportRows(existing, [shirt, { ...shirt, key: 'med', label: 'Medical', sensitive: true, order: 2 }], false, true);
-    expect(rows[0].slice(0, 3)).toEqual(['First Name', 'Last Name', 'Email']);
+    expect(rows[0].slice(0, 4)).toEqual(['First Name', 'Last Name', 'Student ID', 'Email']);
     expect(rows[0]).not.toContain('Phone');
     expect(rows[0]).not.toContain('Street');
     expect(rows[0]).not.toContain('Medical');
@@ -68,7 +68,7 @@ describe('planPeopleImport', () => {
       expect(peopleExportRows(existing, [], false)[0], h).not.toContain(h);
       expect(peopleExportRows(existing, [], true)[0], h).toContain(h);
     }
-    expect(rows.slice(1).map(r => r[2])).toEqual(['ann@example.org', 'bo@example.org']);
+    expect(rows.slice(1).map(r => r[3])).toEqual(['ann@example.org', 'bo@example.org']);
     // Leaving columns out must not shift the others: every row lines up with the header.
     const priv = [P('9', { firstName: 'Di', lastName: 'Ode', birthDate: '1950-03-14', accessibilityNeeds: 'Ramp', notes: 'Private', howHeard: 'Friend' })];
     const asObject = (t: unknown[][]) => Object.fromEntries(t[0].map((h, i) => [h, t[1][i]]));

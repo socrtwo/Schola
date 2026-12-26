@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { registrationWindow } from '../../src/core/deadlines';
+import { maskEmail, maskPhone, maskUnit } from '../../src/core/directory';
 import type { Offering, Person, RegistrationRules, Schedule, Settings, Term } from '../../src/core/model';
 import { phoneKey, samePerson } from '../../src/core/people';
 import { formatShortDate, sessionDates } from '../../src/core/schedule';
@@ -99,6 +100,9 @@ if (!HAS_DB) {
         { firstName: '', lastName: '', email: 'x@example.org' },
         { firstName: 'Ann  Marie', lastName: 'Alpha', phone: '5550100200' },
         { firstName: 'Ann Marie', lastName: 'Alpha', phone: '555-010-0200 ext' },
+        { firstName: 'Ann', lastName: 'Alpha', cellPhone: '555-010-0200' },
+        { firstName: 'Ann', lastName: 'Alpha', phone: '555-010-0111', cellPhone: '555-010-0222' },
+        { firstName: 'Ann', lastName: 'Alpha', phone: '555-010-0222' },
       ];
       const pairs: [Partial<Person>, Partial<Person>][] = [];
       for (const a of people) for (const b of people) pairs.push([a, b]);
@@ -117,6 +121,13 @@ if (!HAS_DB) {
       const phones = ['(555) 010-0200', '+1 555 010 0200', '15550100200', '010-0200', '12', '+44 20 7946 0958', ''];
       expect(sqlMap<string, string>(phones, p => `public.schola_phone_digits(${t(p)})`)).toEqual(phones.map(phoneDigits));
       expect(sqlMap<string, string>(phones, p => `public.schola_phone_key(${t(p)})`)).toEqual(phones.map(phoneKey));
+      expect(sqlMap<string, string | null>([...emails, '', '@x.org', 'a@b@c.org', 'a@.org'], e => `public.schola_mask_email(${t(e)})`))
+        .toEqual([...emails, '', '@x.org', 'a@b@c.org', 'a@.org'].map(maskEmail));
+      for (const check of [true, false]) {
+        expect(sqlMap<string, string | null>(phones, p => `public.schola_mask_phone(${t(p)}, ${check})`)).toEqual(phones.map(p => maskPhone(p, check)));
+      }
+      const units = ['111', ' 12B ', '7', '', 'Ä1é'];
+      expect(sqlMap<string, string | null>(units, u => `public.schola_mask_unit(${t(u)})`)).toEqual(units.map(maskUnit));
       const dates = ['2026-02-28', '2026-02-29', '2028-02-29', '2026-13-01', '0099-01-01', '2026-1-1', 'x'];
       expect(sqlMap<string, boolean>(dates, d => `public.schola_is_iso_date(${t(d)})`)).toEqual(dates.map(isISODate));
       const valid = dates.filter(isISODate);

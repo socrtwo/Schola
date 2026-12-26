@@ -4,7 +4,7 @@
  * same content is put together in SQL for Supabase (public_site()).
  */
 import type {
-  AwardsProgram, ID, ISODate, ISOTime, Offering, Position, SessionLog, Settings, SitePage, Term, Venue, Video,
+  AwardsProgram, HomeContent, ID, ISODate, ISOTime, Offering, Position, SessionLog, Settings, SitePage, Term, Venue, Video,
 } from './model';
 import { sessionDates } from './schedule';
 
@@ -21,8 +21,21 @@ export interface CalledOffMeeting {
   offeringId: ID; number: string; title: string; date: ISODate; start: ISOTime | null; reason?: string;
 }
 
+/** The first page and the frame of every page. */
+export interface PublicHome {
+  tagline: string | null;
+  /** Name of the current term, when the school shows it. */
+  termName: string | null;
+  news: string[];
+  links: { label: string; url: string }[];
+  picture: { url: string; alt: string } | null;
+  footer: string | null;
+  donate: { label: string; body: string; url: string | null } | null;
+}
+
 /** Everything the public website shows besides the offerings. */
 export interface PublicSite {
+  home: PublicHome;
   /** In menu order; only published pages. The home page is among them, with slug 'home'. */
   pages: PublicPage[];
   positions: PublicPosition[];
@@ -33,7 +46,35 @@ export interface PublicSite {
   awards: AwardsProgram | null;
 }
 
-export const EMPTY_SITE: PublicSite = { pages: [], positions: [], venues: [], videos: [], calledOff: [], awards: null };
+export const EMPTY_HOME: PublicHome = { tagline: null, termName: null, news: [], links: [], picture: null, footer: null, donate: null };
+
+export const EMPTY_SITE: PublicSite = { home: EMPTY_HOME, pages: [], positions: [], venues: [], videos: [], calledOff: [], awards: null };
+
+export const DEFAULT_HOME: HomeContent = {
+  showTerm: false, news: [], links: [], donate: { published: false, label: 'Donate', body: '' },
+};
+
+export function homeContent(s: Pick<Settings, 'home'> | null | undefined): HomeContent {
+  const h = s?.home;
+  return { ...DEFAULT_HOME, ...h, donate: { ...DEFAULT_HOME.donate, ...h?.donate } };
+}
+
+const some = (v: string | undefined | null): string | null => (v?.trim() ? v.trim() : null);
+
+function toPublicHome(settings: Settings, terms: readonly Term[]): PublicHome {
+  const h = homeContent(settings);
+  const inOrder = <T extends { order: number }>(list: readonly T[]) => [...list].sort((a, b) => a.order - b.order);
+  const picture = some(h.pictureUrl);
+  return {
+    tagline: some(settings.org.tagline),
+    termName: h.showTerm ? terms.find(x => x.id === settings.currentTermId)?.name ?? null : null,
+    news: inOrder(h.news).filter(n => n.published).map(n => n.text),
+    links: inOrder(h.links).map(l => ({ label: l.label, url: l.url })),
+    picture: picture ? { url: picture, alt: some(h.pictureAlt) ?? '' } : null,
+    footer: some(h.footer),
+    donate: h.donate.published ? { label: h.donate.label, body: h.donate.body, url: some(h.donate.url) } : null,
+  };
+}
 
 export function sitePages(s: Pick<Settings, 'sitePages'> | null | undefined): SitePage[] {
   return [...(s?.sitePages ?? [])].sort((a, b) => a.order - b.order || a.title.localeCompare(b.title));
@@ -102,6 +143,7 @@ export function toPublicSite(input: {
     })
     .sort((a, b) => a.date.localeCompare(b.date) || (a.start ?? '').localeCompare(b.start ?? '') || a.title.localeCompare(b.title));
   return {
+    home: toPublicHome(settings, input.terms),
     pages: sitePages(settings).filter(p => p.published).map(p => ({ slug: p.slug, title: p.title, body: p.body, inMenu: p.inMenu })),
     positions: positions(settings).filter(p => p.published).map(p => ({
       title: p.title, group: p.group, duties: p.duties,

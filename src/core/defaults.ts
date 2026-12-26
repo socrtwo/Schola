@@ -5,7 +5,7 @@ export const DEFAULT_OFFERING_KINDS: OfferingKind[] = [
   { key: 'course', label: 'Course (meets several times)', recurring: true },
   { key: 'lecture', label: 'Lecture', recurring: false },
   { key: 'workshop', label: 'Workshop', recurring: false },
-  { key: 'performance', label: 'Performance', recurring: false },
+  { key: 'performance', label: 'Performance', recurring: false, highlight: true },
   { key: 'trip', label: 'Trip or tour', recurring: false },
 ];
 

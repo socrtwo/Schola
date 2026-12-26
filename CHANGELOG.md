@@ -34,10 +34,16 @@ browser can be imported from *Data & storage* or the setup wizard.
 - *Treasurer's report* by fund with opening balances, moves between funds, a budget, and which account each payment belongs to; it can be printed, downloaded and filed in the council's records. Optionally an invoice date is needed before an expense is marked as paid.
 - *Thank donors* (from an amount you choose), *Awards* (private to the awards committee and administrators), approval of posters, and *Approve access* for the council's approval of each account.
 - Registrar: an overpayment can be recorded as given to the school instead of refunded.
+- Registering by finding yourself in the school's list (*Settings → Registration list*, off for a new school): people search by first and last name, or by building and unit; click the circle beside their name; see what they are registered for; tick events and classes in one table; check the payable details; and enroll. The person on file is used and never changed, so nothing is typed twice. Email addresses, phone numbers and units are partly hidden on these pages, and a school can also ask for the last four digits of the phone number. Whoever does not want to be found is left out (tick-box on the person's record).
+- Lines that tick a whole group of events, such as *001 All lectures and performances*, on the registration list, on the printed form and in the box for offering numbers under *Enter paper form*. They cost what the events cost together; 001 rules out 002 and 003, which it contains.
+- People have a student ID, a building and unit, and a cell phone: on their record, in search, duplicate review, CSV import and export. *Give them student IDs* numbers everybody who has none, following the school's pattern.
+- First page of the website: news lines, a large picture (by its web address), the name of the term, small print on every page, links to documents and other sites in the menu, and a *Donate* button and page (it explains how to give and links to the school's own payment page; Schola does not take the money). *Website → First page & menu*.
+- Printed registration form: the 001–003 lines, events and classes in separate sections, building, unit and student ID, a reminder to use a separate form and check for each person, and a second *Copy for your records*.
 - An information manager may add staff but cannot become an administrator, hand out that role or change an administrator's account; the screens, the device lock, the database and the `admin-users` function all check it.
 
 ### Upgrading a Supabase project
-- Projects made before this change need `supabase/updates/schola-update-2.sql` run once, **before** the new app is used with them, and the `admin-users` function deployed again (guide, Part 11).
+- Projects made with an earlier build need `supabase/updates/schola-update-2.sql` and then `supabase/updates/schola-update-3.sql`, each run once, **before** the new app is used with them. Version 2 also needs the `admin-users` function deployed again (guide, Part 11).
+- CSV import: a column headed *Cell* or *Mobile* now goes to the cell phone instead of the phone.
 
 ### Changed
 - Backups on an online project are left to accounts that may see every kind of record; a partial file would erase the rest when restored.

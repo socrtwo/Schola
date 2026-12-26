@@ -299,8 +299,8 @@ describe('Export', () => {
     await user.click(await screen.findByRole('button', { name: /Export people/ }));
     await waitFor(async () => expect(await store.collection('audit').count()).toBe(1));
     const text = await created[0].text();
-    expect(text).toContain('"First Name","Last Name","Email"');
-    expect(text).toContain('"Ann","Lee","ann@example.org"');
+    expect(text).toContain('"First Name","Last Name","Student ID","Email"');
+    expect(text).toContain('"Ann","Lee","","ann@example.org"');
     expect((await store.collection('audit').list())[0]).toMatchObject({ action: 'export', collection: 'people' });
     vi.unstubAllGlobals();
   });

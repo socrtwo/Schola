@@ -92,6 +92,8 @@ const settings: FieldTable<Settings> = {
   positions: c('jsonb', OPT),
   finance: c('jsonb', OPT),
   awardsProgram: c('jsonb', OPT),
+  home: c('jsonb', OPT),
+  directory: c('jsonb', OPT),
 };
 
 const users: FieldTable<AppUser> = {
@@ -214,8 +216,13 @@ const offerings: FieldTable<Offering> = {
 const people: FieldTable<Person> = {
   firstName: c('text', REQ),
   lastName: c('text', REQ),
+  studentNumber: c('text', OPT),
   email: c('text', OPT),
   phone: c('text', OPT),
+  cellPhone: c('text', OPT),
+  building: c('text', OPT),
+  unit: c('text', OPT),
+  unlisted: c('bool', OPT),
   street: c('text', OPT),
   city: c('text', OPT),
   state: c('text', OPT),

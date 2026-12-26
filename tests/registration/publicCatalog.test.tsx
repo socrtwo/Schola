@@ -142,6 +142,8 @@ describe('PublicCatalog', () => {
         listOfferings: () => real.listOfferings(),
         submit: i => real.submit(i),
         site: () => real.site(),
+        findPeople: q => real.findPeople(q),
+        personPlaces: (id, check) => real.personPlaces(id, check),
       };
     };
     await renderWithSchool(<PublicCatalog />, { roles: null, seed, publicApi: flaky });

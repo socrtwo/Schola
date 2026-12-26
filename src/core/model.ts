@@ -73,6 +73,8 @@ export interface OfferingKind {
   key: string;
   label: string;
   recurring: boolean;
+  /** Shown in color in the registration list, e.g. performances among lectures. */
+  highlight?: boolean;
 }
 
 export type CustomFieldEntity = 'person' | 'offering' | 'registration' | 'enrollment' | 'presenter';
@@ -158,6 +160,74 @@ export interface SitePage {
   /** Listed in the public menu. */
   inMenu: boolean;
   order: number;
+}
+
+/** One line of news on the first page of the website. */
+export interface NewsLine {
+  id: ID;
+  text: string;
+  published: boolean;
+  order: number;
+}
+
+/** An entry in the website's menu that leads somewhere else, e.g. a document (PDF). */
+export interface MenuLink {
+  id: ID;
+  label: string;
+  /** http(s) only. */
+  url: string;
+  order: number;
+}
+
+/** The first page and the frame of the public website. */
+export interface HomeContent {
+  /** Show the name of the current term under the menu, e.g. "Spring 2027". */
+  showTerm: boolean;
+  news: NewsLine[];
+  links: MenuLink[];
+  pictureUrl?: string;
+  /** What the picture shows, for people who cannot see it. */
+  pictureAlt?: string;
+  /** Small print at the bottom of every page. */
+  footer?: string;
+  /** The page on giving to the school (#/donate). */
+  donate: { published: boolean; label: string; body: string; url?: string };
+}
+
+/**
+ * A line at the top of the registration list that ticks every offering of
+ * some kinds at once, e.g. "001 All evening lectures". It costs what the
+ * offerings cost together.
+ */
+export interface RegistrationPass {
+  id: ID;
+  number: string;
+  title: string;
+  /** Offering kind keys. */
+  kinds: string[];
+}
+
+/**
+ * Registering by finding yourself in the school's own list of people, for a
+ * school whose students all live in one community: name, or building and unit.
+ */
+export interface DirectoryRules {
+  enabled: boolean;
+  /** Someone who is not on the list may fill in the ordinary form. */
+  allowNew: boolean;
+  /** What the school calls the people on the list, e.g. "Resident". */
+  personLabel: string;
+  buildings: string[];
+  /** Ask for the last four digits of the phone on file before showing or adding registrations. */
+  phoneCheck: boolean;
+  /** How new student IDs look: literal text with {n} or {n:0000}; '' = numbers are typed by hand. */
+  studentNumberPattern: string;
+  /** Read by pressing "Instructions". Simple Markdown. */
+  instructions?: string;
+  passes: RegistrationPass[];
+  /** Heading and note above the offerings that meet more than once. */
+  classesHeading?: string;
+  classesNote?: string;
 }
 
 /** An office or committee of the school, for the list of who does what. */
@@ -255,11 +325,13 @@ export interface Settings extends BaseRecord {
   membership: MembershipRules;
   communications: CommunicationSettings;
   /**
-   * The next four are optional: absent on a school set up before they existed.
-   * Read them through src/core/site.ts, finance.ts and awards.ts, which fill in
-   * what is missing.
+   * The next six are optional: absent on a school set up before they existed.
+   * Read them through src/core/site.ts, directory.ts, finance.ts and awards.ts,
+   * which fill in what is missing.
    */
   sitePages?: SitePage[];
+  home?: HomeContent;
+  directory?: DirectoryRules;
   positions?: Position[];
   finance?: FinanceRules;
   awardsProgram?: AwardsProgram;
@@ -484,8 +556,16 @@ export interface ContactPrefs {
 export interface Person extends BaseRecord {
   firstName: string;
   lastName: string;
+  /** The school's own number for this person ("Student ID"). */
+  studentNumber?: string;
   email?: string;
   phone?: string;
+  cellPhone?: string;
+  /** Where they live inside the community, for a school whose students all live in one. */
+  building?: string;
+  unit?: string;
+  /** Asked to be left out of the online registration list: no visitor can find them or register them from it. */
+  unlisted?: boolean;
   street?: string;
   city?: string;
   state?: string;

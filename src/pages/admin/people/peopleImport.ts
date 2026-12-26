@@ -4,8 +4,9 @@
  * nothing.
  *
  * Identity rule (docs/ARCHITECTURE.md): a row is someone already here only
- * when samePerson() says so (same name AND the same email or phone). Anything
- * else becomes a new person. Rows that only look like someone (same name, or
+ * when samePerson() says so (same name AND the same email or phone), or when
+ * it has the same name and the same student ID. Anything else becomes a new
+ * person, but one student ID never ends up on two people. Rows that only look like someone (same name, or
  * same email/phone with another name) are added as new people and flagged for
  * the "Possible duplicates" review. Nothing is ever merged here.
  */
@@ -21,7 +22,7 @@ import type { DataStore } from '../../../core/store';
 import { isISODate, isRealDate, isValidEmail, normalizeName, splitName } from '../../../core/text';
 
 type Column =
-  | 'firstName' | 'lastName' | 'name' | 'email' | 'phone' | 'street' | 'city' | 'state' | 'zip' | 'birthDate'
+  | 'firstName' | 'lastName' | 'name' | 'studentNumber' | 'email' | 'phone' | 'cellPhone' | 'building' | 'unit' | 'street' | 'city' | 'state' | 'zip' | 'birthDate'
   | 'memberStatus' | 'memberSince' | 'emergencyContactName' | 'emergencyContactPhone' | 'accessibilityNeeds'
   | 'howHeard' | 'notes' | 'prefEmail' | 'prefSms' | 'prefMail';
 
@@ -30,8 +31,12 @@ const HEADERS: Record<Column, string[]> = {
   firstName: ['first name', 'firstname', 'first', 'given name'],
   lastName: ['last name', 'lastname', 'last', 'surname', 'family name'],
   name: ['name', 'full name', 'student name', 'student'],
+  studentNumber: ['student id', 'student number', 'student no', 'resident id', 'id number'],
   email: ['email', 'email address', 'e mail'],
-  phone: ['phone', 'phone number', 'telephone', 'cell', 'mobile'],
+  phone: ['phone', 'phone number', 'telephone', 'home phone'],
+  cellPhone: ['cell phone', 'cell', 'mobile', 'mobile phone', 'cell number', 'cell phone number'],
+  building: ['building', 'building name'],
+  unit: ['unit', 'unit number', 'apartment', 'apt', 'unit no'],
   street: ['street', 'address', 'street address', 'address 1', 'address1'],
   city: ['city', 'town'],
   state: ['state', 'province'],
@@ -185,8 +190,12 @@ export function planPeopleImport(csvText: string, existing: readonly Person[], c
     const pref = (c: Column, fallback: boolean) => parseYesNo(get(c)) ?? fallback;
     const record: NewRecord<Person> = {
       firstName, lastName,
+      studentNumber: get('studentNumber') || undefined,
       email: email || undefined,
       phone: get('phone') || undefined,
+      cellPhone: get('cellPhone') || undefined,
+      building: get('building') || undefined,
+      unit: get('unit') || undefined,
       street: get('street') || undefined,
       city: get('city') || undefined,
       state: get('state') || undefined,
@@ -205,8 +214,18 @@ export function planPeopleImport(csvText: string, existing: readonly Person[], c
     };
     for (const k of Object.keys(record) as (keyof typeof record)[]) if (record[k] === undefined) delete record[k];
 
-    // Someone already here: only samePerson counts.
-    const same = live.filter(p => samePerson(p, record));
+    const number = normalizeName(record.studentNumber ?? '');
+    const sameNumber = (p: Pick<Person, 'studentNumber'>) => !!number && normalizeName(p.studentNumber ?? '') === number;
+    const sameName = (p: Pick<Person, 'firstName' | 'lastName'>) => normalizeName(personName(p)) === normalizeName(personName(record));
+    const other = live.find(p => sameNumber(p) && !sameName(p));
+    if (other) {
+      problems.push({ line, message: `Skipped: the student ID ${record.studentNumber} belongs to ${personName(other)}. Correct the ID or the name in the file and import again.` });
+      return;
+    }
+
+    // Someone already here: the same name with the same email, phone or student ID.
+    const isSame = (p: Pick<Person, 'firstName' | 'lastName' | 'email' | 'phone' | 'cellPhone' | 'studentNumber'>) => samePerson(p, record) || (sameNumber(p) && sameName(p));
+    const same = live.filter(isSame);
     if (same.length > 1) {
       problems.push({
         line,
@@ -216,6 +235,10 @@ export function planPeopleImport(csvText: string, existing: readonly Person[], c
     }
     if (same.length === 1) {
       const person = same[0];
+      if (number && person.studentNumber?.trim() && !sameNumber(person)) {
+        problems.push({ line, message: `Skipped: ${personName(person)} has the student ID ${person.studentNumber} here and ${record.studentNumber} in the file. Find out which one is right first.` });
+        return;
+      }
       const earlier = matchedIds.get(person.id);
       if (earlier !== undefined) {
         problems.push({ line, message: `Skipped: the same person as line ${earlier} (${personName(record)}), already in the directory.` });
@@ -225,9 +248,14 @@ export function planPeopleImport(csvText: string, existing: readonly Person[], c
       matched.push({ line, person, fill: blanksFilled(person, record) });
       return;
     }
-    const inFile = toAdd.find(r => samePerson(r.record, record));
+    const inFile = toAdd.find(r => isSame(r.record));
     if (inFile) {
       problems.push({ line, message: `Skipped: the same person as line ${inFile.line} (${personName(record)}); added once.` });
+      return;
+    }
+    const numberInFile = toAdd.find(r => sameNumber(r.record));
+    if (numberInFile) {
+      problems.push({ line, message: `Skipped: line ${numberInFile.line} has the same student ID (${record.studentNumber}) for ${personName(numberInFile.record)}.` });
       return;
     }
     const looksLike = live.some(p => possibleDuplicate(p, record)) || toAdd.some(r => possibleDuplicate(r.record, record));
@@ -238,7 +266,7 @@ export function planPeopleImport(csvText: string, existing: readonly Person[], c
 }
 
 const FILLABLE: (keyof Person)[] = [
-  'email', 'phone', 'street', 'city', 'state', 'zip', 'birthDate', 'memberSince', 'emergencyContactName',
+  'studentNumber', 'email', 'phone', 'cellPhone', 'building', 'unit', 'street', 'city', 'state', 'zip', 'birthDate', 'memberSince', 'emergencyContactName',
   'emergencyContactPhone', 'accessibilityNeeds', 'howHeard', 'notes',
 ];
 

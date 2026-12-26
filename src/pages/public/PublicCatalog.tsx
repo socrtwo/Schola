@@ -9,6 +9,7 @@ import { ArrowLeft, CalendarDays, Check, Info, MapPin, Plus, Printer, Search, Sh
 import type { PublicOffering, PublicSchoolInfo } from '../../core/publicRegistration';
 import { describeSchedule, formatShortDate, sessionDates } from '../../core/schedule';
 import { Modal } from '../../ui';
+import { CheckInput } from '../shared/registration/fields';
 import { PaperSheet } from '../shared/registration/PaperSheet';
 import { availabilityOf, availabilityText, feeText, WEEKDAY_NAMES, weekdaysOf } from '../shared/registration/text';
 import { Loading, PublicLayout, Unavailable, useBasket, useFallbackOrg, usePublicCatalog } from './publicShared';
@@ -35,10 +36,11 @@ export default function PublicCatalog() {
 
 /** The mail-in form built from what the public may see. */
 function MailInForm({ info, offerings, onBack }: { info: PublicSchoolInfo; offerings: PublicOffering[]; onBack: () => void }) {
+  const [copy, setCopy] = useState(!!info.directory);
   const terms = [...new Set(offerings.map(o => o.termName).filter(Boolean))];
   const rows = offerings
     .filter(o => o.window.canRegister)
-    .map(o => ({ id: o.id, number: o.number, title: o.title, when: describeSchedule(o.schedule), feeCents: o.feeCents, memberFeeCents: o.memberFeeCents }));
+    .map(o => ({ id: o.id, number: o.number, title: o.title, kind: o.kind, when: describeSchedule(o.schedule), feeCents: o.feeCents, memberFeeCents: o.memberFeeCents }));
   return (
     <PublicLayout org={info.org} wide>
       <div className="flex flex-wrap gap-3 mb-4 print:hidden">
@@ -48,6 +50,9 @@ function MailInForm({ info, offerings, onBack }: { info: PublicSchoolInfo; offer
         <button type="button" className="btn-xl-primary" onClick={() => window.print()}>
           <Printer className="w-5 h-5" aria-hidden="true" />Print the form
         </button>
+      </div>
+      <div className="mb-3 print:hidden">
+        <CheckInput id="mail-in-copy" size="large" checked={copy} onChange={e => setCopy(e.target.checked)} label="Print it twice, so that I have a copy for my records" />
       </div>
       <p className="mb-4 text-lg print:hidden">
         To save the form as a PDF instead, choose Print and then pick “Save as PDF” as the printer.
@@ -60,6 +65,9 @@ function MailInForm({ info, offerings, onBack }: { info: PublicSchoolInfo; offer
         rules={info.registration}
         membership={info.membershipLabel ? { label: info.membershipLabel, feeCents: 0 } : null}
         policies={info.policies}
+        kinds={info.offeringKinds}
+        directory={info.directory}
+        keepCopy={copy}
       />
     </PublicLayout>
   );

@@ -30,6 +30,7 @@
 import type { SignedInUser } from './auth';
 import { recordAudit } from './audit';
 import { registrationWindow, type RegistrationWindow } from './deadlines';
+import { checkedPerson, directoryRules, findPeople, findProblems, heldPlaces, LOOKUP_OFF, toPublicDirectory } from './directory';
 import { DomainError, NotFoundError, StorageError, ValidationError } from './errors';
 import { confirmationCode as makeConfirmationCode, nowISO } from './ids';
 import { formatCents } from './money';
@@ -114,10 +115,12 @@ export function registrationFormFields(settings: Pick<Settings, 'customFields'>)
  * Returns field messages; empty when everything is acceptable.
  */
 export function validateRegistrationInput(
-  input: RegistrationInput, settings: Pick<Settings, 'registration' | 'customFields'>, opts: { staff: boolean; today: ISODate },
+  input: RegistrationInput, settings: Pick<Settings, 'registration' | 'customFields'>,
+  /** `known`: the person is in the school's list, so nothing about them is asked again. */
+  opts: { staff: boolean; known?: boolean; today: ISODate },
 ): Record<string, string> {
   const errors: Record<string, string> = {};
-  const staff = opts.staff;
+  const staff = opts.staff || !!opts.known;
   const t = (s: string | undefined) => (s ?? '').trim();
   if (!t(input.firstName)) errors.firstName = staff ? 'Enter the first name.' : 'Please enter your first name.';
   if (!t(input.lastName)) errors.lastName = staff ? 'Enter the last name.' : 'Please enter your last name.';
@@ -155,16 +158,16 @@ export function validateRegistrationInput(
   } else if (!staff && rules.requireBirthDate) {
     errors.birthDate = 'Please enter your date of birth.';
   }
-  if (!staff) {
+  if (!opts.staff) {
     for (const f of registrationFormFields(settings)) {
-      if (!f.required) continue;
+      if (!f.required || (opts.known && f.entity === 'person')) continue;
       const v = input.custom?.[f.key];
       const empty = v === undefined || v === null || (typeof v === 'string' && v.trim() === '');
       if (empty) errors[`custom.${f.key}`] = `Please answer “${f.label}”.`;
     }
   }
   if (!input.offeringIds || input.offeringIds.length === 0) {
-    errors.offeringIds = staff ? 'Choose at least one offering.' : 'Please choose at least one class or event.';
+    errors.offeringIds = opts.staff ? 'Choose at least one offering.' : 'Please choose at least one class or event.';
   }
   return errors;
 }
@@ -449,7 +452,9 @@ function differences(person: Person, input: RegistrationInput): string[] {
     if (g && normalizeName(g) !== normalizeName(onFile ?? '')) out.push(`${label}: ${g}`);
   };
   check('Email', input.email, person.email);
-  if (clean(input.phone) && phoneDigits(input.phone ?? '') !== phoneDigits(person.phone ?? '')) out.push(`Phone: ${clean(input.phone)}`);
+  if (clean(input.phone) && ![person.phone, person.cellPhone].some(p => phoneDigits(p ?? '') === phoneDigits(input.phone ?? ''))) out.push(`Phone: ${clean(input.phone)}`);
+  check('Building', input.building, person.building);
+  check('Unit', input.unit, person.unit);
   check('Street', input.street, person.street);
   check('City', input.city, person.city);
   check('State', input.state, person.state);
@@ -495,7 +500,8 @@ export async function submitRegistration(store: DataStore, input: RegistrationIn
   if (opts.source === 'online' && !settings.registration.publicFormEnabled) {
     throw new DomainError('online-off', 'Online registration is turned off. Please use a paper form or contact the office.');
   }
-  const fieldErrors = validateRegistrationInput(input, settings, { staff, today });
+  const known = input.person?.kind === 'existing';
+  const fieldErrors = validateRegistrationInput(input, settings, { staff, known, today });
   const payment = opts.payment ?? null;
   if (payment) {
     if (!Number.isSafeInteger(payment.amountCents) || payment.amountCents < 0) fieldErrors.payment = 'Enter the amount received as a positive number, such as 85.00.';
@@ -536,6 +542,8 @@ export async function submitRegistration(store: DataStore, input: RegistrationIn
         lastName: clean(input.lastName) ?? '',
         email: clean(input.email),
         phone: clean(input.phone),
+        building: clean(input.building),
+        unit: clean(input.unit),
         street: clean(input.street),
         city: clean(input.city),
         state: clean(input.state),
@@ -898,6 +906,8 @@ export function toPublicSchoolInfo(settings: Settings): PublicSchoolInfo {
     formFields: registrationFormFields(settings),
     policies: settings.policies.filter(p => p.includeInCatalog).sort((a, b) => a.order - b.order),
     membershipLabel: settings.membership.enabled ? settings.membership.label || 'Membership' : null,
+    currentTermId: settings.currentTermId ?? null,
+    directory: toPublicDirectory(settings),
   };
 }
 
@@ -908,6 +918,8 @@ function publicInput(input: PublicRegistrationInput): RegistrationInput {
     lastName: String(input.lastName ?? ''),
     email: input.email,
     phone: input.phone,
+    building: input.building,
+    unit: input.unit,
     street: input.street,
     city: input.city,
     state: input.state,
@@ -923,6 +935,19 @@ function publicInput(input: PublicRegistrationInput): RegistrationInput {
     custom: input.custom,
     howHeard: input.howHeard,
     person: { kind: 'match' },
+  };
+}
+
+/** For someone found in the list: who they are comes from their record, whatever else was sent. */
+function knownInput(input: PublicRegistrationInput, person: Person, settings: Settings): RegistrationInput {
+  const theirs = new Set(settings.customFields.filter(f => f.entity === 'person').map(f => f.key));
+  return {
+    firstName: person.firstName,
+    lastName: person.lastName,
+    offeringIds: Array.isArray(input.offeringIds) ? input.offeringIds.map(String) : [],
+    acceptWaitlist: input.acceptWaitlist === true,
+    custom: Object.fromEntries(Object.entries(input.custom ?? {}).filter(([k]) => !theirs.has(k))),
+    person: { kind: 'existing', personId: person.id },
   };
 }
 
@@ -971,8 +996,31 @@ export function createLocalPublicApi(store: DataStore, opts: { today?: () => ISO
       ]);
       return toPublicSite({ settings, terms, venues, videos, offerings, sessions, today: today() });
     },
+    async findPeople(query) {
+      const settings = await loadSettings();
+      const rules = directoryRules(settings);
+      if (!rules.enabled) throw new DomainError('lookup-off', LOOKUP_OFF);
+      const problems = findProblems(query);
+      if (Object.keys(problems).length > 0) throw new ValidationError(Object.values(problems)[0], problems);
+      return findPeople(query, await store.collection('people').list({ where: { mergedIntoId: null } }), rules);
+    },
+    async personPlaces(personId, phoneCheck) {
+      const settings = await loadSettings();
+      const person = checkedPerson(settings, await store.collection('people').get(personId), phoneCheck);
+      const [enrollments, offerings, terms] = await Promise.all([
+        store.collection('enrollments').list({ where: { personId } }),
+        store.collection('offerings').list({ where: { status: 'published' } }),
+        store.collection('terms').list(),
+      ]);
+      return { isMember: isMemberStatus(person.memberStatus), places: heldPlaces(personId, enrollments, offerings, terms) };
+    },
     async submit(input) {
-      const r = await submitRegistration(store, publicInput(input), { source: 'online', enteredBy: null, today: today() });
+      let given = publicInput(input);
+      if (input.personId !== undefined) {
+        const settings = await loadSettings();
+        given = knownInput(input, checkedPerson(settings, await store.collection('people').get(String(input.personId)), input.phoneCheck), settings);
+      }
+      const r = await submitRegistration(store, given, { source: 'online', enteredBy: null, today: today() });
       return {
         confirmationCode: r.confirmationCode,
         registrationId: r.registrationId,

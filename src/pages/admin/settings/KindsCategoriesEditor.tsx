@@ -78,6 +78,12 @@ export function KindsCategoriesEditor({ kinds, categories, onKinds, onCategories
                 checked={k.recurring}
                 onChange={e => setKind(i, { recurring: e.target.checked })}
               />
+              <CheckboxField
+                label="Show in color in the registration list"
+                help="So that, for example, performances stand out among the lectures."
+                checked={!!k.highlight}
+                onChange={e => setKind(i, { highlight: e.target.checked || undefined })}
+              />
             </li>
           ))}
         </ul>

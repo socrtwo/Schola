@@ -23,7 +23,7 @@ import { ConflictError, DomainError, NotFoundError, PermissionError } from './er
 import type {
   Attendance, BaseRecord, CollectionName, CustomValue, ID, NewRecord, Person, RecordPatch, RecordTypes,
 } from './model';
-import { personName, phoneKey, possibleDuplicate, samePerson } from './people';
+import { personName, phoneKeys, possibleDuplicate, samePerson } from './people';
 import type { Collection, DataStore } from './store';
 import { normalizeEmail, normalizeName } from './text';
 
@@ -175,8 +175,7 @@ export function duplicateCandidates(people: readonly Person[]): DuplicatePair[] 
     if (name) add(`n:${name}`, p);
     const email = normalizeEmail(p.email ?? '');
     if (email) add(`e:${email}`, p);
-    const phone = phoneKey(p.phone);
-    if (phone) add(`p:${phone}`, p);
+    for (const phone of new Set(phoneKeys(p))) add(`p:${phone}`, p);
   }
   const seen = new Set<string>();
   const out: DuplicatePair[] = [];
@@ -234,7 +233,7 @@ export async function markDifferentPeople(
 
 /** Person fields staff can choose between when merging. */
 export type MergeField =
-  | 'firstName' | 'lastName' | 'email' | 'phone' | 'street' | 'city' | 'state' | 'zip' | 'birthDate'
+  | 'firstName' | 'lastName' | 'studentNumber' | 'email' | 'phone' | 'cellPhone' | 'building' | 'unit' | 'street' | 'city' | 'state' | 'zip' | 'birthDate'
   | 'memberStatus' | 'memberSince' | 'emergencyContactName' | 'emergencyContactPhone'
   | 'accessibilityNeeds' | 'contactPrefs' | 'howHeard' | 'notes';
 
@@ -242,8 +241,12 @@ export type MergeField =
 export const MERGE_FIELDS: readonly { key: MergeField; label: string; contact?: boolean }[] = [
   { key: 'firstName', label: 'First name' },
   { key: 'lastName', label: 'Last name' },
+  { key: 'studentNumber', label: 'Student ID' },
   { key: 'email', label: 'Email', contact: true },
   { key: 'phone', label: 'Phone', contact: true },
+  { key: 'cellPhone', label: 'Cell phone', contact: true },
+  { key: 'building', label: 'Building', contact: true },
+  { key: 'unit', label: 'Unit', contact: true },
   { key: 'street', label: 'Street address', contact: true },
   { key: 'city', label: 'City', contact: true },
   { key: 'state', label: 'State', contact: true },
@@ -453,6 +456,8 @@ export async function mergePeople(store: DataStore, user: SignedInUser | null, i
     const notDup = [...new Set([...(keep.notDuplicateOfIds ?? []), ...(other.notDuplicateOfIds ?? [])])]
       .filter(id => id !== keepId && id !== otherId);
     patch.notDuplicateOfIds = notDup;
+    // Whoever asked not to be found on the website stays out of the list.
+    if (other.unlisted && !keep.unlisted) patch.unlisted = true;
     const kept = await ops.update('people', keepId, patch, keep.version);
     const merged = await ops.update('people', otherId, { mergedIntoId: keepId }, other.version);
     return { kept, merged, moved, cancelledEnrollments: cancelled };

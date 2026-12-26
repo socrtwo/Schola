@@ -106,6 +106,8 @@ function publicApi(answer: 'not-set-up' | 'ready' | 'offline'): PublicRegistrati
     listOfferings: async () => [],
     submit: async () => { throw new Error('not used'); },
     site: async () => EMPTY_SITE,
+    findPeople: async () => [],
+    personPlaces: async () => { throw new Error('not used'); },
   };
 }
 

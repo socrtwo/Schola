@@ -43,7 +43,7 @@ describe('the public website', () => {
     await open('/', seedFull);
     expect(await screen.findByRole('heading', { level: 1, name: 'Welcome to the school' }, WAIT)).toBeInTheDocument();
     const menu = screen.getByRole('navigation', { name: 'About the school' });
-    expect(within(menu).getAllByRole('link').map(a => a.textContent)).toEqual(['About us', 'Who we are', 'Directions', 'Recordings', 'Education Awards']);
+    expect(within(menu).getAllByRole('link').map(a => a.textContent)).toEqual(['Home', 'About us', 'Who we are', 'Directions', 'Recordings', 'Education Awards']);
     const notice = screen.getByRole('region', { name: 'Called off' });
     expect(notice).toHaveTextContent('104 · Harp. Snow');
     expect(document.body.textContent).not.toMatch(/staff only|Not ready|Draft/);

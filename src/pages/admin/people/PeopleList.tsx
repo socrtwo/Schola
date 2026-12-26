@@ -2,15 +2,16 @@
 import { useMemo, useState } from 'react';
 import { Download, Search, Upload, UserPlus, Users } from 'lucide-react';
 import { recordAudit } from '../../../core/audit';
-import { duplicateCandidates } from '../../../core/merge';
+import { directoryRules, nextStudentNumbers } from '../../../core/directory';
+import { duplicateCandidates, runAllOrNothing } from '../../../core/merge';
 import { useAuth, useCanSeeEmail, usePermission, useQuery, useSettings, useStore } from '../../../core/react';
 import { formatDate, formatPhone } from '../../../core/text';
-import { EmptyState, Notice, PageHeader, TextField, useToast } from '../../../ui';
+import { ConfirmDialog, EmptyState, Notice, PageHeader, TextField, useSave, useToast } from '../../../ui';
 import { datedFileName, downloadCsv } from './csv';
 import { peopleExportRows } from './exportPeople';
 import { ImportPeople } from './ImportPeople';
 import { PersonForm } from './PersonForm';
-import { MEMBER_STATUS_LABELS, byName, matchesPerson, plural } from './shared';
+import { MEMBER_STATUS_LABELS, byName, homeInside, livesInside, matchesPerson, plural } from './shared';
 
 const PAGE = 100;
 
@@ -38,10 +39,30 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
   const [shown, setShown] = useState(PAGE);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [numbering, setNumbering] = useState(false);
+  const save = useSave();
 
   const live = useMemo(() => people.data.filter(p => !p.mergedIntoId).sort(byName), [people.data]);
   const matches = useMemo(() => live.filter(p => matchesPerson(p, search, showContact, showEmail)), [live, search, showContact, showEmail]);
   const duplicateCount = useMemo(() => (canMerge ? duplicateCandidates(people.data).length : 0), [people.data, canMerge]);
+
+  const numbered = useMemo(() => live.some(p => p.studentNumber?.trim()), [live]);
+  const inside = showContact && livesInside(settings);
+  const pattern = directoryRules(settings).studentNumberPattern;
+  const unnumbered = useMemo(() => (pattern.trim() && canEdit ? live.filter(p => !p.studentNumber?.trim()) : []), [live, pattern, canEdit]);
+
+  /** Everyone without a student ID gets the next free one, in the order of their names: all of them or nobody. */
+  const giveNumbers = async () => {
+    const numbers = nextStudentNumbers(pattern, people.data, unnumbered.length);
+    if (numbers.length < unnumbered.length) { toast.error('There are not enough numbers for everybody with this pattern. Nothing was changed.'); return; }
+    const out = await save(async () => {
+      await runAllOrNothing(store, async ops => {
+        for (const [i, p] of unnumbered.entries()) await ops.update('people', p.id, { studentNumber: numbers[i] }, p.version);
+      });
+      await recordAudit(store, user, { action: 'update', collection: 'people', summary: `Gave student IDs to ${plural(numbers.length, 'person', 'people')} (${numbers[0]} to ${numbers[numbers.length - 1]}).` });
+    }, `Gave student IDs to ${plural(numbers.length, 'person', 'people')}.`);
+    if (out.ok) setNumbering(false);
+  };
 
   const exportCsv = async () => {
     const rows = peopleExportRows(live, settings?.customFields ?? [], showContact, showEmail);
@@ -93,14 +114,21 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
         </Notice>
       )}
 
+      {unnumbered.length > 0 && (
+        <Notice tone="info" title={`${plural(unnumbered.length, 'person has', 'people have')} no student ID`}
+          action={<button type="button" className="btn-secondary" onClick={() => setNumbering(true)}>Give them student IDs</button>}>
+          Schola can give each of them the next free one.
+        </Notice>
+      )}
+
       <div className="card space-y-4">
         <div className="relative max-w-xl">
           <TextField
             label="Search people"
             type="search"
             optional
-            help={showContact ? 'Type part of a name, an email address, or some digits of a phone number.'
-              : showEmail ? 'Type part of a name or an email address.' : 'Type part of a name.'}
+            help={showContact ? `Type part of a name, a student ID, an email address, ${inside ? 'a building and unit, ' : ''}or some digits of a phone number.`
+              : showEmail ? 'Type part of a name, a student ID or an email address.' : 'Type part of a name or a student ID.'}
             value={search}
             onChange={e => { setSearch(e.target.value); setShown(PAGE); }}
           />
@@ -126,6 +154,8 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
                 <th scope="col" className="table-header">Name</th>
+                {numbered && <th scope="col" className="table-header">Student ID</th>}
+                {inside && <th scope="col" className="table-header">Building, unit</th>}
                 {showEmail && <th scope="col" className="table-header">Email</th>}
                 {showContact && <th scope="col" className="table-header">Phone</th>}
                 <th scope="col" className="table-header">Membership</th>
@@ -140,8 +170,10 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
                       {p.lastName}, {p.firstName}<span className="sr-only">: open record</span>
                     </button>
                   </th>
-                  {showEmail && <td className="table-cell text-base break-all">{p.email}</td>}
-                  {showContact && <td className="table-cell text-base whitespace-nowrap">{p.phone ? formatPhone(p.phone) : ''}</td>}
+                  {numbered && <td className="table-cell text-base whitespace-nowrap">{p.studentNumber}</td>}
+                  {inside && <td className="table-cell text-base">{homeInside(p)}</td>}
+                  {showEmail && <td className="table-cell text-base break-words min-w-[12rem]">{p.email}</td>}
+                  {showContact && <td className="table-cell text-base whitespace-nowrap">{[p.phone, p.cellPhone].filter(Boolean).map((x, i) => <span key={i} className="block">{formatPhone(x!)}</span>)}</td>}
                   <td className="table-cell text-base">{MEMBER_STATUS_LABELS[p.memberStatus] ?? p.memberStatus}</td>
                   {!showContact && <td className="table-cell text-base">{formatDate(p.createdAt.slice(0, 10))}</td>}
                 </tr>
@@ -165,6 +197,11 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
           onSaved={p => { setAdding(false); onOpenPerson(p.id); }}
           onOpenPerson={id => { setAdding(false); onOpenPerson(id); }}
         />
+      )}
+      {numbering && (
+        <ConfirmDialog title={`Give student IDs to ${plural(unnumbered.length, 'person', 'people')}?`} confirmLabel="Give student IDs" onConfirm={giveNumbers} onCancel={() => setNumbering(false)}>
+          <p>In the order of their names, starting with {nextStudentNumbers(pattern, people.data, 1)[0] ?? 'the first free one'}. IDs that people have already do not change.</p>
+        </ConfirmDialog>
       )}
       {importing && (
         <ImportPeople

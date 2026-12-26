@@ -8,6 +8,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ClipboardList, Printer } from 'lucide-react';
 import { usePermission, useQuery, useSettings } from '../../core/react';
+import { toPublicDirectory } from '../../core/directory';
 import { compareOfferingNumbers, registrationFormFields } from '../../core/registration';
 import { registrationWindow } from '../../core/deadlines';
 import { describeSchedule } from '../../core/schedule';
@@ -26,6 +27,7 @@ export default function PaperForm() {
   const settings = settingsQ.data;
   const [termChoice, setTermChoice] = useState<string | null>(null);
   const [policyChoice, setPolicyChoice] = useState<Set<string> | null>(null);
+  const [copy, setCopy] = useState<boolean | null>(null);
   const today = localISODate();
 
   const currentTermId = settings?.currentTermId ?? null;
@@ -48,7 +50,7 @@ export default function PaperForm() {
       leftOff: published.length - listed.length,
       rows: listed
         .sort((a, b) => compareOfferingNumbers(a.number, b.number))
-        .map(o => ({ id: o.id, number: o.number, title: o.title, when: describeSchedule(o.schedule), feeCents: o.feeCents, memberFeeCents: o.memberFeeCents })),
+        .map(o => ({ id: o.id, number: o.number, title: o.title, kind: o.kind, when: describeSchedule(o.schedule), feeCents: o.feeCents, memberFeeCents: o.memberFeeCents })),
     };
   }, [offerings.data, settings, termId, term, today]);
 
@@ -70,6 +72,8 @@ export default function PaperForm() {
     setPolicyChoice(next);
   };
   const org = settings.org;
+  const directory = toPublicDirectory(settings);
+  const keepCopy = copy ?? !!directory;
   const missing = [
     !org.name?.trim() && 'the school’s name',
     !(org.street?.trim() || org.mailRegistrationsTo?.trim()) && 'a mailing address',
@@ -102,6 +106,7 @@ export default function PaperForm() {
           {sortedTerms.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
           <option value={NO_TERM}>Offerings not in a term</option>
         </SelectField>
+        <CheckboxField label="Print the form twice" help="The second one says “Copy for your records”." checked={keepCopy} onChange={e => setCopy(e.target.checked)} />
         {policies.length > 0 && (
           <fieldset className="space-y-2">
             <legend className="field-label">Policy pages to print after the form</legend>
@@ -139,6 +144,9 @@ export default function PaperForm() {
         rules={settings.registration}
         membership={settings.membership.enabled ? { label: settings.membership.label || 'Membership', feeCents: settings.membership.feeCents } : null}
         policies={policies.filter(p => chosenPolicies.has(p.id))}
+        kinds={settings.offeringKinds}
+        directory={directory}
+        keepCopy={keepCopy}
       />
     </div>
   );

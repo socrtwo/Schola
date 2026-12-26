@@ -1,6 +1,7 @@
 /** Helpers shared by the People, Payments, Batches and Expenses screens. */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { CustomFieldDef, MemberStatus, Person, Settings } from '../../../core/model';
+import { directoryRules } from '../../../core/directory';
 import { personName as corePersonName } from '../../../core/people';
 import { formatDate, formatPhone, normalizeName, phoneDigits } from '../../../core/text';
 
@@ -17,6 +18,15 @@ export function personName(p: Pick<Person, 'firstName' | 'lastName'> | null | un
   return corePersonName(p) || '(no name)';
 }
 
+/** Building and unit matter: the school has a list of buildings, or this person has one of them. */
+export const livesInside = (settings: Settings | null | undefined, p?: Pick<Person, 'building' | 'unit'> | null): boolean => {
+  const d = directoryRules(settings);
+  return d.enabled || d.buildings.length > 0 || !!(p && homeInside(p));
+};
+
+/** "Oak House 111": where someone lives inside the community. */
+export const homeInside = (p: Pick<Person, 'building' | 'unit'>): string => [p.building, p.unit].map(x => x?.trim()).filter(Boolean).join(' ');
+
 /**
  * A second detail beside a name, so two people who share a name can be told
  * apart. Contact details and the birth date only when the viewer may see them;
@@ -24,23 +34,26 @@ export function personName(p: Pick<Person, 'firstName' | 'lastName'> | null | un
  */
 export function personDetail(p: Person, showContact: boolean, showEmail = showContact): string {
   if (showContact || showEmail) {
-    const parts = (showContact ? [p.email, p.phone ? formatPhone(p.phone) : '', p.city] : [p.email]).filter(Boolean);
+    const phone = p.phone || p.cellPhone;
+    const parts = [p.studentNumber, ...(showContact ? [homeInside(p), p.email, phone ? formatPhone(phone) : '', p.city] : [p.email])].filter(Boolean);
     if (parts.length > 0) return parts.join(' · ');
   }
   if (showContact && p.birthDate) return `born ${formatDate(p.birthDate)}`;
+  if (p.studentNumber) return `student ID ${p.studentNumber}`;
   return `added ${formatDate(p.createdAt.slice(0, 10))}`;
 }
 
 /**
- * True when every word typed is found in the person's name, or (for viewers
- * who may see contact details) their email or phone digits. `withEmail` is for
+ * True when every word typed is found in the person's name or student ID, or
+ * (for viewers who may see contact details) their email, building and unit, or
+ * the digits of a phone number. `withEmail` is for
  * viewers who may see email addresses but not phone numbers.
  */
 export function matchesPerson(p: Person, query: string, withContact: boolean, withEmail = withContact): boolean {
   const words = normalizeName(query).split(' ').filter(Boolean);
   if (words.length === 0) return true;
-  const text = normalizeName([p.firstName, p.lastName, withContact || withEmail ? p.email ?? '' : ''].join(' '));
-  const digits = withContact ? phoneDigits(p.phone ?? '') : '';
+  const text = normalizeName([p.firstName, p.lastName, p.studentNumber ?? '', withContact || withEmail ? p.email ?? '' : '', withContact ? homeInside(p) : ''].join(' '));
+  const digits = withContact ? `${phoneDigits(p.phone ?? '')} ${phoneDigits(p.cellPhone ?? '')}` : '';
   return words.every(word => {
     if (text.includes(word)) return true;
     const typed = word.replace(/\D/g, '');

@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { RefreshCw, Save, Wand2 } from 'lucide-react';
 import { recordAudit } from '../../core/audit';
+import { directoryRules, validateDirectory } from '../../core/directory';
 import type { Settings as SettingsRecord } from '../../core/model';
 import { SETTINGS_ID } from '../../core/model';
 import { useAuth, usePermission, useQuery, useSettings, useStore } from '../../core/react';
@@ -22,6 +23,7 @@ import { TERM_SYSTEMS, termSystemLabel } from '../../core/termTemplates';
 import { ConfirmDialog, Notice, PageHeader, SelectField, TabPanel, Tabs, useToast, type TabDef } from '../../ui';
 import { clearWizardProgress } from '../setup/wizardDraft';
 import { CustomFieldsEditor } from './settings/CustomFieldsEditor';
+import { DirectoryFields } from './settings/DirectoryFields';
 import { ErrorSummary, RadioGroup } from './settings/fields';
 import { KindsCategoriesEditor } from './settings/KindsCategoriesEditor';
 import { OrgProfileFields } from './settings/OrgProfileFields';
@@ -30,12 +32,13 @@ import { PoliciesEditor } from './settings/PoliciesEditor';
 import { RegistrationRulesFields } from './settings/RegistrationRulesFields';
 import { useSaveWithConflict } from './settings/saving';
 
-type TabId = 'profile' | 'terms' | 'registration' | 'kinds' | 'fields' | 'policies' | 'membership' | 'communications' | 'setup';
+type TabId = 'profile' | 'terms' | 'registration' | 'directory' | 'kinds' | 'fields' | 'policies' | 'membership' | 'communications' | 'setup';
 
 const TABS: TabDef<TabId>[] = [
   { id: 'profile', label: 'School profile' },
   { id: 'terms', label: 'Terms' },
   { id: 'registration', label: 'Registration' },
+  { id: 'directory', label: 'Registration list' },
   { id: 'kinds', label: 'Kinds & subjects' },
   { id: 'fields', label: 'Extra fields' },
   { id: 'policies', label: 'Policy pages' },
@@ -52,6 +55,7 @@ const SECTIONS = [
   { key: 'termSystem', tab: 'terms', label: 'term system' },
   { key: 'currentTermId', tab: 'terms', label: 'current term' },
   { key: 'registration', tab: 'registration', label: 'registration rules' },
+  { key: 'directory', tab: 'directory', label: 'registration list' },
   { key: 'offeringKinds', tab: 'kinds', label: 'kinds of offering' },
   { key: 'categories', tab: 'kinds', label: 'subjects' },
   { key: 'membership', tab: 'membership', label: 'membership' },
@@ -72,6 +76,7 @@ function validateAll(d: SettingsRecord): FieldErrors {
   const add = (section: string, e: FieldErrors) => { for (const [k, v] of Object.entries(e)) out[`${section}.${k}`] = v; };
   add('org', validateOrg(d.org));
   add('registration', validateRegistrationRules(d.registration, d.termSystem));
+  if (d.directory) add('directory', validateDirectory(d.directory, d.offeringKinds));
   add('kinds', validateOfferingKinds(d.offeringKinds));
   add('categories', validateCategories(d.categories));
   add('membership', validateMembership(d.membership));
@@ -80,7 +85,7 @@ function validateAll(d: SettingsRecord): FieldErrors {
 }
 
 const TAB_OF_SECTION: Record<string, TabId> = {
-  org: 'profile', registration: 'registration', kinds: 'kinds', categories: 'kinds', membership: 'membership', communications: 'communications',
+  org: 'profile', registration: 'registration', directory: 'directory', kinds: 'kinds', categories: 'kinds', membership: 'membership', communications: 'communications',
 };
 
 function sub(errors: FieldErrors, section: string): FieldErrors {
@@ -277,6 +282,9 @@ function SettingsEditor({ latest }: { latest: SettingsRecord }) {
         {panel('registration', (
           <RegistrationRulesFields value={draft.registration} onChange={r => set('registration', r)} termSystem={draft.termSystem}
             errors={sub(errors, 'registration')} />
+        ))}
+        {panel('directory', (
+          <DirectoryFields value={directoryRules(draft)} onChange={d => set('directory', d)} kinds={draft.offeringKinds} errors={sub(errors, 'directory')} />
         ))}
         {panel('kinds', (
           <KindsCategoriesEditor

@@ -7,7 +7,7 @@
  *    applies the registration rules (docs/ARCHITECTURE.md).
  */
 import type {
-  Cents, CustomFieldDef, CustomValues, ID, ISODate, OfferingKind, OrgProfile, PolicyPage,
+  Cents, CustomFieldDef, CustomValues, DirectoryRules, ID, ISODate, OfferingKind, OrgProfile, PolicyPage,
   RegistrationRules, Schedule,
 } from './model';
 import type { WindowStatus } from './deadlines';
@@ -42,6 +42,9 @@ export interface PublicOffering {
   featured?: boolean;
 }
 
+/** Registering by finding yourself in the school's list (DirectoryRules without what only staff need). */
+export type PublicDirectory = Omit<DirectoryRules, 'enabled' | 'studentNumberPattern'>;
+
 export interface PublicSchoolInfo {
   org: OrgProfile;
   offeringKinds: OfferingKind[];
@@ -50,6 +53,53 @@ export interface PublicSchoolInfo {
   formFields: CustomFieldDef[];
   policies: PolicyPage[];
   membershipLabel: string | null;
+  currentTermId: ID | null;
+  /** null = everyone fills in the ordinary form. */
+  directory: PublicDirectory | null;
+}
+
+/** First and last name, or building and unit (or all four). */
+export interface FindPersonQuery {
+  firstName?: string;
+  lastName?: string;
+  building?: string;
+  unit?: string;
+}
+
+/**
+ * Someone found in the school's list, as far as anybody may see it: enough to
+ * recognise yourself, not enough to learn somebody else's address or number.
+ */
+export interface FoundPerson {
+  personId: ID;
+  name: string;
+  studentNumber: string | null;
+  /** Partly hidden, e.g. "p•••@e•••.org". */
+  email: string | null;
+  /** Partly hidden, e.g. "•••-•••-••42". */
+  phone: string | null;
+  cellPhone: string | null;
+  building: string | null;
+  /** Partly hidden, except to someone who searched by it. */
+  unit: string | null;
+}
+
+/** A place this person already has, in a term that is not archived. */
+export interface HeldPlace {
+  offeringId: ID;
+  number: string;
+  title: string;
+  termId: ID | null;
+  schedule: Schedule;
+  status: 'enrolled' | 'waitlisted';
+  /** Place in the queue, when waitlisted. */
+  position: number | null;
+}
+
+export interface PersonPlaces {
+  /** Pays the members' price. */
+  isMember: boolean;
+  places: HeldPlace[];
 }
 
 export interface PublicRegistrationInput {
@@ -57,6 +107,9 @@ export interface PublicRegistrationInput {
   lastName: string;
   email?: string;
   phone?: string;
+  /** Where they live inside the community, for a school that has a list of buildings. */
+  building?: string;
+  unit?: string;
   street?: string;
   city?: string;
   state?: string;
@@ -72,6 +125,10 @@ export interface PublicRegistrationInput {
   acceptWaitlist: boolean;
   custom?: CustomValues;
   howHeard?: string;
+  /** Someone found with findPeople(): their details come from the school's list and nothing else above is used. */
+  personId?: ID;
+  /** Last four digits of their phone, when the school asks for them. */
+  phoneCheck?: string;
 }
 
 export type OfferingOutcome =
@@ -93,6 +150,10 @@ export interface PublicRegistrationApi {
   listOfferings(): Promise<PublicOffering[]>;
   /** The website's own pages, places, recordings and classes called off. */
   site(): Promise<PublicSite>;
+  /** Throws ValidationError (nothing to search for) or DomainError ('lookup-off', 'too-many'). */
+  findPeople(query: FindPersonQuery): Promise<FoundPerson[]>;
+  /** Throws DomainError ('lookup-off', 'too-many', 'person-not-found', 'phone-check'). */
+  personPlaces(personId: ID, phoneCheck?: string): Promise<PersonPlaces>;
   /** Throws ValidationError (field messages) or DomainError (e.g. nothing could be enrolled). */
   submit(input: PublicRegistrationInput): Promise<PublicRegistrationResult>;
 }

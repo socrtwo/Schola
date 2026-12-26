@@ -17,12 +17,14 @@ interface Props {
   formFields: readonly CustomFieldDef[];
   /** e.g. "Membership"; null when the school has no membership. */
   membershipLabel: string | null;
+  /** Ask for the building and unit: a school whose students live in one community. [] = the building is typed. */
+  buildings?: readonly string[] | null;
   size?: FieldSize;
   /** Staff wording ("the person") instead of "you". */
   staff?: boolean;
 }
 
-export function DetailsFields({ idPrefix, value, onChange, errors, rules, formFields, membershipLabel, size = 'normal', staff = false }: Props) {
+export function DetailsFields({ idPrefix, value, onChange, errors, rules, formFields, membershipLabel, buildings = null, size = 'normal', staff = false }: Props) {
   const set = <K extends keyof DetailsDraft>(key: K, v: DetailsDraft[K]) => onChange({ ...value, [key]: v });
   const setCustom = (key: string, v: string) => onChange({ ...value, custom: { ...value.custom, [key]: v } });
   const id = (key: string) => detailsFieldId(idPrefix, key);
@@ -56,6 +58,21 @@ export function DetailsFields({ idPrefix, value, onChange, errors, rules, formFi
             error={err('phone')} help="With the area code, for example 555-555-0123." />
         </div>
       </section>
+
+      {buildings && (
+        <section aria-labelledby={`${idPrefix}-home-h`} className={big ? 'space-y-5' : 'space-y-4'}>
+          <h2 id={`${idPrefix}-home-h`} className={section}>Building and unit</h2>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {buildings.length > 0 ? (
+              <SelectInput id={id('building')} label="Building" size={size} optional value={value.building} onChange={e => set('building', e.target.value)}>
+                <option value="">Choose…</option>
+                {buildings.map(b => <option key={b} value={b}>{b}</option>)}
+              </SelectInput>
+            ) : <TextInput id={id('building')} label="Building" size={size} optional autoComplete="off" value={value.building} onChange={e => set('building', e.target.value)} />}
+            <TextInput id={id('unit')} label="Unit" size={size} optional autoComplete="off" value={value.unit} onChange={e => set('unit', e.target.value)} />
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby={`${idPrefix}-address-h`} className={big ? 'space-y-5' : 'space-y-4'}>
         <h2 id={`${idPrefix}-address-h`} className={section}>Mailing address</h2>
@@ -120,7 +137,8 @@ export function DetailsFields({ idPrefix, value, onChange, errors, rules, formFi
   );
 }
 
-function CustomField({ def, idPrefix, value, onChange, error, size, staff }: {
+/** One of the school's own questions. */
+export function CustomField({ def, idPrefix, value, onChange, error, size, staff }: {
   def: CustomFieldDef; idPrefix: string; value: string; onChange: (v: string) => void; error: string | null; size: FieldSize; staff: boolean;
 }) {
   const fid = detailsFieldId(idPrefix, `custom.${def.key}`);

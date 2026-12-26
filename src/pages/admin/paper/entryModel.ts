@@ -4,19 +4,19 @@
  * offering numbers into offerings.
  */
 import type { ID, Offering, Person } from '../../../core/model';
-import { personName, phoneKey, possibleDuplicate, samePerson } from '../../../core/people';
+import { personName, phoneKey, possibleDuplicate, samePerson, sharePhone } from '../../../core/people';
 import { compareOfferingNumbers } from '../../../core/registration';
 import { normalizeEmail, phoneDigits } from '../../../core/text';
 
-/** People whose name, email or phone contain every typed word (best matches first). */
+/** People whose name, student ID, email, phone, or building and unit contain every typed word (best matches first). */
 export function searchPeople(people: readonly Person[], text: string, limit = 8): Person[] {
   const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return [];
   const hits = people.filter(p => {
     if (p.mergedIntoId) return false;
-    const digits = phoneDigits(p.phone ?? '');
-    const hay = `${personName(p)} ${p.email ?? ''}`.toLowerCase();
-    return words.every(w => hay.includes(w) || (/\d/.test(w) && phoneDigits(w).length >= 3 && digits.includes(phoneDigits(w))));
+    const digits = `${phoneDigits(p.phone ?? '')} ${phoneDigits(p.cellPhone ?? '')}`;
+    const hay = [personName(p), p.studentNumber, p.email, p.building, p.unit].filter(Boolean).join(' ').toLowerCase();
+    return words.every(w => hay.includes(w) || (/^[\d().+-]+$/.test(w) && phoneDigits(w).length >= 3 && digits.includes(phoneDigits(w))));
   });
   return hits
     .sort((a, b) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName))
@@ -36,7 +36,7 @@ type Typed = Pick<Person, 'firstName' | 'lastName' | 'email' | 'phone'>;
 function why(p: Person, typed: Typed): string {
   const sameName = personName(p).toLowerCase() === personName(typed).toLowerCase();
   const email = !!typed.email && normalizeEmail(p.email ?? '') === normalizeEmail(typed.email);
-  const phone = !!phoneKey(typed.phone) && phoneKey(p.phone) === phoneKey(typed.phone);
+  const phone = sharePhone(p, typed);
   const parts: string[] = [];
   parts.push(sameName ? 'same name' : 'different name');
   if (email) parts.push('same email');
@@ -68,19 +68,27 @@ export interface ParsedNumbers {
   problems: string[];
 }
 
+/** A line at the top of the form that stands for several offerings ("001"), and the ones it adds for this person. */
+export interface NumberedPass { number: string; title: string; offerings: readonly Offering[] }
+
 /**
- * "101, 105 230" → the offerings with those numbers. Within one term when
+ * "101, 105 230" → the offerings with those numbers, and "001" → all the
+ * offerings that line of the form stands for. Within one term when
  * `termId` is given; across all terms otherwise (a number used in two terms
  * is then reported as ambiguous). Archived offerings are left out.
  */
-export function parseOfferingNumbers(text: string, offerings: readonly Offering[], termId: ID | null): ParsedNumbers {
+export function parseOfferingNumbers(text: string, offerings: readonly Offering[], termId: ID | null, passes: readonly NumberedPass[] = []): ParsedNumbers {
   const tokens = [...new Set(text.split(/[\s,;]+/).map(t => t.trim()).filter(Boolean))];
   const pool = offerings.filter(o => o.status !== 'archived' && (termId === null || o.termId === termId));
   const found: Offering[] = [];
   const problems: string[] = [];
   for (const t of tokens) {
     const matches = pool.filter(o => o.number.trim().toLowerCase() === t.toLowerCase());
-    if (matches.length === 0) problems.push(`There is no offering numbered ${t}${termId ? ' in this term' : ''}.`);
+    const pass = matches.length === 0 ? passes.find(p => p.number.trim().toLowerCase() === t.toLowerCase()) : undefined;
+    if (pass) {
+      if (pass.offerings.length === 0) problems.push(`${pass.number} · ${pass.title}: there is nothing left to add for this person.`);
+      for (const o of pass.offerings) if (!found.includes(o)) found.push(o);
+    } else if (matches.length === 0) problems.push(`There is no offering numbered ${t}${termId ? ' in this term' : ''}.`);
     else if (matches.length > 1) problems.push(`More than one offering is numbered ${t}. Choose the term first.`);
     else if (!found.includes(matches[0])) found.push(matches[0]);
   }
