@@ -21,5 +21,16 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // `short:` is a phone held sideways: plenty of width, very little height. Not under
+    // `screens`, because a raw query there switches off the `max-sm:` family.
+    ({ addVariant }) => addVariant('short', '@media (max-height: 480px)'),
+    // `narrow:` and `wide:` are for tables with many columns, which need more room than
+    // a tablet has, and more still with the two largest text sizes.
+    ({ addVariant }) => {
+      const big = '.schola-text-larger, .schola-text-largest';
+      addVariant('narrow', ['@media (max-width: 1023.98px)', `@media (max-width: 1279.98px) { html:is(${big}) & }`]);
+      addVariant('wide', ['@media (min-width: 1280px)', `@media (min-width: 1024px) { html:not(${big}) & }`]);
+    },
+  ],
 };

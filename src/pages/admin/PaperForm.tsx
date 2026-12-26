@@ -121,7 +121,7 @@ export default function PaperForm() {
         {missing.length > 0 && (
           <Notice tone="warning" title="Some school details are not set, so they are left off the form">
             Missing: {missing.join(', ')}.{' '}
-            {canManageSettings ? <Link to="/admin/settings" className="font-semibold underline">Add them in Settings</Link> : 'Ask an administrator to add them in Settings.'}
+            {canManageSettings ? <Link to="/admin/settings" className="inline-flex items-center min-h-[44px] font-semibold underline">Add them in Settings</Link> : 'Ask an administrator to add them in Settings.'}
           </Notice>
         )}
         {leftOff > 0 && (

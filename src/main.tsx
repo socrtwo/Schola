@@ -8,6 +8,7 @@ import { Startup } from './app/Startup';
 import { SchoolProvider } from './core/react';
 import { captureAuthLink } from './storage/supabase/authLink';
 import { ToastProvider } from './ui';
+import '@fontsource-variable/inter';
 import './index.css';
 
 // Links from Supabase emails (invitations, password resets) are read before the router sees the address.

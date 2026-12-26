@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { ClipboardList } from 'lucide-react';
 import { useQuery } from '../../../core/react';
-import { EmptyState } from '../../../ui';
+import { EmptyState, TableBox } from '../../../ui';
 import { LoadError, TD, TD_NUM, TH, TH_NUM } from '../reports/shared';
 import { PURPOSE_WORDS, STATUS_WORDS } from './logMessage';
 
@@ -33,7 +33,7 @@ export function MessageHistory() {
         <h2 id="history-heading" className="text-xl font-semibold text-gray-900">Messages recorded</h2>
         <p className="text-base text-gray-800 mt-1">Newest first. “Recorded” is when someone noted it here.</p>
       </div>
-      <div className="overflow-x-auto">
+      <TableBox>
         <table className="w-full">
           <caption className="sr-only">Messages recorded, newest first</caption>
           <thead className="bg-gray-50">
@@ -64,7 +64,7 @@ export function MessageHistory() {
             ))}
           </tbody>
         </table>
-      </div>
+      </TableBox>
     </section>
   );
 }

@@ -87,7 +87,7 @@ export default function CallOff() {
               {upcoming.map(s => (
                 <tr key={s.id}>
                   <td className={`${TD} whitespace-nowrap`}>{formatShortDate(s.date)}</td>
-                  <td className={TD}>{titleOf(s.offeringId)}</td>
+                  <td data-main className={TD}>{titleOf(s.offeringId)}</td>
                   <td className={TD}>{s.calledOffReason || 'None given'}</td>
                   <td className={TD}><button type="button" className="btn-secondary" onClick={() => setBackOn(s)}>It takes place after all<span className="sr-only">: {titleOf(s.offeringId)}, {formatShortDate(s.date)}</span></button></td>
                 </tr>

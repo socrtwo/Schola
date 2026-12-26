@@ -130,7 +130,7 @@ export function CheckInput({ id, label, help, size = 'normal', ...input }: Check
     <div className="flex items-start gap-3">
       <input {...input} id={id} type="checkbox" className={`checkbox ${size === 'large' ? 'h-7 w-7' : ''} mt-1`} aria-describedby={help ? `${id}-help` : undefined} />
       <div className="min-w-0">
-        <label htmlFor={id} className={`${size === 'large' ? 'text-lg' : 'text-base'} text-gray-900 cursor-pointer inline-block min-h-[32px]`}>{label}</label>
+        <label htmlFor={id} className={`${size === 'large' ? 'text-lg' : 'text-base'} text-gray-900 cursor-pointer inline-block py-2 -my-2 min-h-[2.75rem]`}>{label}</label>
         {help && <p id={`${id}-help`} className={size === 'large' ? 'text-base text-gray-700' : 'field-help mb-0'}>{help}</p>}
       </div>
     </div>
@@ -216,7 +216,7 @@ export function ErrorSummary({ title, problems, size = 'normal' }: {
           <li key={p.id + p.message}>
             <button
               type="button"
-              className="text-left align-top underline underline-offset-2 font-semibold text-red-900 min-h-[32px]"
+              className="text-left align-top underline underline-offset-2 font-semibold text-red-900 min-h-[44px]"
               onClick={() => focusField(p.id)}
             >
               {p.message}

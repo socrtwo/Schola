@@ -11,7 +11,7 @@ import { formatCents } from '../../core/money';
 import { compareOfferingNumbers } from '../../core/offeringGrid';
 import { useAuth, usePermission, useQuery, useSettings, useStore } from '../../core/react';
 import { normalizeName } from '../../core/text';
-import { ConfirmDialog, EmptyState, Notice, PageHeader, SelectField, useSave } from '../../ui';
+import { ConfirmDialog, EmptyState, Notice, PageHeader, SelectField, TableBox, useSave } from '../../ui';
 import { deleteOffering, offeringLabel } from './offerings/actions';
 import { CatalogTextForm } from './offerings/CatalogTextForm';
 import { CopyDialog } from './offerings/CopyDialog';
@@ -139,7 +139,7 @@ export default function Offerings() {
       )}
       {scoped && user?.presenterId && <Notice>You are seeing only the offerings you present.</Notice>}
 
-      <div className="card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 print:hidden" role="search" aria-label="Find offerings">
+      <div className="card grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-4 print:hidden" role="search" aria-label="Find offerings">
         <SelectField label="Term" value={termValue} onChange={e => setTermChoice(e.target.value)}>
           {terms.map(t => <option key={t.id} value={t.id}>{t.name}{t.id === settings?.currentTermId ? ' (current)' : ''}</option>)}
           <option value={TERM_ALL}>All terms</option>
@@ -185,15 +185,15 @@ export default function Offerings() {
           <p className="text-base text-gray-800" aria-live="polite">
             {shown.length} offering{shown.length === 1 ? '' : 's'}{termName ? ` in ${termName}` : ''}, by number.
           </p>
-          <div className="card p-0 overflow-x-auto">
+          <TableBox className="card p-0">
             <table className="min-w-full text-base">
               <caption className="sr-only">Offerings{termName ? ` in ${termName}` : ''}</caption>
               <thead className="bg-gray-50 border-b border-gray-200">
                 <tr>
                   {['Number', 'Title', 'Kind', 'Dates', 'Presenters', 'Enrolled', 'Fee', 'Status'].map(h => (
-                    <th key={h} scope="col" className="text-left text-base font-semibold text-gray-800 px-4 py-3">{h}</th>
+                    <th key={h} scope="col" className="text-left text-base font-semibold text-gray-800 px-2.5 py-3">{h}</th>
                   ))}
-                  <th scope="col" className="px-4 py-3"><span className="sr-only">Actions</span></th>
+                  <th scope="col" className="px-2.5 py-3"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-200">
@@ -202,20 +202,20 @@ export default function Offerings() {
                   const full = o.capacity !== null && n >= o.capacity;
                   return (
                     <tr key={o.id} className="align-top">
-                      <td className="px-4 py-3 font-semibold tabular-nums whitespace-nowrap">{o.number || '—'}</td>
-                      <td className="px-4 py-3 min-w-[14rem]">
+                      <td className="px-2.5 py-3 font-semibold tabular-nums whitespace-nowrap">{o.number || '—'}</td>
+                      <td data-main className="px-2.5 py-3 min-w-[10rem]">
                         <span className="font-semibold text-gray-900">{o.title}</span>
                         {o.category && <span className="block text-base text-gray-700">{o.category}</span>}
                       </td>
-                      <td className="px-4 py-3">{kindLabel(o.kind, settings?.offeringKinds)}</td>
-                      <td className="px-4 py-3 whitespace-nowrap">{datesText(o)}</td>
-                      <td className="px-4 py-3">{o.presenterIds.map(id => presenterById.get(id)?.name).filter(Boolean).join(', ') || '—'}</td>
-                      <td className="px-4 py-3 tabular-nums whitespace-nowrap">
+                      <td className="px-2.5 py-3">{kindLabel(o.kind, settings?.offeringKinds)}</td>
+                      <td className="px-2.5 py-3 min-w-[7.5rem]">{datesText(o)}</td>
+                      <td className="px-2.5 py-3">{o.presenterIds.map(id => presenterById.get(id)?.name).filter(Boolean).join(', ') || '—'}</td>
+                      <td className="px-2.5 py-3 tabular-nums whitespace-nowrap">
                         {enrolledKnown ? (o.capacity === null ? `${n} (no limit)` : `${n} of ${o.capacity}`) : '—'}
                         {enrolledKnown && full && <span className="block text-base font-semibold text-amber-900">Full</span>}
                       </td>
-                      <td className="px-4 py-3 tabular-nums whitespace-nowrap">{o.feeCents === 0 ? 'Free' : formatCents(o.feeCents)}</td>
-                      <td className="px-4 py-3"><span className={`badge text-base ${STATUS_BADGE[o.status]}`}>{STATUS_SHORT[o.status]}</span></td>
+                      <td className="px-2.5 py-3 tabular-nums whitespace-nowrap">{o.feeCents === 0 ? 'Free' : formatCents(o.feeCents)}</td>
+                      <td className="px-2.5 py-3"><span className={`badge text-base ${STATUS_BADGE[o.status]}`}>{STATUS_SHORT[o.status]}</span></td>
                       <td className="px-2 py-1">
                         <div className="flex flex-wrap gap-1 justify-end">
                           {canEdit ? (
@@ -250,7 +250,7 @@ export default function Offerings() {
                 })}
               </tbody>
             </table>
-          </div>
+          </TableBox>
         </>
       )}
 

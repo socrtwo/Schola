@@ -53,7 +53,7 @@ function DateList({ label, help, dates, onChange, error, addLabel }: {
     <div>
       <div className="flex flex-wrap items-end gap-3">
         <TextField
-          className="min-w-[12rem]"
+          className="min-w-[min(100%,12rem)]"
           label={label}
           help={help}
           optional

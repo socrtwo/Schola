@@ -64,7 +64,7 @@ export default function Records() {
                 <tr key={d.id}>
                   <td className={`${TD} whitespace-nowrap`}>{d.date ? formatDate(d.date) : ''}</td>
                   <td className={TD}>{KINDS[d.kind] ?? d.kind}{d.status === 'draft' && <span className="block text-amber-900 font-semibold">Draft</span>}</td>
-                  <td className={`${TD} font-semibold`}>{d.title}</td>
+                  <td data-main className={`${TD} font-semibold`}>{d.title}</td>
                   <td className={TD}>
                     <div className="flex flex-wrap gap-2 justify-end">
                       <button type="button" className="btn-secondary" onClick={() => setReading(d)}>Read<span className="sr-only"> {d.title}</span></button>

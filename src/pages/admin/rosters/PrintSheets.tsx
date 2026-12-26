@@ -189,7 +189,7 @@ export function PrintSheets(props: Props) {
           )}
           <form className="flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); addColumn(); }} noValidate>
             <TextField label="New column heading" optional value={newColumn} onChange={e => { setNewColumn(e.target.value); setColumnError(null); }}
-              error={columnError} className="min-w-[16rem]" autoComplete="off" />
+              error={columnError} className="min-w-[min(100%,16rem)]" autoComplete="off" />
             <button type="submit" className="btn-secondary mb-0.5"><Plus className="w-5 h-5" aria-hidden="true" />Add column</button>
           </form>
         </div>

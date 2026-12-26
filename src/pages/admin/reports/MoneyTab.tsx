@@ -55,7 +55,7 @@ export function MoneyTab({ data, termKey, termLabel, canExport, canSeeNames }: {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="stat-grid">
         <Stat label="Received for this term" value={formatCents(received)} icon={<Banknote className="w-6 h-6" />} hint={`${slice.payments.length} ${slice.payments.length === 1 ? 'payment' : 'payments'}, refunds taken off`} />
         <Stat label="Still owed to the school" value={formatCents(owesTotal)} icon={<Wallet className="w-6 h-6" />} hint={`By ${people(owes.length)}`} />
         <Stat label="Owed back to people (credits)" value={formatCents(creditTotal)} icon={<HandCoins className="w-6 h-6" />} hint={`To ${people(credits.length)}`} />

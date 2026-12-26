@@ -68,7 +68,7 @@ export default function RoomSetups() {
                 <tr key={`${u.offering.id}|${u.date}`}>
                   <td className={TD}><strong className="block whitespace-nowrap">{formatShortDate(u.date)}</strong>{time(u)}</td>
                   <td className={TD}>{u.venueName}</td>
-                  <td className={TD}>{offeringLabel(u.offering)}</td>
+                  <td data-main className={TD}>{offeringLabel(u.offering)}</td>
                   <td className={`${TD} min-w-[10rem] ${u.setup ? '' : 'text-amber-900 font-semibold'}`}>{describeSetup(u.setup) || 'Nothing written yet'}</td>
                   <td className={TD}>
                     {u.calledOff ? <strong>Called off</strong> : u.setup && SETUP_STATUS_LABELS[u.setup.status]}

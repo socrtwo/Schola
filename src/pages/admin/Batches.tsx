@@ -9,7 +9,7 @@ import { batchTotals, undepositedPayments } from '../../core/ledger';
 import { formatCents } from '../../core/money';
 import { useAction, useAuth, useQuery, useStore } from '../../core/react';
 import { formatDate, localISODate } from '../../core/text';
-import { EmptyState, Modal, Notice, PageHeader, Stat, TextAreaField, TextField, useToast } from '../../ui';
+import { EmptyState, Modal, Notice, PageHeader, Stat, TableBox, TextAreaField, TextField, useToast } from '../../ui';
 import { BatchDetail } from './batches/BatchDetail';
 import { createBatch } from './batches/batchActions';
 import { batchClosed } from './payments/paymentText';
@@ -43,7 +43,7 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
           </button>
         }
       />
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="stat-grid">
         <Stat label="Checks and cash waiting" value={formatCents(waiting.reduce((s, p) => s + p.amountCents, 0))} hint={plural(waiting.length, 'payment')} />
         <Stat label="Open batches" value={rows.filter(r => !batchClosed(r.b)).length} />
         <Stat label="Closed batches" value={rows.filter(r => batchClosed(r.b)).length} />
@@ -54,7 +54,7 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
           Start a batch, then add the checks and cash waiting to be deposited.
         </EmptyState>
       ) : (
-        <div className="card p-0 overflow-x-auto">
+        <TableBox className="card p-0">
           <table className="w-full min-w-[40rem]">
             <caption className="sr-only">Deposit batches</caption>
             <thead className="bg-gray-50 border-b border-gray-200">
@@ -80,7 +80,7 @@ function BatchList({ onOpen }: { onOpen: (id: string) => void }) {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableBox>
       )}
       {creating && <NewBatch onClose={() => setCreating(false)} onCreated={id => { setCreating(false); onOpen(id); }} />}
     </div>

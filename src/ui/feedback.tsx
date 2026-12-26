@@ -58,7 +58,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      <div className="fixed z-[70] bottom-4 inset-x-4 sm:inset-x-auto sm:right-4 sm:w-[26rem] flex flex-col gap-2 print:hidden">
+      <div className="fixed z-[70] bottom-[calc(1rem+var(--sab))] inset-x-4 sm:inset-x-auto sm:right-4 sm:w-[26rem] flex flex-col gap-2 print:hidden">
         {/* Two live regions: polite for confirmations, assertive for failures. */}
         <div role="status" aria-live="polite" className="flex flex-col gap-2">
           {toasts.filter(t => t.kind !== 'error').map(t => {
@@ -67,7 +67,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <div key={t.id} className={`${style[t.kind]} rounded-xl shadow-lg px-4 py-3 flex items-start gap-3 text-base`}>
                 <I className="w-5 h-5 mt-0.5 shrink-0" aria-hidden="true" />
                 <p className="flex-1">{t.text}</p>
-                <button type="button" onClick={() => dismiss(t.id)} className="p-1 -m-1 rounded hover:bg-white/20" aria-label="Dismiss message">
+                <button type="button" onClick={() => dismiss(t.id)} className="shrink-0 min-h-[44px] min-w-[44px] -my-2.5 -mr-3 flex items-center justify-center rounded hover:bg-white/20" aria-label="Dismiss message">
                   <X className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
@@ -79,7 +79,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div key={t.id} className={`${style.error} rounded-xl shadow-lg px-4 py-3 flex items-start gap-3 text-base`}>
               <AlertTriangle className="w-5 h-5 mt-0.5 shrink-0" aria-hidden="true" />
               <p className="flex-1"><span className="font-semibold">Not saved. </span>{t.text}</p>
-              <button type="button" onClick={() => dismiss(t.id)} className="p-1 -m-1 rounded hover:bg-white/20" aria-label="Dismiss message">
+              <button type="button" onClick={() => dismiss(t.id)} className="shrink-0 min-h-[44px] min-w-[44px] -my-2.5 -mr-3 flex items-center justify-center rounded hover:bg-white/20" aria-label="Dismiss message">
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>

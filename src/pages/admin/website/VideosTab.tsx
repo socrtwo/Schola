@@ -36,7 +36,7 @@ export function VideosTab() {
               {list.map(v => (
                 <tr key={v.id}>
                   <td className={`${TD} whitespace-nowrap`}>{v.recordedOn ? formatDate(v.recordedOn) : ''}</td>
-                  <td className={TD}><span className="font-semibold">{v.title}</span>{v.presenterName && <span className="block">{v.presenterName}</span>}</td>
+                  <td data-main className={TD}><span className="font-semibold">{v.title}</span>{v.presenterName && <span className="block">{v.presenterName}</span>}</td>
                   <td className={TD}>{v.published ? 'Yes' : v.permissionOnFile ? 'No' : 'No: the presenter has not agreed yet'}</td>
                   <td className={TD}>
                     <div className="flex flex-wrap gap-2 justify-end">

@@ -71,7 +71,7 @@ export function BudgetTab({ rules, payments, expenses }: { rules: FinanceRules; 
                   const over = dir === 'expense' && r.differenceCents > 0;
                   return (
                     <tr key={r.line.id}>
-                      <td className={TD}>{fundName(r.line.fund)}</td><td className={TD}>{kindLabel(r.line)}</td>
+                      <td className={TD}>{fundName(r.line.fund)}</td><td data-main className={TD}>{kindLabel(r.line)}</td>
                       <td className={TD_NUM}>{formatCents(r.line.amountCents)}</td><td className={TD_NUM}>{formatCents(r.actualCents)}</td>
                       <td className={`${TD_NUM} ${over ? 'text-red-800 font-bold' : ''}`}>{formatCents(r.differenceCents)}{over && <span className="block text-sm">Over budget: tell the council</span>}</td>
                       {canEdit && (

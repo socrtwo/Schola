@@ -9,7 +9,7 @@ import { DomainError } from '../../core/errors';
 import type { Host, Venue } from '../../core/model';
 import { useAuth, usePermission, useQuery, useStore } from '../../core/react';
 import { formatPhone } from '../../core/text';
-import { CheckboxField, ConfirmDialog, EmptyState, Notice, PageHeader, TabPanel, Tabs, useSave, type TabDef } from '../../ui';
+import { CheckboxField, ConfirmDialog, EmptyState, Notice, PageHeader, TableBox, TabPanel, Tabs, useSave, type TabDef } from '../../ui';
 import { HostForm, VenueForm } from './hosts/forms';
 
 type Tab = 'hosts' | 'venues';
@@ -96,7 +96,7 @@ export default function HostsVenues() {
               For example a library, a museum, or a member who hosts a trip.
             </EmptyState>
           ) : (
-            <div className="card p-0 overflow-x-auto">
+            <TableBox className="card p-0">
               <table className="min-w-full text-base">
                 <caption className="sr-only">Hosts</caption>
                 <thead className="bg-gray-50 border-b border-gray-200">
@@ -124,7 +124,7 @@ export default function HostsVenues() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </TableBox>
           )
         ) : (
           venuesQ.error ? <Notice tone="danger" title="The venues could not be loaded.">{venuesQ.error}</Notice>
@@ -135,7 +135,7 @@ export default function HostsVenues() {
               Add each room you use; Schola then warns you when two offerings are booked into the same room at the same time.
             </EmptyState>
           ) : (
-            <div className="card p-0 overflow-x-auto">
+            <TableBox className="card p-0">
               <table className="min-w-full text-base">
                 <caption className="sr-only">Venues</caption>
                 <thead className="bg-gray-50 border-b border-gray-200">
@@ -165,7 +165,7 @@ export default function HostsVenues() {
                   })}
                 </tbody>
               </table>
-            </div>
+            </TableBox>
           )
         )}
       </TabPanel>

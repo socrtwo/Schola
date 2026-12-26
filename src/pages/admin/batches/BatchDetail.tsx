@@ -9,7 +9,7 @@ import type { Payment } from '../../../core/model';
 import { formatCents, parseMoney } from '../../../core/money';
 import { useAction, useAuth, useQuery, useRecord, useSettings, useStore } from '../../../core/react';
 import { formatDate, isISODate, localISODate } from '../../../core/text';
-import { CheckboxField, ConfirmDialog, EmptyState, MoneyField, Notice, TextAreaField, TextField, useSave, useToast } from '../../../ui';
+import { CheckboxField, ConfirmDialog, EmptyState, MoneyField, Notice, TableBox, TextAreaField, TextField, useSave, useToast } from '../../../ui';
 import { formatDateTime, personName, plural } from '../people/shared';
 import { KIND_LABELS, batchClosed, tenderLabel } from '../payments/paymentText';
 import { addToBatch, closeBatch, differenceWords, removeFromBatch } from './batchActions';
@@ -100,7 +100,7 @@ export function BatchDetail({ batchId, onBack }: { batchId: string; onBack: () =
         {inBatch.length === 0 ? (
           <p className="mt-4 text-base">There is nothing in this batch yet.</p>
         ) : (
-          <div className="overflow-x-auto mt-4">
+          <TableBox className="mt-4">
             <table className="w-full min-w-[40rem] print:min-w-0">
               <caption className="sr-only">Checks and cash in {batch.label}</caption>
               <thead className="border-b-2 border-black">
@@ -140,7 +140,7 @@ export function BatchDetail({ batchId, onBack }: { batchId: string; onBack: () =
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableBox>
         )}
 
         <dl className="mt-4 border-t-2 border-black pt-3 grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-base max-w-md ml-auto">

@@ -11,7 +11,7 @@ import type { Payment, PaymentMethod } from '../../core/model';
 import { formatCents } from '../../core/money';
 import { usePermission, useQuery } from '../../core/react';
 import { formatDate, normalizeName } from '../../core/text';
-import { CheckboxField, EmptyState, Notice, PageHeader, SelectField, Stat, TextField, useToast } from '../../ui';
+import { CheckboxField, EmptyState, Notice, PageHeader, SelectField, Stat, TableBox, TextField, useToast } from '../../ui';
 import { CorrectDialog } from './payments/CorrectDialog';
 import { PaymentForm, type PaymentPrefill } from './payments/PaymentForm';
 import { KIND_LABELS, METHOD_LABELS, batchClosed, receiptNumber, tenderLabel } from './payments/paymentText';
@@ -130,7 +130,7 @@ function PaymentList({ onReceipt }: { onReceipt: (id: string) => void }) {
         </div>
       </section>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-live="polite">
+      <div className="stat-grid" aria-live="polite">
         <Stat label="Total shown" value={formatCents(totals.totalCents)} hint={plural(totals.count, 'entry', 'entries')} />
         <Stat label="Checks" value={formatCents(totals.byMethod.check.cents)} hint={plural(totals.byMethod.check.count, 'entry', 'entries')} />
         <Stat label="Cash" value={formatCents(totals.byMethod.cash.cents)} hint={plural(totals.byMethod.cash.count, 'entry', 'entries')} />
@@ -143,7 +143,7 @@ function PaymentList({ onReceipt }: { onReceipt: (id: string) => void }) {
           {payments.data.length === 0 ? 'Payments appear here as they are recorded.' : 'Try fewer filters.'}
         </EmptyState>
       ) : (
-        <div className="card p-0 overflow-x-auto">
+        <TableBox className="card p-0">
           <table className="w-full min-w-[48rem]">
             <caption className="sr-only">Payments</caption>
             <thead className="bg-gray-50 border-b border-gray-200">
@@ -208,7 +208,7 @@ function PaymentList({ onReceipt }: { onReceipt: (id: string) => void }) {
               <button type="button" className="btn-secondary" onClick={() => setShown(n => n + PAGE)}>Show more</button>
             </div>
           )}
-        </div>
+        </TableBox>
       )}
 
       {form && (

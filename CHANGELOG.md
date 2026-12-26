@@ -51,7 +51,13 @@ browser can be imported from *Data & storage* or the setup wizard.
 - Reports show no money figures, instead of zeros, to roles that the server does not show single payments.
 - Offerings grid: once a presenter fee is recorded under Expenses for an offering, it replaces the planned fee in *Presenter's remuneration* and *Profit or loss*, so the pay is counted once. Figures that need records the person may not see (expenses, or meetings and attendance) are left blank instead of being worked out without them.
 - The setup wizard no longer says demonstration records can be cleared from *Data & storage*; it explains how to take them out by restoring a backup made before adding them.
-- On phones, the Offerings, Payments, Registrations and Expenses screens no longer slide sideways into empty space; only the table scrolls.
+- Phones and tablets get their own layout by themselves, on the website and on the staff screens; nobody has to ask the browser for the "desktop site".
+  - A table that does not fit is shown as one card per row, with the column headings beside the values and the buttons underneath, instead of having to be slid sideways. The month calendar becomes a list of the days with something on them. Printing still gives the table.
+  - The staff menu opens from a *Menu* button up to a tablet's width (1,023 pixels), so that a tablet and a phone held sideways have the whole width for the page.
+  - The registration list no longer squeezes the titles into a two-letter column on tablets.
+  - With the *Largest* text the Offerings, registration and setup pages no longer run past the edge of a phone.
+  - The website brings its own typeface (Inter) again, so that every device shows the same letters; since the rebuild each device had used its own.
+  - Forms that open over the page always show their title and Close button, also while the browser's address bar is showing; buttons, tick boxes and their labels are at least 44 pixels high.
 - The Offerings screen shows “—” instead of a count of 0 under *Enrolled* to roles that may not see registrations or class lists.
 - Birth dates, accessibility needs and notes are shown and exported only to staff who may see contact details, on a single device as well as online.
 - Toolchain: Electron 45, electron-builder 26, Vite 7, React Router 7, Vitest 5.

@@ -61,18 +61,22 @@ export function Modal({ title, onClose, children, footer, size = 'md', dismissib
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className={`bg-white w-full ${width} max-h-[92vh] flex flex-col rounded-t-2xl sm:rounded-2xl shadow-2xl outline-none`}
+        className={`bg-white w-full ${width} max-h-[min(92vh,100%)] flex flex-col rounded-t-2xl sm:rounded-2xl shadow-2xl outline-none`}
       >
-        <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-3 border-b border-gray-200">
+        <div className="flex items-start justify-between gap-4 px-4 sm:px-6 pt-5 pb-3 short:pt-3 short:pb-2 border-b border-gray-200">
           <h2 id={titleId} className="text-xl font-bold text-gray-900">{title}</h2>
           {dismissible && (
-            <button type="button" onClick={onClose} className="p-2 -m-2 rounded-lg text-gray-600 hover:bg-gray-100" aria-label="Close">
+            <button type="button" onClick={onClose} className="shrink-0 min-h-[44px] min-w-[44px] -m-2 flex items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100" aria-label="Close">
               <X className="w-6 h-6" aria-hidden="true" />
             </button>
           )}
         </div>
-        <div className="px-6 py-4 overflow-y-auto">{children}</div>
-        {footer && <div className="px-6 py-4 border-t border-gray-200 flex flex-wrap justify-end gap-3">{footer}</div>}
+        <div className="px-4 sm:px-6 py-4 overflow-y-auto">{children}</div>
+        {footer && (
+          <div className="px-4 sm:px-6 pt-4 pb-[calc(1rem+var(--sab))] sm:pb-4 short:pt-2 short:pb-2 border-t border-gray-200 flex flex-wrap justify-end gap-3">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );

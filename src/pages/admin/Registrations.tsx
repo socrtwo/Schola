@@ -12,7 +12,7 @@ import { formatCents } from '../../core/money';
 import { personName } from '../../core/people';
 import { usePermission, useQuery, useSettings } from '../../core/react';
 import { formatDate, phoneDigits } from '../../core/text';
-import { EmptyState, Notice, PageHeader } from '../../ui';
+import { EmptyState, Notice, PageHeader, TableBox } from '../../ui';
 import { RegistrationDetail } from './registrations/RegistrationDetail';
 import { placesSummary, SOURCE_LABEL, STATUS_LABEL, STATUS_TONE } from './registrations/labels';
 
@@ -138,7 +138,7 @@ export default function Registrations() {
             : 'Try another term, source or status, or clear the search.'}
         </EmptyState>
       ) : (
-        <div className="card p-0 overflow-x-auto">
+        <TableBox className="card p-0">
           <table className="w-full">
             <caption className="text-left text-base text-gray-700 px-4 pt-3">{shown.length} {shown.length === 1 ? 'registration' : 'registrations'}</caption>
             <thead>
@@ -160,7 +160,7 @@ export default function Registrations() {
                   <tr key={r.id} className="border-b border-gray-100 hover:bg-gray-50">
                     <td className="table-cell text-base whitespace-nowrap">{formatDate(r.submittedAt.slice(0, 10))}</td>
                     <td className="table-cell text-base font-mono">{r.confirmationCode}</td>
-                    <td className="table-cell text-base">{p ? personName(p) : 'Unknown person'}</td>
+                    <td data-main className="table-cell text-base">{p ? personName(p) : 'Unknown person'}</td>
                     <td className="table-cell text-base">{SOURCE_LABEL[r.source]}</td>
                     <td className="table-cell text-base"><span className={`badge ${STATUS_TONE[r.status]}`}>{STATUS_LABEL[r.status]}</span></td>
                     <td className="table-cell text-base">{placesSummary(enrollments.data.filter(e => e.registrationId === r.id))}</td>
@@ -175,7 +175,7 @@ export default function Registrations() {
               })}
             </tbody>
           </table>
-        </div>
+        </TableBox>
       )}
     </div>
   );

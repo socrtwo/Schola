@@ -11,7 +11,7 @@ import type { Presenter } from '../../core/model';
 import { formatCents } from '../../core/money';
 import { useAuth, usePermission, useQuery, useSettings, useStore } from '../../core/react';
 import { formatPhone, normalizeName } from '../../core/text';
-import { CheckboxField, ConfirmDialog, EmptyState, Notice, PageHeader, useSave } from '../../ui';
+import { CheckboxField, ConfirmDialog, EmptyState, Notice, PageHeader, TableBox, useSave } from '../../ui';
 import { PresenterForm } from './presenters/PresenterForm';
 
 export default function Presenters() {
@@ -96,7 +96,7 @@ export default function Presenters() {
           {!search && 'Add the people who present your offerings. You can then choose them on each offering.'}
         </EmptyState>
       ) : (
-        <div className="card p-0 overflow-x-auto">
+        <TableBox className="card p-0">
           <table className="min-w-full text-base">
             <caption className="sr-only">Presenters</caption>
             <thead className="bg-gray-50 border-b border-gray-200">
@@ -132,7 +132,7 @@ export default function Presenters() {
               ))}
             </tbody>
           </table>
-        </div>
+        </TableBox>
       )}
 
       {editing && (

@@ -125,7 +125,7 @@ export function ReportTab({ rules, payments, expenses, orgName }: {
                   <tr className="font-semibold bg-gray-50"><td className={TD}>Total out</td><td className="hidden sm:table-cell" /><td className={TD_NUM}>{formatCents(-f.expenseCents)}</td></tr>
                   {f.transfersCents !== 0 && <tr><td className={TD}>Moved from and to other funds</td><td className="hidden sm:table-cell" /><td className={TD_NUM}>{formatCents(f.transfersCents)}</td></tr>}
                   <tr className="font-bold"><td className={TD}>Difference</td><td className="hidden sm:table-cell" /><td className={TD_NUM}>{formatCents(f.netCents)}</td></tr>
-                  <tr className="font-bold"><td className={TD}>In the fund at the end</td><td className="hidden sm:table-cell" /><td className={TD_NUM}>{f.balanceCents === null ? <span className="font-normal">No opening balance entered</span> : formatCents(f.balanceCents)}</td></tr>
+                  <tr className="font-bold"><td className={TD}>In the fund at the end</td><td className="hidden sm:table-cell" /><td className={TD_NUM}>{f.balanceCents === null ? <span className="font-normal whitespace-normal">No opening balance entered</span> : formatCents(f.balanceCents)}</td></tr>
                 </tbody>
               </table>
             </TableCard>

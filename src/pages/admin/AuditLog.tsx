@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, History } from 'lucide-react';
 import { recordAudit } from '../../core/audit';
 import { useAuth, usePermission, useQuery, useStore } from '../../core/react';
-import { EmptyState, Notice, PageHeader, SelectField, TextField, useToast } from '../../ui';
+import { EmptyState, Notice, PageHeader, SelectField, TableBox, TextField, useToast } from '../../ui';
 import { downloadTextFile } from '../../ui/download';
 import {
   ACTION_LABELS, NO_FILTERS, auditCollections, auditCsv, auditFileName, auditPeople, collectionLabel, filterAudit,
@@ -102,7 +102,7 @@ export default function AuditLog() {
           <h2 id="audit-results" className="text-base font-semibold text-gray-800" aria-live="polite">
             Showing {shown.first}–{shown.last} of {shown.total} {shown.total === 1 ? 'entry' : 'entries'}
           </h2>
-          <div className="card p-0 overflow-x-auto">
+          <TableBox className="card p-0">
             <table className="min-w-full text-left">
               <caption className="sr-only">Audit trail entries, newest first</caption>
               <thead className="bg-gray-50">
@@ -127,7 +127,7 @@ export default function AuditLog() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </TableBox>
           {shown.pages > 1 && (
             <nav aria-label="Pages of the audit trail" className="flex flex-wrap items-center gap-3">
               <button type="button" className="btn-secondary" disabled={shown.page <= 1} onClick={() => setPage(shown.page - 1)}>

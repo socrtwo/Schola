@@ -43,7 +43,7 @@ export function StepIndicator({ index, steps }: { index: number; steps: readonly
 
 export function StepCard({ title, subtitle, children, headingRef }: { title: string; subtitle?: ReactNode; children: ReactNode; headingRef: RefObject<HTMLHeadingElement> }) {
   return (
-    <section className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-8 space-y-6">
+    <section className="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-8 space-y-6">
       <div>
         <h1 ref={headingRef} tabIndex={-1} aria-describedby="reg-progress" className="text-3xl sm:text-4xl font-extrabold text-gray-900 outline-none">{title}</h1>
         {subtitle && <p className="mt-2 text-lg text-gray-800">{subtitle}</p>}

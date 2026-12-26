@@ -111,7 +111,8 @@ export function CheckboxField({ label, help, ...input }: CheckProps) {
     <div className="flex items-start gap-3">
       <input {...input} id={id} type="checkbox" className="checkbox mt-0.5" aria-describedby={help ? `${id}-help` : undefined} />
       <div>
-        <label htmlFor={id} className="text-base text-gray-900 cursor-pointer">{label}</label>
+        {/* Padded, so that a finger has 44px to aim at without spreading the lines apart. */}
+        <label htmlFor={id} className="block py-2.5 -my-2.5 text-base text-gray-900 cursor-pointer">{label}</label>
         {help && <p id={`${id}-help`} className="field-help mb-0">{help}</p>}
       </div>
     </div>

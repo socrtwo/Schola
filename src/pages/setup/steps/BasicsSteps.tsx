@@ -34,14 +34,14 @@ export function StartStep({ ctx, onWizard, onManual, busy, manualNote }: Pick<St
       <div className="grid gap-4">
         <button type="button" className="btn-xl-primary justify-start text-left py-4 h-auto" onClick={onWizard} disabled={busy}>
           <ListChecks className="w-7 h-7 shrink-0" aria-hidden="true" />
-          <span>
+          <span className="min-w-0">
             <span className="block">Guide me step by step</span>
             <span className="block text-base font-normal">Recommended. About ten short steps. You can go back at any time.</span>
           </span>
         </button>
         <button type="button" className="btn-xl-secondary justify-start text-left py-4 h-auto" onClick={onManual} disabled={busy}>
           <Wrench className="w-7 h-7 shrink-0" aria-hidden="true" />
-          <span>
+          <span className="min-w-0">
             <span className="block">I will set it up myself</span>
             <span className="block text-base font-normal">
               {busy ? 'Saving…' : 'Schola saves its standard settings and opens the Settings page.'}
@@ -88,7 +88,7 @@ export function StorageStep({ draft, update, errors, ctx }: StepProps) {
       <>
         Records are kept in your own Supabase project on the internet. Several staff can work at once, and the public can
         register online from home. You need a Supabase project first:{' '}
-        <a href={SUPABASE_GUIDE_URL} target="_blank" rel="noreferrer" className="underline text-blue-800 inline-flex items-center gap-1">
+        <a href={SUPABASE_GUIDE_URL} target="_blank" rel="noreferrer" className="underline text-blue-800 inline-flex items-center gap-1 min-h-[44px]">
           how to set up Supabase for Schola<ExternalLink className="w-4 h-4" aria-hidden="true" />{' '}<span className="sr-only">(opens in a new window)</span>
         </a>
       </>

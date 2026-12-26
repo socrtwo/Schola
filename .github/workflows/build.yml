@@ -58,6 +58,10 @@ jobs:
       - name: Build
         run: npm run build:web
 
+      # Every page at the sizes of phones and tablets, in the Chrome that comes with the runner.
+      - name: Check that every page fits phones and tablets
+        run: npm run check:screens
+
       - name: Package PWA install bundles (Web / ChromeOS / iOS)
         run: |
           mkdir -p bundles

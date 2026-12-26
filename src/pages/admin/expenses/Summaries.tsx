@@ -4,7 +4,7 @@ import { offeringFinances, presenterYearTotals, reportingThresholdCents, yearOf 
 import type { Enrollment, Expense, Offering, Payment, Presenter, Term } from '../../../core/model';
 import { formatCents } from '../../../core/money';
 import { localISODate } from '../../../core/text';
-import { EmptyState, Notice, SelectField } from '../../../ui';
+import { EmptyState, Notice, SelectField, TableBox } from '../../../ui';
 
 export function OfferingSummary({ offerings, enrollments, payments, expenses, terms, defaultTermId }: {
   offerings: readonly Offering[]; enrollments: readonly Enrollment[]; payments: readonly Payment[];
@@ -36,7 +36,7 @@ export function OfferingSummary({ offerings, enrollments, payments, expenses, te
       {rows.length === 0 ? (
         <EmptyState title="No offerings">There are no offerings for this term.</EmptyState>
       ) : (
-        <div className="card p-0 overflow-x-auto">
+        <TableBox className="card p-0">
           <table className="w-full min-w-[44rem]">
             <caption className="sr-only">Income and expenses by offering</caption>
             <thead className="bg-gray-50 border-b border-gray-200">
@@ -72,7 +72,7 @@ export function OfferingSummary({ offerings, enrollments, payments, expenses, te
               </tr>
             </tfoot>
           </table>
-        </div>
+        </TableBox>
       )}
     </div>
   );
@@ -104,7 +104,7 @@ export function PresenterTotals({ expenses, presenters }: { expenses: readonly E
       {rows.length === 0 ? (
         <EmptyState title={`No presenter payments in ${year}`}>Presenter fees with a paid date in {year} appear here.</EmptyState>
       ) : (
-        <div className="card p-0 overflow-x-auto">
+        <TableBox className="card p-0">
           <table className="w-full min-w-[40rem]">
             <caption className="sr-only">Presenter payments in {year}</caption>
             <thead className="bg-gray-50 border-b border-gray-200">
@@ -132,7 +132,7 @@ export function PresenterTotals({ expenses, presenters }: { expenses: readonly E
               ))}
             </tbody>
           </table>
-        </div>
+        </TableBox>
       )}
       <p className="text-base text-gray-700">“W-9 on file” is kept on each presenter's record (Presenters screen).</p>
     </div>

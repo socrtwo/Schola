@@ -1,6 +1,7 @@
 import { PERMISSIONS } from '../../../core/roles';
 import { ROLE_INFO, ROLES } from '../../../core/roles';
 import { PERMISSION_LABELS } from './permissionLabels';
+import { TableBox } from '../../../ui';
 
 /** "What each role can do", generated from the permission table in src/core/roles.ts. */
 export function RoleTable() {
@@ -10,7 +11,7 @@ export function RoleTable() {
       <p className="text-base text-gray-700">
         A person can have several roles; they can then do everything any of their roles allows.
       </p>
-      <div className="overflow-x-auto card p-0">
+      <TableBox className="card p-0">
         <table className="min-w-full text-left">
           <caption className="sr-only">Roles, what each is for, and what it allows</caption>
           <thead className="bg-gray-50">
@@ -50,7 +51,7 @@ export function RoleTable() {
             })}
           </tbody>
         </table>
-      </div>
+      </TableBox>
     </section>
   );
 }
