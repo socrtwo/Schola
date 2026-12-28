@@ -1,11 +1,13 @@
 /** Choosing which characters of the offering numbers change for another term, on a sample number. */
 import { useId } from 'react';
 import type { Offering, Term } from '../../../core/model';
-import { charactersAt, runsOf, sampleNumber, suggestPlaces, termTexts, type NumberChange, type Run } from '../../../core/renumber';
+import { charactersAt, proposeText, runsOf, suggestPlaces, type NumberChange, type Run } from '../../../core/renumber';
 import { SelectField, TextField } from '../../../ui';
 
 /** What is on the screen. Whoever uses it turns it into a NumberChange with changeOf(). */
 export interface Places {
+  /** The number the places are shown on. */
+  sample: string;
   side: NumberChange['side'];
   marked: readonly number[];
   /** What was typed for a run; until then a proposal stands there. */
@@ -16,23 +18,20 @@ export interface Places {
 }
 
 export function suggestedPlaces(offerings: readonly Offering[], from: Term, to: Term): Places {
-  const { side, places } = suggestPlaces(offerings.map(o => o.number), from, to);
-  return { side, marked: places, typed: {}, before: null, after: null };
+  const { side, places, sample } = suggestPlaces(offerings.map(o => o.number), from, to);
+  return { sample, side, marked: places, typed: {}, before: null, after: null };
 }
 
 const keyOf = (r: Run) => `${r.at}+${r.length}`;
 
-/** What a run becomes: what was typed, else the new term's code, year or number for the old one's, else what is there. */
-function textOf(run: Run, places: Places, sample: string, from: Term, to: Term): string {
-  const now = charactersAt(sample, run, places.side);
-  return places.typed[keyOf(run)] ?? termTexts(from, to).find(t => t.was === now)?.is ?? now;
-}
+/** What a run becomes: what was typed, else the new term's code, season, year or number in place of the old one's. */
+const textOf = (run: Run, places: Places, from: Term, to: Term): string =>
+  places.typed[keyOf(run)] ?? proposeText(places.sample, run, places.side, from, to);
 
-export function changeOf(places: Places, offerings: readonly Offering[], from: Term, to: Term): NumberChange {
-  const sample = sampleNumber(offerings.map(o => o.number));
+export function changeOf(places: Places, from: Term, to: Term): NumberChange {
   return {
-    side: places.side, before: places.before ?? '', after: places.after ?? '',
-    runs: runsOf(places.marked, places.side).map(r => ({ ...r, to: textOf(r, places, sample, from, to) })),
+    sample: places.sample, side: places.side, before: places.before ?? '', after: places.after ?? '',
+    runs: runsOf(places.marked, places.side).map(r => ({ ...r, to: textOf(r, places, from, to) })),
   };
 }
 
@@ -49,7 +48,7 @@ export function NumberPlaces({ offerings, from, to, value, onChange }: {
 }) {
   const id = useId();
   const numbers = offerings.map(o => o.number.trim()).filter(Boolean);
-  const sample = sampleNumber(numbers);
+  const { sample } = value;
   const chars = [...sample];
   if (!chars.length) return <p className="text-base text-gray-900">These offerings have no numbers yet, so there is nothing to change.</p>;
   const differ = numbers.some(n => [...n].length !== chars.length);
@@ -79,14 +78,14 @@ export function NumberPlaces({ offerings, from, to, value, onChange }: {
           <button type="button" className={`${box(value.after !== null)} text-base`} aria-pressed={value.after !== null}
             onClick={() => onChange({ ...value, after: value.after === null ? '' : null })}>+ at the end</button>
         </div>
-        <p className="field-help mt-2 mb-0">All other characters stay the same.</p>
+        <p className="field-help mt-2 mb-0">All other characters stay the same, and so do numbers that have something else in these places.</p>
       </div>
       {(value.marked.length > 0 || value.before !== null || value.after !== null) && (
         <div className="grid gap-4 sm:grid-cols-2">
           {value.before !== null && <TextField label="Add in front" required={false} autoComplete="off" value={value.before} onChange={e => onChange({ ...value, before: e.target.value })} />}
           {runsOf(value.marked, value.side).map(r => (
             <TextField key={keyOf(r)} label={`${runName(r, value.side)} (now “${charactersAt(sample, r, value.side)}”) ${r.length === 1 ? 'becomes' : 'become'}`} required={false} autoComplete="off"
-              value={textOf(r, value, sample, from, to)} onChange={e => onChange({ ...value, typed: { ...value.typed, [keyOf(r)]: e.target.value } })} />
+              value={textOf(r, value, from, to)} onChange={e => onChange({ ...value, typed: { ...value.typed, [keyOf(r)]: e.target.value } })} />
           ))}
           {value.after !== null && <TextField label="Add at the end" required={false} autoComplete="off" value={value.after} onChange={e => onChange({ ...value, after: e.target.value })} />}
         </div>

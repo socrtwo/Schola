@@ -19,7 +19,7 @@ async function seed(s: DataStore) {
   return d;
 }
 
-async function openDialog(opts: { roles?: Parameters<typeof renderAs>[1] extends infer O ? O extends { roles?: infer R } ? R : never : never } = {}) {
+async function openDialog(opts: { seed?: typeof seed } = {}) {
   const user = userEvent.setup();
   const out = await renderAs<ProgramSeed>(<Offerings />, { seed, ...opts });
   await screen.findByText(/offerings? in Fall 2026, by number/);
@@ -101,6 +101,28 @@ describe('Copy a whole term', () => {
     expect(copies.map(o => [o.number, o.title]).sort()).toEqual([['S01-27', 'Birds of the Valley'], ['S50-27', 'Painting for Beginners']]);
   });
 
+  it('knows the seasons, and leaves numbers without one as they are', async () => {
+    const numbered = async (s: DataStore) => {
+      const d = await seed(s);
+      await s.collection('terms').update(d.spring.id, { name: 'Winter 2027', code: '2' });
+      const [cancelled] = (await s.collection('offerings').list()).filter(o => o.title === 'Called Off Talk');
+      for (const [id, number] of [[d.painting.id, '150-Fall 26'], [d.birds.id, '101-Fall 26'], [cancelled.id, '102-fall 26']]) await s.collection('offerings').update(id, { number });
+      return d;
+    };
+    const { user, dialog } = await openDialog({ seed: numbered });
+    await user.selectOptions(dialog.getByLabelText('Numbers'), 'Keep them, change some characters');
+    expect(dialog.getByLabelText('Characters 5 to 8 (now “Fall”) become')).toHaveValue('Winter');
+    expect(dialog.getByLabelText('Characters 10 and 11 (now “26”) become')).toHaveValue('27');
+    const garden = dialog.getByRole('checkbox', { name: /garden talk/ });
+    await user.click(garden);
+    expect(dialog.getByRole('checkbox', { name: /Birds/ })).toHaveAccessibleDescription('Becomes number 101-Winter 27.');
+    expect(garden).toHaveAccessibleDescription('Has something else in that place and keeps number 103. Winter 2027 has one with this title already.');
+    const word = dialog.getByLabelText('Characters 5 to 8 (now “Fall”) become');
+    await user.clear(word);
+    await user.type(word, 'Wntr');
+    expect(dialog.getByRole('checkbox', { name: /Painting/ })).toHaveAccessibleDescription('Becomes number 150-Wntr 27.');
+  });
+
   it('does not give one number to two offerings', async () => {
     const { user, dialog } = await openDialog();
     await user.selectOptions(dialog.getByLabelText('Numbers'), 'Keep them, change some characters');
@@ -110,8 +132,8 @@ describe('Copy a whole term', () => {
     await user.click(dialog.getByRole('button', { name: 'Character 3: 1' }));
     const two = dialog.getByLabelText('Characters 2 and 3 (now “01”) become');
     await user.clear(two);
-    await user.type(two, '99');
-    expect(dialog.getByRole('checkbox', { name: /Birds/ })).toHaveAccessibleDescription('Number 199 would be given twice.');
+    await user.type(two, '50');
+    expect(dialog.getByRole('checkbox', { name: /Birds/ })).toHaveAccessibleDescription('Number 150 would be given twice.');
     expect(dialog.getByRole('button', { name: 'Copy 2 offerings' })).toBeDisabled();
     await user.click(dialog.getByRole('checkbox', { name: /Birds/ }));
     expect(dialog.getByRole('button', { name: 'Copy 1 offering' })).toBeEnabled();

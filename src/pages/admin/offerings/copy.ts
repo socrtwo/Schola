@@ -76,8 +76,8 @@ export interface NewNumber {
   number: string;
   /** It cannot be used like this: another offering of that term has it, two copies would get it, or nothing is left of the old one. */
   problem?: 'taken' | 'twice' | 'nothing';
-  /** The old number is too short to have the places that change, so it stays as it was. */
-  tooShort?: boolean;
+  /** The old number has something else in the places that change, so it stays as it was. */
+  stays?: boolean;
 }
 
 /**
@@ -99,7 +99,7 @@ export function newNumbers(
   const changed = sources.map((o): NewNumber => {
     const old = o.number.trim();
     const number = changeNumber(old, change);
-    if (number === null) return { number: old, tooShort: true };
+    if (number === null) return { number: old, stays: true };
     return { number, ...(old && !number ? { problem: 'nothing' as const } : {}) };
   });
   const times = new Map<string, number>();

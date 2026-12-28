@@ -57,7 +57,7 @@ export function CopyTermDialog({ terms, series, offerings, fromTermId, onClose, 
   const pair = `${fromId}|${to?.id}`;
   const [marks, setMarks] = useState<{ pair: string; places: Places } | null>(null);
   const places = useMemo(() => (marks?.pair === pair ? marks.places : from && to ? suggestedPlaces(list, from, to) : null), [marks, pair, list, from, to]);
-  const change = how === 'change' && places && from && to ? changeOf(places, list, from, to) : null;
+  const change = how === 'change' && places && from && to ? changeOf(places, from, to) : null;
   const given = to ? newNumbers(chosen, to, series, offerings, change) : [];
   const numberOf = new Map(chosen.map((o, i) => [o.id, given[i]]));
   const unusable = given.filter(n => n?.problem).length;
@@ -123,7 +123,7 @@ export function CopyTermDialog({ terms, series, offerings, fromTermId, onClose, 
                   <CheckboxField key={o.id} label={offeringLabel(o)} checked={ticked(o)} onChange={e => tick([o], e.target.checked)}
                     help={(
                       <>
-                        <NumberNote note={numberOf.get(o.id)} old={o.number.trim()} term={to.name} />
+                        <NumberNote note={numberOf.get(o.id)} old={o.number.trim()} term={to.name} />{' '}
                         {already(o) ? `${to.name} has one with this title already.` : o.status === 'cancelled' ? 'It was cancelled.' : null}
                       </>
                     )} />
@@ -144,7 +144,7 @@ export function CopyTermDialog({ terms, series, offerings, fromTermId, onClose, 
 /** Under an offering that is copied: the number it gets, or why that number cannot be used. */
 function NumberNote({ note, old, term }: { note: NewNumber | undefined; old: string; term: string }) {
   if (!note) return null;
-  const { number, problem, tooShort } = note;
+  const { number, problem, stays } = note;
   if (problem) {
     return (
       <span className="block font-semibold text-red-800">
@@ -153,6 +153,6 @@ function NumberNote({ note, old, term }: { note: NewNumber | undefined; old: str
     );
   }
   if (!number) return <span className="block">It has no number yet: enter one later.</span>;
-  if (tooShort) return <span className="block">Its number is too short for this change and stays {number}.</span>;
+  if (stays) return <span className="block">Has something else in that place and keeps number {number}.</span>;
   return <span className="block text-gray-900">{number === old ? `Keeps number ${number}.` : <>Becomes number <strong>{number}</strong>.</>}</span>;
 }
