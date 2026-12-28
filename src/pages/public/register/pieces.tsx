@@ -2,10 +2,13 @@
 import type { ReactNode, RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, PartyPopper, Printer } from 'lucide-react';
+import { useCalledOff } from '../../../app/publicSite';
+import { forCalendar } from '../../../core/calendar';
 import type { ID, ISODate } from '../../../core/model';
-import type { PublicRegistrationResult, PublicSchoolInfo } from '../../../core/publicRegistration';
+import type { PublicOffering, PublicRegistrationResult, PublicSchoolInfo } from '../../../core/publicRegistration';
 import { formatShortDate } from '../../../core/schedule';
 import { Notice } from '../../../ui';
+import { CalendarButton, CalendarHelp } from '../../../ui/CalendarButton';
 import { OutcomeSummary, type OfferingLabel } from '../../shared/registration/OutcomeSummary';
 import { contactSentence, howToPay } from '../../shared/registration/text';
 import { formatRemaining, spokenRemaining } from './InactivityDialog';
@@ -62,12 +65,14 @@ export function Nav({ back, next }: { back: ReactNode; next: ReactNode }) {
 }
 
 /** The confirmation, built only from what the registration service returned after saving. */
-export function Done({ saved, info, secondsLeft, onStay, onReset, headingRef }: {
-  saved: Saved; info: PublicSchoolInfo; secondsLeft: number | null; onStay: () => void; onReset: () => void; headingRef: RefObject<HTMLHeadingElement>;
+export function Done({ saved, info, offerings, secondsLeft, onStay, onReset, headingRef }: {
+  saved: Saved; info: PublicSchoolInfo; offerings: readonly PublicOffering[]; secondsLeft: number | null; onStay: () => void; onReset: () => void; headingRef: RefObject<HTMLHeadingElement>;
 }) {
   const { result } = saved;
+  const calledOff = useCalledOff();
   const anyEnrolled = result.outcomes.some(o => o.result === 'enrolled');
   const contact = contactSentence(info.org);
+  const enrolled = new Set(result.outcomes.filter(o => o.result === 'enrolled').map(o => o.offeringId));
   return (
     <section className="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-8 space-y-6 print:border-0 print:shadow-none print:p-0">
       <div className="hidden print:block border-b-2 border-black pb-2">
@@ -110,9 +115,11 @@ export function Done({ saved, info, secondsLeft, onStay, onReset, headingRef }: 
         <button type="button" className="btn-xl-primary" onClick={() => window.print()}>
           <Printer className="w-5 h-5" aria-hidden="true" />Print this page
         </button>
+        <CalendarButton className="btn-xl-secondary" offerings={offerings.filter(o => enrolled.has(o.id)).map(forCalendar)} name={info.org.name || 'My classes'} fileName="my-classes" timeZone={info.timezone} calledOff={calledOff} from={saved.on} />
         <button type="button" className="btn-xl-secondary" onClick={onReset}>Register someone else</button>
         <Link to="/classes" className="btn-xl-secondary">Back to the list</Link>
       </div>
+      {enrolled.size > 0 && <CalendarHelp className="print:hidden text-lg" />}
     </section>
   );
 }

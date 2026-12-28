@@ -41,6 +41,7 @@ function PossibleDuplicates() {
 export function NeedsAttention() {
   const canPayments = usePermission('payments.view');
   const canPeople = usePermission('people.view');
+  const canCheck = usePermission('reports.view');
   if (!canPayments && !canPeople) return null;
   return (
     <section className="card" aria-labelledby="dash-attention">
@@ -50,6 +51,7 @@ export function NeedsAttention() {
       <ul className="mt-2 space-y-2 text-base text-gray-900 list-disc pl-6">
         {canPayments && <UndepositedChecks />}
         {canPeople && <PossibleDuplicates />}
+        {canCheck && <li>Classes in one room at the same time, missing dates, places nobody was offered and more: <GoLink to="/admin/reports?tab=check">Look for slips in the records</GoLink></li>}
       </ul>
     </section>
   );

@@ -54,6 +54,8 @@ export interface PublicSchoolInfo {
   policies: PolicyPage[];
   membershipLabel: string | null;
   currentTermId: ID | null;
+  /** For calendar files; null = not known (older tables). */
+  timezone: string | null;
   /** null = everyone fills in the ordinary form. */
   directory: PublicDirectory | null;
 }

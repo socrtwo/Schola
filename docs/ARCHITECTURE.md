@@ -86,7 +86,8 @@ deleted. The same code restores a backup file (`src/core/backup.ts`).
 ## Roles
 
 `src/core/roles.ts` is the single permission table (18 roles and
-one add-on, `catalog-details`, which counts only with `catalog-editor`; which role
+two add-ons: `catalog-details`, which counts only with `catalog-editor`, and
+`reports-private`, only with `reports`; which role
 suits which job is in [JOB-ROLES.md](JOB-ROLES.md)). `accountChangeProblem()` keeps
 someone who manages accounts without being an administrator from becoming one or
 changing one; the screens, the device lock, the database and the `admin-users`
@@ -108,6 +109,11 @@ UI says so (`AuthProvider.enforced === false`).
 | `directory.ts`: finding yourself in the list, what is hidden, the lines 001–003, student IDs | Registration, Settings (Registration list), People, the printed form |
 | `lists.ts`: small ordered lists kept in the settings, saved with conflict checks | Website, Treasurer's report |
 
+| `reports/`: any field of any kind of record (see below) | Reports |
+| `recordsCheck.ts`: records that do not fit together | Reports (Things to check) |
+| `calendar.ts`: meetings as an iCalendar file | The class list, the confirmation, Schedule |
+| `labels.ts`: the sheets and what is written on them | People (Address labels), Rosters (Name tags) |
+
 - `toPublicSite()` decides what visitors see. In Supabase the function `public_site()`
   gives the same (`tests/supabase/transfer-db.test.ts` compares the two): only published
   pages, positions and videos, and never notes, unpublished names or who called a class off.
@@ -121,6 +127,25 @@ UI says so (`AuthProvider.enforced === false`).
   registration, a donation of the same amount), so the money received does not change.
 - A role that the server does not show single payments (`executive`, for example) sees no
   sums, instead of sums of nothing; it reads the reports filed under Council records.
+
+## Reports
+
+A report is data, not code: a `ReportDefinition` (`src/core/reports/types.ts`) names a
+subject, columns, conditions, groups, figures, terms to compare and a chart. `run.ts`
+turns it and the records into a `ReportDoc`, and everything that shows a report starts
+from that: the screen, `src/files/pdf.ts` and `src/files/xlsx.ts`.
+
+- `subjects.ts` and `fields.ts` list the fields. A new field in the model belongs there too;
+  the school's own fields are added by themselves.
+- `access.ts` leaves out subjects and fields the account may not see; private details need
+  `people.viewContact`, which `reports-private` adds to the reports role. A figure whose records are not all readable is left blank, never zero.
+- `ready.ts` holds the ready-made reports, as definitions; `savedReports` holds those people
+  keep: what they ask for, never the figures.
+- The PDF and Excel code is loaded when a file is asked for (`await import`). The bars and
+  lines come from one place (`scene.ts`), so the screen and the PDF show the same chart.
+- Calendar files write each meeting by itself in universal time instead of a repeat rule:
+  every program reads that the same way, and a skipped or moved date needs no exception.
+  Without a known time zone the clock time is written.
 
 ## Accessibility (students and volunteers are older adults)
 

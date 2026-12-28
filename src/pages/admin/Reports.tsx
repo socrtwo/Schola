@@ -6,12 +6,13 @@
  */
 import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CalendarCheck, Columns2, DollarSign, FileBarChart, LayoutDashboard, Plus } from 'lucide-react';
+import { CalendarCheck, Columns2, DollarSign, FileBarChart, LayoutDashboard, ListTodo, Plus } from 'lucide-react';
 import { focusMain } from '../../app/pageChrome';
 import { usePermission } from '../../core/react';
 import { Notice, PageHeader, TabPanel, Tabs, type TabDef } from '../../ui';
 import { AllReports } from './reports/AllReports';
 import { BuildReport } from './reports/BuildReport';
+import { CheckTab } from './reports/CheckTab';
 import { Glance, type GlanceTab } from './reports/Glance';
 import { buildLink } from './reports/links';
 import { OneReport } from './reports/OneReport';
@@ -46,7 +47,7 @@ export default function Reports() {
   return <Overview />;
 }
 
-type Tab = 'all' | GlanceTab;
+type Tab = 'all' | 'check' | GlanceTab;
 
 function Overview() {
   const [params, setParams] = useSearchParams();
@@ -60,6 +61,7 @@ function Overview() {
     ...(canFinance ? [{ id: 'money' as const, label: 'Money', icon: <DollarSign className={icon} aria-hidden="true" /> }] : []),
     { id: 'attendance', label: 'Attendance', icon: <CalendarCheck className={icon} aria-hidden="true" /> },
     { id: 'compare', label: 'Compare two terms', icon: <Columns2 className={icon} aria-hidden="true" /> },
+    { id: 'check', label: 'Things to check', icon: <ListTodo className={icon} aria-hidden="true" /> },
   ];
   const tab = tabs.find(t => t.id === params.get('tab'))?.id ?? 'all';
   return (
@@ -74,7 +76,7 @@ function Overview() {
       )}
       <Tabs tabs={tabs} value={tab} onChange={t => setParams(t === 'all' ? {} : { tab: t })} label="Reports" idBase="reports" />
       <TabPanel idBase="reports" id={tab}>
-        {tab === 'all' ? <AllReports /> : <Glance tab={tab} canFinance={canFinance} />}
+        {tab === 'all' ? <AllReports /> : tab === 'check' ? <CheckTab /> : <Glance tab={tab} canFinance={canFinance} />}
       </TabPanel>
     </div>
   );

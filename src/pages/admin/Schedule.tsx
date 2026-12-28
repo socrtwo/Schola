@@ -11,8 +11,9 @@ import { roomConflicts, type RoomConflict } from '../../core/conflicts';
 import type { ID, Offering, Venue } from '../../core/model';
 import { useAuth, useQuery, useSettings } from '../../core/react';
 import { addDays, formatShortDate, formatTime, weekdayOf, type ScheduledSession } from '../../core/schedule';
-import { isISODate, localISODate } from '../../core/text';
+import { fileSlug, isISODate, localISODate } from '../../core/text';
 import { CheckboxField, Notice, PageHeader, SelectField, TableBox } from '../../ui';
+import { CalendarButton, CalendarHelp } from '../../ui/CalendarButton';
 import { offeringLabel } from './offerings/actions';
 import { defaultTermId, seesOnlyOwnOfferings, TERM_ALL, visibleOfferings } from './offerings/shared';
 import { addMonths, meetingsBetween, monthWeeks, visibleRange, type View } from './schedule/calendar';
@@ -44,6 +45,8 @@ export default function Schedule() {
   const termsQ = useQuery('terms');
   const offeringsQ = useQuery('offerings');
   const venuesQ = useQuery('venues');
+  const presentersQ = useQuery('presenters');
+  const offQ = useQuery('sessions', { where: { held: false } });
   const settings = settingsQ.data;
   const weekStartsOn = settings?.weekStartsOn ?? 0;
   const today = localISODate();
@@ -56,6 +59,8 @@ export default function Schedule() {
 
   const terms = useMemo(() => [...termsQ.data].sort((a, b) => a.sequence - b.sequence), [termsQ.data]);
   const termValue = termChoice ?? defaultTermId(settings, terms) ?? TERM_ALL;
+  const presenterNames = useMemo(() => new Map(presentersQ.data.map(p => [p.id, p.name])), [presentersQ.data]);
+  const calledOff = useMemo(() => new Set(offQ.data.map(s => `${s.offeringId}|${s.date}`)), [offQ.data]);
   const venues = useMemo(() => new Map<ID, Venue>(venuesQ.data.map(v => [v.id, v])), [venuesQ.data]);
 
   const offerings = useMemo(
@@ -88,13 +93,24 @@ export default function Schedule() {
   const title = rangeTitle(view, anchor, from, to);
   const unit = view === 'week' ? 'week' : 'month';
   const termName = termValue === TERM_ALL ? 'All terms' : terms.find(t => t.id === termValue)?.name ?? '';
+  // For the calendar on somebody's own phone: every meeting to come, not only those on the screen.
+  const forFile = useMemo(() => offerings.filter(o => o.status === 'published' || (includeDrafts && o.status === 'draft')).map(o => ({
+    id: o.id, number: o.number, title: o.status === 'draft' ? `${o.title} (draft)` : o.title, schedule: o.schedule,
+    place: (o.venueId && venueName(venues.get(o.venueId))) || o.locationNote, presenters: o.presenterIds.map(id => presenterNames.get(id) ?? '').filter(Boolean),
+  })), [offerings, includeDrafts, venues, presenterNames]);
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="Schedule"
         description="Every meeting of every offering, by week or by month. Room clashes are shown in red."
-        actions={<button type="button" className="btn-secondary" onClick={() => window.print()}><Printer className="w-5 h-5" aria-hidden="true" />Print</button>}
+        actions={(
+          <>
+            <CalendarButton label="Calendar file" offerings={forFile} name={[settings?.org.name, termName].filter(Boolean).join(': ')} fileName={`schedule-${fileSlug(termName, 'all')}`}
+              timeZone={settings?.timezone} calledOff={calledOff} from={today} />
+            <button type="button" className="btn-secondary" onClick={() => window.print()}><Printer className="w-5 h-5" aria-hidden="true" />Print</button>
+          </>
+        )}
       />
       <div className="hidden print:block">
         <h1 className="text-2xl font-bold">{settings?.org.name ? `${settings.org.name}: ` : ''}Schedule</h1>
@@ -126,6 +142,7 @@ export default function Schedule() {
         <button type="button" className="btn-secondary" onClick={() => setAnchor(today)}>This {unit}</button>
         <button type="button" className="btn-secondary" onClick={() => step(1)}>Next {unit}<ChevronRight className="w-5 h-5" aria-hidden="true" /></button>
       </div>
+      <CalendarHelp className="text-base print:hidden" />
       <h2 className="text-xl font-bold text-gray-900 print:hidden" aria-live="polite">{title}</h2>
 
       {offeringsQ.error && <Notice tone="danger" title="The offerings could not be loaded.">{offeringsQ.error}</Notice>}

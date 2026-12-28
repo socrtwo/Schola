@@ -244,3 +244,21 @@ describe('building a report', () => {
     await waitFor(() => expect(result.getAllByRole('table').length).toBeGreaterThan(2));
   });
 });
+
+describe('things to check', () => {
+  it('lists slips with the way to where they are put right, and hands them out as a file', async () => {
+    const { user, store } = await open('?tab=check');
+    expect(await screen.findByText(/things? to look at\.$/)).toBeInTheDocument();
+    const links = screen.getAllByRole('link').filter(a => a.getAttribute('href')?.startsWith('/admin/') && a.closest('section[aria-labelledby^="check-"]'));
+    expect(links.length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: /CSV/ }));
+    await waitFor(() => expect(captured.files).toHaveLength(1));
+    expect(await captured.files[0].text()).toContain('What was found');
+    expect((await store.collection('offerings').list()).length).toBe(data.offerings!.length);
+  });
+  it('says which checks found nothing and leaves out those the account cannot make', async () => {
+    await open('?tab=check', { roles: ['information-manager'] });
+    expect(await screen.findByText(/to look at\.$|looks like a slip/)).toBeInTheDocument();
+    expect(screen.queryByText(/payment|deposit/i)).not.toBeInTheDocument();
+  });
+});

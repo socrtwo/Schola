@@ -1,5 +1,5 @@
 /** The public website's own content (pages, officers, venues, recordings, classes called off), loaded once per visit. */
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { usePublicApi } from '../core/react';
 import { EMPTY_SITE, HOME_SLUG, safeWebAddress, type PublicSite } from '../core/site';
 
@@ -26,6 +26,12 @@ export function PublicSiteProvider({ when, children }: { when: boolean; children
 }
 
 export const usePublicSite = (): PublicSiteState => useContext(Context);
+
+/** Meetings called off, as calendar files want them: left out. */
+export function useCalledOff(): ReadonlySet<string> {
+  const { site } = usePublicSite();
+  return useMemo(() => new Set(site.calledOff.map(c => `${c.offeringId}|${c.date}`)), [site]);
+}
 
 /** `to`: a page of this website; `href`: a document or another website. */
 export type MenuLink = { label: string; to: string; href?: undefined } | { label: string; href: string; to?: undefined };

@@ -205,6 +205,18 @@ async function chooseColumns(page, open, text) {
   await look(page, '/admin/reports › the columns', text);
 }
 
+/** The import steps, and windows that open over a page. */
+const WINDOWS = [['/admin/offerings', 'Copy a whole term'], ['/admin/people', 'Address labels'], ['/classes', /^Details/]].map(([path, name]) => async (page, open, text) => {
+  await open(path);
+  if (path === '/classes') {
+    await page.getByText('How to put the calendar file').click();
+    await look(page, `${path} › calendar help`, text);
+  }
+  await button(page, name).click();
+  await page.getByRole('dialog').waitFor();
+  await look(page, `${path} › ${name}`, text);
+});
+
 async function main() {
   if (!existsSync('dist/index.html')) throw new Error('There is nothing to look at yet. Run "npm run build" first.');
   const server = await preview({ preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
@@ -213,7 +225,7 @@ async function main() {
   try {
     const { staff, memory } = await demonstrationSchool(browser, url);
     if (staff.length < 25) throw new Error(`Only ${staff.length} staff pages were found in the menu.`);
-    const jobs = TEXT.flatMap(text => [register, chooseColumns, ...REPORTS, ...[...PUBLIC, ...staff].map(visit)].map(work => ({ text, work })));
+    const jobs = TEXT.flatMap(text => [register, chooseColumns, ...REPORTS, ...WINDOWS, ...[...PUBLIC, ...staff].map(visit)].map(work => ({ text, work })));
     await Promise.all(Array.from({ length: WORKERS }, async () => {
       for (let job = jobs.shift(); job; job = jobs.shift()) {
         const { text, work } = job;

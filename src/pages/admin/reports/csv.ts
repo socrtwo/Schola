@@ -20,9 +20,3 @@ function escapeCell(value: Cell): string {
 export function toCsv(rows: readonly (readonly Cell[])[]): string {
   return rows.map(r => r.map(escapeCell).join(',')).join('\r\n');
 }
-
-/** Something every operating system accepts as a file name. */
-export function fileSlug(text: string, fallback = 'export'): string {
-  const slug = text.replace(/[\\/:*?"<>|#%&{}$!'@+`=]+/g, ' ').trim().replace(/[\s.]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
-  return slug.slice(0, 80) || fallback;
-}

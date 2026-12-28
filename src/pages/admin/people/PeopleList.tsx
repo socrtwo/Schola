@@ -1,6 +1,6 @@
 /** The directory: search, add, import, export, and the way to the duplicate review. */
 import { useMemo, useState } from 'react';
-import { Download, Search, Upload, UserPlus, Users } from 'lucide-react';
+import { Download, Search, Tags, Upload, UserPlus, Users } from 'lucide-react';
 import { recordAudit } from '../../../core/audit';
 import { directoryRules, nextStudentNumbers } from '../../../core/directory';
 import { duplicateCandidates, runAllOrNothing } from '../../../core/merge';
@@ -11,6 +11,7 @@ import { CSV_TYPE, useSaveFile } from '../../../ui/download';
 import { datedFileName, toCsv } from './csv';
 import { peopleExportRows } from './exportPeople';
 import { ImportPeople } from './ImportPeople';
+import { LabelsDialog } from './LabelsDialog';
 import { PersonForm } from './PersonForm';
 import { MEMBER_STATUS_LABELS, byName, homeInside, livesInside, matchesPerson, plural } from './shared';
 
@@ -41,6 +42,7 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [numbering, setNumbering] = useState(false);
+  const [labels, setLabels] = useState(false);
   const save = useSave();
   const saveFile = useSaveFile();
 
@@ -102,9 +104,16 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
                 <Download className="w-5 h-5" aria-hidden="true" />Export people (CSV)
               </button>
             )}
+            {canExport && showContact && (
+              <button type="button" className="btn-secondary" onClick={() => setLabels(true)} disabled={live.length === 0}>
+                <Tags className="w-5 h-5" aria-hidden="true" />Address labels
+              </button>
+            )}
           </>
         }
       />
+
+      {labels && <LabelsDialog people={live} found={matches} search={search} onClose={() => setLabels(false)} />}
 
       {canMerge && duplicateCount > 0 && (
         <Notice

@@ -338,7 +338,7 @@ export function FindYourself({ info, directory, offerings, reload, onNewPerson }
       )}
 
       {step === 'done' && saved && (
-        <Done saved={saved} info={info} secondsLeft={doneTimer.secondsLeft} onStay={doneTimer.stay} onReset={clearAll} headingRef={heading} />
+        <Done saved={saved} info={info} offerings={offerings} secondsLeft={doneTimer.secondsLeft} onStay={doneTimer.stay} onReset={clearAll} headingRef={heading} />
       )}
     </PublicLayout>
   );

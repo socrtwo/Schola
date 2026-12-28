@@ -8,10 +8,8 @@ import { autoTable, type CellDef, type RowInput } from 'jspdf-autotable';
 import { formatMoment, formatValue, isNumeric } from '../core/reports/format';
 import { drawChart, RADIUS, type Measure, type Shape } from '../core/reports/scene';
 import type { ChartSpec, ReportDoc, ReportSection, ReportTable, ValueType } from '../core/reports/types';
-import bold from './fonts/Inter-Bold.ttf?inline';
-import regular from './fonts/Inter-Regular.ttf?inline';
+import { addLetters, clean, FONT } from './letters';
 
-const FONT = 'Inter';
 const PORTRAIT = { w: 612, h: 792 };
 const SIDE = 45;
 const TOP = 48;
@@ -21,11 +19,6 @@ const PX = 0.72;
 const INK = '#191919';
 const SOFT = '#4b5563';
 const RULE = '#d1d5db';
-
-const base64 = (address: string) => address.slice(address.indexOf(',') + 1);
-
-/** Characters the built-in letters do not have would come out as empty boxes or nothing: spaces of odd widths become plain ones. */
-const clean = (s: string) => s.replace(/[\u2000-\u200a\u202f\u00a0]/g, ' ').replace(/[\u200b-\u200d\ufeff]/g, '');
 
 type Ink = { size?: number; bold?: boolean; color?: string };
 
@@ -37,10 +30,7 @@ class Pages {
 
   constructor(landscape: boolean) {
     this.pdf = new jsPDF({ unit: 'pt', format: 'letter', orientation: landscape ? 'landscape' : 'portrait', compress: true });
-    this.pdf.addFileToVFS('Inter-Regular.ttf', base64(regular));
-    this.pdf.addFont('Inter-Regular.ttf', FONT, 'normal');
-    this.pdf.addFileToVFS('Inter-Bold.ttf', base64(bold));
-    this.pdf.addFont('Inter-Bold.ttf', FONT, 'bold');
+    addLetters(this.pdf);
     this.w = landscape ? PORTRAIT.h : PORTRAIT.w;
     this.h = landscape ? PORTRAIT.w : PORTRAIT.h;
   }

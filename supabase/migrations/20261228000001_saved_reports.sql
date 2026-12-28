@@ -61,6 +61,35 @@ create policy "reports.view removes one's own reports" on public.saved_reports f
   using ((select public.schola_has_permission('storage.manage'))
       or ((select public.schola_has_permission('reports.view')) and owner_user_id = (select public.schola_current_user_id())));
 
+-- The public pages also learn the school's time zone, for calendar files with the right times.
+create or replace function public.public_school_info()
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'org', s.org,
+    'offeringKinds', s.offering_kinds,
+    'registration', s.registration,
+    'formFields', public.schola_form_fields(s.custom_fields),
+    'policies', (
+      select coalesce(jsonb_agg(p order by case when jsonb_typeof(p -> 'order') = 'number' then (p ->> 'order')::numeric end nulls last, i), '[]'::jsonb)
+      from jsonb_array_elements(case when jsonb_typeof(s.policies) = 'array' then s.policies else '[]'::jsonb end) with ordinality as x(p, i)
+      where public.schola_js_truthy(p -> 'includeInCatalog')
+    ),
+    'membershipLabel', case when public.schola_js_truthy(s.membership -> 'enabled')
+      then coalesce(nullif(s.membership ->> 'label', ''), 'Membership') end,
+    'currentTermId', s.current_term_id,
+    'timezone', s.timezone,
+    'directory', case when public.schola_js_truthy(s.directory -> 'enabled')
+      then s.directory - 'enabled' - 'studentNumberPattern' end
+  )
+  from public.settings s
+  where s.id = 'settings'
+$$;
+
 -- The version of these tables, which the app compares with what it needs.
 create or replace function public.schola_status()
 returns jsonb

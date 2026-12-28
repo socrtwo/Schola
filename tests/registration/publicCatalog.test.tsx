@@ -8,6 +8,7 @@ import { createLocalPublicApi } from '../../src/core/registration';
 import type { DataStore } from '../../src/core/store';
 import PublicCatalog from '../../src/pages/public/PublicCatalog';
 import { renderWithSchool } from '../helpers/renderWithSchool';
+import { captureDownloads } from '../publicity/helpers';
 import { fillSeats, seedSchool, settingsWith, TODAY, type Seeded } from './helpers';
 
 const localApi = (s: DataStore) => createLocalPublicApi(s, { today: () => TODAY });
@@ -151,5 +152,41 @@ describe('PublicCatalog', () => {
     fail = false;
     await user.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Painting for Beginners' })).toBeInTheDocument());
+  });
+});
+
+describe('calendar files on the public pages', () => {
+  // The pages leave out meetings that are over.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-08-20T12:00:00')); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('hands over all classes, those found, or one, and says how to import the file', async () => {
+    const captured = captureDownloads();
+    try {
+      const user = userEvent.setup();
+      await renderWithSchool(<PublicCatalog />, { roles: null, seed, publicApi: localApi });
+      await user.click(await screen.findByRole('button', { name: 'Calendar file of all classes' }));
+      await waitFor(() => expect(captured.files).toHaveLength(1));
+      expect(captured.files[0].name).toBe('classes.ics');
+      const all = await captured.files[0].text();
+      expect(all).toMatch(/^BEGIN:VCALENDAR\r\nVERSION:2\.0\r\n/);
+      expect(all.match(/BEGIN:VEVENT/g)!.length).toBeGreaterThan(6);
+
+      await user.type(screen.getByLabelText('Search'), 'painting for');
+      await user.click(screen.getByRole('button', { name: 'Calendar file of these dates' }));
+      await waitFor(() => expect(captured.files).toHaveLength(2));
+      expect((await captured.files[1].text()).match(/BEGIN:VEVENT/g)).toHaveLength(6);
+
+      await user.click(screen.getByRole('button', { name: 'Details: Painting for Beginners' }));
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Add to my calendar' }));
+      await waitFor(() => expect(captured.files).toHaveLength(3));
+      expect(captured.files[2].name).toBe('Painting-for-Beginners.ics');
+    } finally { captured.restore(); }
+  });
+
+  it('names the calendar programs people use', async () => {
+    await renderWithSchool(<PublicCatalog />, { roles: null, seed, publicApi: localApi });
+    await userEvent.setup().click(await screen.findByText('How to put the calendar file into your calendar'));
+    for (const app of ['Google Calendar', 'Outlook on the web, Outlook.com', 'Outlook on a computer', 'Thunderbird', 'Apple Calendar on a Mac']) expect(screen.getByText(app)).toBeInTheDocument();
   });
 });

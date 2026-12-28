@@ -5,10 +5,10 @@ import { recordAudit } from '../../../core/audit';
 import { useAuth, useStore } from '../../../core/react';
 import { reportRows } from '../../../core/reports/rows';
 import type { ReportDoc } from '../../../core/reports/types';
-import { localISODate } from '../../../core/text';
+import { fileSlug, localISODate } from '../../../core/text';
 import { useToast } from '../../../ui';
 import { CSV_TYPE, EXCEL_TYPE, PDF_TYPE, useSaveFile, type FileContent } from '../../../ui/download';
-import { fileSlug, toCsv } from './csv';
+import { toCsv } from './csv';
 
 type Kind = 'pdf' | 'xlsx' | 'csv';
 // The parts that write PDF and Excel files are large: they are loaded when somebody wants one.

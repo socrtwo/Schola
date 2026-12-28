@@ -3,7 +3,7 @@ import { CalendarCheck, Percent, UserPlus } from 'lucide-react';
 import { formatRate } from '../../../core/attendance';
 import { Stat } from '../../../ui';
 import { HBarChart, percentValue } from './charts';
-import { fileSlug } from './csv';
+import { fileSlug } from '../../../core/text';
 import { attendanceRows, sliceTerm, type ReportData } from './data';
 import { offeringWithStatus } from './OverviewTab';
 import { NoRows, ReportTable } from './ReportTable';

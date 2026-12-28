@@ -70,3 +70,16 @@ export function copiedOffering(source: Offering, targetTermId: ID | null, number
   if (typeof copy.registrationCloses === 'string') delete copy.registrationCloses;
   return copy;
 }
+
+/** Many offerings for another term. Each number takes the ones given just before it into account. `weeks`: null = no dates yet. */
+export function termCopies(
+  sources: readonly Offering[], target: Term, series: readonly NumberingSeries[], offerings: readonly Offering[], weeks: number | null,
+): NewRecord<Offering>[] {
+  const known = [...offerings];
+  return sources.map(o => {
+    const number = numberInTerm(o, target, series, known);
+    const copy = copiedOffering(o, target.id, number, weeks === null ? { kind: 'tba' } : shiftSchedule(o.schedule, weeks));
+    known.push({ ...o, ...copy, id: `copy of ${o.id}` } as Offering);
+    return copy;
+  });
+}

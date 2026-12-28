@@ -441,9 +441,9 @@ project has an older version of Schola's tables", it needs this step.
 39. Download a backup first (Part 8, step 34).
 40. In Supabase, open **SQL Editor → New query**. Paste all of
     `supabase/updates/schola-update-2.sql` and press **Run**, once. Then do the
-    same with `supabase/updates/schola-update-3.sql`. The first takes the
-    tables from version 1 to version 2, the second from version 2 to
-    version 3; both keep everything the school has entered. If something does
+    same with `supabase/updates/schola-update-3.sql`, and then with
+    `supabase/updates/schola-update-4.sql`. Each takes the tables one version
+    further, up to version 4, and keeps everything the school has entered. If something does
     not fit, the file stops with a message ending in "Nothing was changed". If
     it says "already has version …", there is nothing to do for that file: go
     on with the next one.

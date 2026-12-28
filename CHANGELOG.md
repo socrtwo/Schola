@@ -12,7 +12,7 @@ browser can be imported from *Data & storage* or the setup wizard.
 - Offering numbers from configurable series: running numbers, year-first, department codes, or patterns such as 100–135 and 150–160.
 - Storage modes behind one contract: this device's browser (IndexedDB) and Supabase online. Moving between modes copies and verifies every record; the old place is not changed.
 - Backup files with record counts and a checksum, checked on restore; failed restores put the earlier data back.
-- Staff roles (eighteen, plus one add-on for catalog editors; `docs/JOB-ROLES.md` says which suits which job) with sign-in at `#/admin`; in single-device modes the sign-in is a lock and is labelled as one. Users & roles screen and an audit trail.
+- Staff roles (eighteen, plus two add-ons, for catalog editors and for reports; `docs/JOB-ROLES.md` says which suits which job) with sign-in at `#/admin`; in single-device modes the sign-in is a lock and is labelled as one. Users & roles screen and an audit trail.
 - Public catalog and online registration for phones and tablets; staff entry of mail-in, phone and door registrations; printable mail-in form.
 - People with custom fields, CSV import and export, and duplicate review where merging is always a staff decision.
 - Payments and refunds with offsetting corrections, deposit batches, expenses, presenter yearly totals with W-9 flag.
@@ -42,8 +42,17 @@ browser can be imported from *Data & storage* or the setup wizard.
 - Printed registration form: the 001–003 lines, events and classes in separate sections, building, unit and student ID, a reminder to use a separate form and check for each person, and a second *Copy for your records*.
 - An information manager may add staff but cannot become an administrator, hand out that role or change an administrator's account; the screens, the device lock, the database and the `admin-users` function all check it.
 
+- *Reports* on any field Schola keeps, including a school's own fields: 38 ready-made ones (registrations, attendance, money, people, presenters, places), and *Build a report* for one's own, with columns, conditions, groups, counts, totals and averages, running totals and charts. Terms or fiscal years can be put side by side. A report can be kept for oneself or shared with everybody who sees reports.
+- Every report, the treasurer's report and the offerings grid as an Excel workbook with real numbers, dates, formulas and Excel's own charts; reports and the treasurer's report also as a PDF, and all of them as CSV. PDFs carry their own letters, so accented names print right.
+- Reports show only what the account may see anyway. Somebody with the *Reports* role sees no phone numbers, addresses, birth dates or accessibility needs unless an administrator ticks *Private details in reports* for them under Users & roles. Every report file that is made is noted in the audit trail.
+- *Reports → Things to check* compares the records with each other and lists likely slips: two classes in one room, missing dates or presenters, a number given twice, a free place while somebody waits, a person in two classes at once, attendance not taken, a payment that may be entered twice, checks not deposited. Nothing is changed by it.
+- Calendar files (.ics) to import into Google Calendar, Outlook, Thunderbird, Apple Calendar and others: all classes, those found, or one on the website; one's own classes after registering; and the term's schedule for the staff. The steps for each program are beside the button. Meetings called off are left out.
+- *Copy a whole term* on Offerings: all or some offerings to another term as drafts, with new numbers and the same days of the week. Everything is copied or nothing.
+- *Address labels* on People (30 to a sheet, Avery 5160), one label for people in the same home if wanted, and *Name tags* on Rosters (8 to a sheet, Avery 5395).
+- In the Android and iPhone apps a file opens the phone's share window, where it is saved or sent; before, nothing arrived.
+
 ### Upgrading a Supabase project
-- Projects made with an earlier build need `supabase/updates/schola-update-2.sql` and then `supabase/updates/schola-update-3.sql`, each run once, **before** the new app is used with them. Version 2 also needs the `admin-users` function deployed again (guide, Part 11).
+- Projects made with an earlier build need `supabase/updates/schola-update-2.sql`, then `schola-update-3.sql`, then `schola-update-4.sql` from the same folder (only those they do not have yet), each run once, **before** the new app is used with them. Version 2 also needs the `admin-users` function deployed again (guide, Part 11).
 - CSV import: a column headed *Cell* or *Mobile* now goes to the cell phone instead of the phone.
 
 ### Changed

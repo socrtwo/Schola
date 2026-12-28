@@ -41,6 +41,18 @@ afterEach(() => {
 
 const settings = { customFields: FIELDS, currentTermId: 't1' };
 
+describe('Rosters: name tags', () => {
+  it('makes a PDF for everybody enrolled', async () => {
+    const captured = captureDownloads();
+    try {
+      await renderPage(<Rosters />, { roles: ['registrar'], seed, settings });
+      await userEvent.setup({ advanceTimers: () => {} }).click(await screen.findByRole('button', { name: 'Name tags (PDF)' }));
+      await waitFor(() => expect(captured.files.map(f => f.name)).toEqual(['name-tags-101.pdf']), { timeout: 8000 });
+      expect(await captured.files[0].text()).toMatch(/^%PDF-/);
+    } finally { captured.restore(); }
+  });
+});
+
 describe('Rosters: class list', () => {
   it('shows the class list with contact details and custom columns to a registrar, and the waitlist separately', async () => {
     await renderPage(<Rosters />, { roles: ['registrar'], seed, settings });
