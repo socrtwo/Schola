@@ -7,12 +7,13 @@ import { Download } from 'lucide-react';
 import type { Cents, ID, ISODate, Offering, Settings, Term } from '../../../core/model';
 import { formatCents } from '../../../core/money';
 import { formatShortDate, weekContaining } from '../../../core/schedule';
+import { TERM_NONE } from '../../../core/reports/types';
 import { usePermission, useStore } from '../../../core/react';
 import { SelectField, TableBox, useToast } from '../../../ui';
 import { downloadCsv, type Cell } from './csv';
 
-/** The term picker's value for "offerings that belong to no term". */
-export const TERM_NONE = '__none__';
+export { byNumber, offeringInTerm } from '../../../core/reports/figures';
+export { TERM_NONE };
 
 /** Newest term first. */
 export function sortTerms(terms: readonly Term[]): Term[] {
@@ -28,10 +29,6 @@ export function defaultTermKey(terms: readonly Term[], settings: Settings | null
   const sorted = sortTerms(terms);
   const containing = sorted.find(t => t.startDate && t.endDate && t.startDate <= today && today <= t.endDate);
   return containing?.id ?? sorted[0]?.id ?? TERM_NONE;
-}
-
-export function offeringInTerm(o: Pick<Offering, 'termId'>, termKey: string): boolean {
-  return termKey === TERM_NONE ? o.termId === null : o.termId === termKey;
 }
 
 export function termName(terms: readonly Term[], termKey: string): string {
@@ -56,11 +53,6 @@ export function TermSelect({ terms, value, onChange, showNone, label = 'Term', h
 /** "101 · Painting for Beginners" (just the title when there is no number). */
 export function offeringLabel(o: Pick<Offering, 'number' | 'title'>): string {
   return o.number?.trim() ? `${o.number.trim()} · ${o.title}` : o.title;
-}
-
-/** Offerings in catalog-number order, then by title. */
-export function byNumber(a: Offering, b: Offering): number {
-  return a.number.localeCompare(b.number, undefined, { numeric: true }) || a.title.localeCompare(b.title);
 }
 
 export function Money({ cents }: { cents: Cents }) {
