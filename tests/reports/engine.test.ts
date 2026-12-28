@@ -7,7 +7,7 @@ import { readDefinition } from '../../src/core/reports/definition';
 import { attendanceRows, enrollmentRows, registrationsBySource, sliceTerm, totalCents, type ReportData } from '../../src/core/reports/figures';
 import { possibleParts, READY, runParts } from '../../src/core/reports/ready';
 import { definitionProblems, groupable, recordsNeeded, runReport } from '../../src/core/reports/run';
-import { fieldCatalog, SUBJECTS, subjectsFor } from '../../src/core/reports/subjects';
+import { fieldCatalog, SUBJECTS } from '../../src/core/reports/subjects';
 import { ROLES, type Role } from '../../src/core/roles';
 import { contextOf, definition, demo, MADE_AT, run, TODAY } from './helpers';
 
@@ -115,9 +115,8 @@ describe('who sees what', () => {
     const allowed = Object.fromEntries(Object.entries(cx.records).filter(([k]) => k in COLLECTION_ACCESS && viewer.reads(k as ReportCollection))) as ReportRecords;
     const mine = new ReportContext(allowed, settings, viewer, TODAY);
     const catalogOf = (s: Parameters<typeof fieldCatalog>[0]) => fieldCatalog(s, settings, viewer);
-    const reads = (s: Parameters<typeof fieldCatalog>[0]) => subjectsFor(viewer).some(x => x.key === s);
     for (const r of READY) {
-      const parts = possibleParts(r, catalogOf, reads);
+      const parts = possibleParts(r.parts, catalogOf, viewer);
       if (!parts.length) continue;
       const doc = runParts(r.title, parts, catalogOf, mine, {}, MADE_AT);
       const text = JSON.stringify(doc);

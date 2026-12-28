@@ -77,23 +77,3 @@ export function summarizeCounts(counts: Partial<Record<CollectionName, number>>,
 export function totalRecords(counts: Partial<Record<CollectionName, number>>): number {
   return Object.values(counts).reduce<number>((a, b) => a + (b ?? 0), 0);
 }
-
-/** Starts a download of `blob` named `fileName`. Throws a plain message where the device cannot save files. */
-export function downloadBlob(blob: Blob, fileName: string): void {
-  const cannot = 'This device cannot save files from Schola. Nothing was downloaded.';
-  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') throw new Error(cannot);
-  let url: string;
-  try {
-    url = URL.createObjectURL(blob);
-  } catch {
-    throw new Error(cannot);
-  }
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.rel = 'noopener';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL?.(url), 10_000);
-}

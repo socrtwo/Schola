@@ -3,14 +3,16 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { Download, RotateCcw, ShieldCheck } from 'lucide-react';
 import { recordAudit } from '../../../core/audit';
 import type { BackupFile } from '../../../core/backup';
+import { DomainError } from '../../../core/errors';
 import { useAction, useAuth, usePermission, useStore } from '../../../core/react';
 import { canBackUpEverything } from '../../../core/roles';
 import {
   backupFileName, backupToText, collectionsLeftAlone, createBackup, parseBackup, restoreBackup, type TransferReport,
 } from '../../../storage/backup';
 import { ConfirmDialog, Notice, useToast } from '../../../ui';
+import { saveFile } from '../../../ui/download';
 import {
-  ProgressList, Section, STAFF_ACCOUNTS_NOT_RESTORED, downloadBlob, explainFailure, summarizeCounts, totalRecords,
+  ProgressList, Section, STAFF_ACCOUNTS_NOT_RESTORED, explainFailure, summarizeCounts, totalRecords,
 } from './shared';
 
 function formatWhen(iso: string): string {
@@ -51,7 +53,9 @@ export function BackupSection() {
     const outcome = await run(async () => {
       const backup = await createBackup(store);
       const fileName = backupFileName();
-      downloadBlob(new Blob([backupToText(backup)], { type: 'application/json' }), fileName);
+      const saved = await saveFile(fileName, backupToText(backup), 'application/json');
+      if (saved === 'cancelled') throw new DomainError('cancelled', 'The window was closed without choosing where the file should go.');
+      if (saved === 'failed') throw new DomainError('no-downloads', 'This device cannot save files from Schola. Nothing was downloaded.');
       return { backup, fileName };
     });
     setDownloading(false);

@@ -10,7 +10,7 @@ import { contextOf, demo, MADE_AT } from './helpers';
 
 const { cx, viewer, settings } = contextOf(demo());
 const catalogOf = (s: SubjectKey) => fieldCatalog(s, settings, viewer);
-const docs = READY.map(r => [r.key, runParts(r.title, possibleParts(r, catalogOf, () => true), catalogOf, cx, { figures: r.figures?.(cx, { mode: 'current-previous' }), notes: r.notes?.(cx) }, MADE_AT)] as const);
+const docs = READY.map(r => [r.key, runParts(r.title, possibleParts(r.parts, catalogOf, viewer), catalogOf, cx, { figures: r.figures?.(cx, { mode: 'current-previous' }), notes: r.notes?.(cx) }, MADE_AT)] as const);
 const charts = docs.flatMap(([key, d]) => d.sections.flatMap(s => (s.charts ?? []).map(c => [`${key}: ${c.title}`, c] as const)));
 
 const tiny = (over: Partial<ReportDoc> = {}): ReportDoc => ({

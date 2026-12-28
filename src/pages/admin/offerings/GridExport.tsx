@@ -1,25 +1,33 @@
-/** Download the offerings grid (the school's spreadsheet columns) as a CSV file Excel opens. */
+/** Download the offerings grid (the school's spreadsheet columns) as an Excel or a CSV file. */
 import { useState } from 'react';
 import { Download } from 'lucide-react';
 import { recordAudit } from '../../../core/audit';
 import type { Offering } from '../../../core/model';
-import { offeringGridCsv, offeringGridFileName, offeringGridRows } from '../../../core/offeringGrid';
-import { useAction, useAuth, usePermission, useStore } from '../../../core/react';
-import { Modal, Notice, useToast } from '../../../ui';
-import { downloadText } from './download';
+import { offeringGridCsv, offeringGridDoc, offeringGridFileName, offeringGridRows } from '../../../core/offeringGrid';
+import { useAction, useAuth, usePermission, useSettings, useStore } from '../../../core/react';
+import { Modal, Notice } from '../../../ui';
+import { CSV_TYPE, EXCEL_TYPE, useSaveFile } from '../../../ui/download';
 
-export function GridExportButton({ offerings, label, onDownload = downloadText }: {
+/** How the figures are worked out: in the window, and on the Excel file's last sheet. */
+const NOTES = [
+  'Registered: people enrolled (not waitlisted or cancelled).',
+  'Paying at the door: walk-ins recorded at each meeting, when there is a door price.',
+  'Total attending: people marked present at each meeting plus walk-ins, added up over all meetings.',
+  'Presenter’s pay: the planned fee, until a presenter fee is recorded under Expenses for the offering. After that, the amount recorded there is used instead.',
+  'Profit or loss: registration fees + door admissions − presenter’s pay − other costs − other expenses recorded for the offering.',
+];
+
+export function GridExportButton({ offerings, label }: {
   /** The offerings to put in the grid (what the list shows). */
   offerings: readonly Offering[];
   /** e.g. the term name, used in the file name. */
   label: string | null;
-  /** Replaceable in tests. */
-  onDownload?: (fileName: string, text: string) => void;
 }) {
   const store = useStore();
   const { user } = useAuth();
   const run = useAction();
-  const toast = useToast();
+  const saveFile = useSaveFile();
+  const settings = useSettings();
   // Records this account may not see are left out of the sums, not counted as zero.
   const seeExpenses = usePermission('expenses.view');
   const seeMeetings = usePermission('rosters.view');
@@ -27,7 +35,7 @@ export function GridExportButton({ offerings, label, onDownload = downloadText }
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  const download = async () => {
+  const download = async (kind: 'csv' | 'xlsx') => {
     setBusy(true);
     setProblem(null);
     const ids = offerings.map(o => o.id);
@@ -42,18 +50,17 @@ export function GridExportButton({ offerings, label, onDownload = downloadText }
         seeExpenses ? store.collection('expenses').list(byOffering) : null,
       ]);
       const rows = offeringGridRows({ offerings, presenters, hosts, enrollments, sessions, attendance, expenses });
-      const fileName = offeringGridFileName(label);
-      onDownload(fileName, offeringGridCsv(rows));
-      await recordAudit(store, user, { action: 'export', collection: 'offerings', summary: `Downloaded the offerings grid (${rows.length} offerings) as ${fileName}.` });
-      return fileName;
+      const fileName = offeringGridFileName(label, kind);
+      const file = kind === 'csv' ? offeringGridCsv(rows)
+        // The part that writes Excel files is large: it is loaded when somebody wants one.
+        : (await import('../../../files/xlsx')).reportXlsx(offeringGridDoc(rows, { school: settings.data?.org.name ?? '', covers: label, notes: NOTES }));
+      const saved = await saveFile(fileName, file, kind === 'csv' ? CSV_TYPE : EXCEL_TYPE, { done: `Downloaded ${fileName}. Look for it in your Downloads folder.` });
+      if (saved) await recordAudit(store, user, { action: 'export', collection: 'offerings', summary: `Downloaded the offerings grid (${rows.length} offerings) as ${fileName}.` });
+      return saved;
     });
     setBusy(false);
-    if (out.ok) {
-      toast.info(`Downloaded ${out.value}. Look for it in your Downloads folder.`);
-      setOpen(false);
-    } else {
-      setProblem(out.error ?? 'The file could not be made.');
-    }
+    if (!out.ok) setProblem(out.error ?? 'The file could not be made.');
+    else if (out.value) setOpen(false);
   };
 
   return (
@@ -69,32 +76,26 @@ export function GridExportButton({ offerings, label, onDownload = downloadText }
           footer={
             <>
               <button type="button" className="btn-secondary" onClick={() => setOpen(false)} disabled={busy}>Cancel</button>
-              <button type="button" className="btn-primary" onClick={download} disabled={busy}>
-                {busy ? 'Preparing…' : `Download ${offerings.length} offering${offerings.length === 1 ? '' : 's'}`}
+              <button type="button" className="btn-secondary" onClick={() => void download('csv')} disabled={busy}>CSV file</button>
+              <button type="button" className="btn-primary" onClick={() => void download('xlsx')} disabled={busy}>
+                {busy ? 'Preparing…' : `Excel file (${offerings.length} offering${offerings.length === 1 ? '' : 's'})`}
               </button>
             </>
           }
         >
           <div className="space-y-3 text-base text-gray-900">
             <p>
-              This makes a spreadsheet file (CSV) of the offerings now listed, one row each: number, title, description,
+              This makes a spreadsheet of the offerings now listed, one row each: number, title, description,
               presenter and biography, host, picture link, cost, presenter&rsquo;s pay, number registered, enrollment
               maximum, number paying at the door, door price, total attending, and profit or loss.
             </p>
-            <p>Excel, Numbers and Google Sheets open it. A true Excel (.xlsx) file will come with the reports module.</p>
+            <p>
+              The Excel file (.xlsx) has filters in its headings and amounts of money you can add up. The CSV file has the
+              same columns as plain text, for programs that do not open Excel files.
+            </p>
             <Notice tone="info" title="How the figures are worked out">
               <ul className="list-disc pl-5 space-y-1">
-                <li>Registered: people enrolled (not waitlisted or cancelled).</li>
-                <li>Paying at the door: walk-ins recorded at each meeting, when there is a door price.</li>
-                <li>Total attending: people marked present at each meeting plus walk-ins, added up over all meetings.</li>
-                <li>
-                  Presenter&rsquo;s pay: the planned fee, until a presenter fee is recorded under Expenses for the
-                  offering. After that, the amount recorded there is used instead.
-                </li>
-                <li>
-                  Profit or loss: registration fees + door admissions − presenter&rsquo;s pay − other costs − other
-                  expenses recorded for the offering.
-                </li>
+                {NOTES.map(n => <li key={n}>{n}</li>)}
               </ul>
             </Notice>
             {(!seeExpenses || !seeMeetings) && (

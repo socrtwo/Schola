@@ -17,21 +17,6 @@ export function toCsv(rows: readonly (readonly (string | number | boolean | null
   return rows.map(r => r.map(cell).join(',')).join('\r\n');
 }
 
-/** Start a download of the rows as a CSV file. Returns false when this device cannot save files this way. */
-export function downloadCsv(fileName: string, rows: readonly (readonly (string | number | boolean | null | undefined)[])[]): boolean {
-  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') return false;
-  const blob = new Blob(['\uFEFF' + toCsv(rows)], { type: 'text/csv;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  return true;
-}
-
 /** "schola-people-2026-12-20.csv" */
 export function datedFileName(stem: string): string {
   return `${stem}-${localISODate()}.csv`;

@@ -1,12 +1,18 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { fileURLToPath } from 'node:url';
+
+const nothing = fileURLToPath(new URL('./src/files/nothing.ts', import.meta.url));
 
 export default defineConfig({
   // Surfaces the package.json version (CI stamps it from the release tag) in the UI.
   define: {
     __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? 'dev'),
   },
+  // jsPDF brings these along for turning web pages and SVG files into a PDF, which Schola
+  // does not do. Left in, they would be 600 KB more for every device to download.
+  resolve: { alias: { canvg: nothing, html2canvas: nothing, dompurify: nothing } },
   plugins: [
     react(),
     VitePWA({

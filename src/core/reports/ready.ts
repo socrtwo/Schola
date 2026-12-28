@@ -3,13 +3,14 @@
  * build themselves, so any of them can be opened in the builder and changed.
  */
 import { reportingThresholdCents } from '../ledger';
-import { formatPrice } from '../money';
-import type { ReportContext } from './context';
+import { formatCents, formatPrice } from '../money';
+import { COLLECTION_NAMES } from './access';
+import type { ReportCollection, ReportContext } from './context';
 import { chosenTerms } from './choose';
 import { EMPTY } from './definition';
-import type { FieldCatalog } from './subjects';
-import { definitionProblems, runReport } from './run';
-import { TERM_NONE, type Figure, type Period, type ReportDefinition, type ReportDoc, type SubjectKey, type TermChoice } from './types';
+import { subjectOf, type FieldCatalog } from './subjects';
+import { definitionProblems, recordsNeeded, runReport, suggestTitle } from './run';
+import { TERM_NONE, type Figure, type Period, type ReportDefinition, type ReportDoc, type SubjectKey, type TermChoice, type Viewer } from './types';
 
 export const READY_GROUPS = ['For the council', 'Registration', 'People', 'Attendance', 'Money', 'Program', 'Office'] as const;
 export type ReadyGroup = typeof READY_GROUPS[number];
@@ -22,6 +23,8 @@ export interface ReadyReport {
   parts: ReportDefinition[];
   /** Figures at the top, before the parts. */
   figures?: (cx: ReportContext, terms: TermChoice) => Figure[];
+  /** The records those are worked out from. */
+  figureNeeds?: readonly ReportCollection[];
   notes?: (cx: ReportContext) => string[];
 }
 
@@ -71,7 +74,7 @@ function termComparison(cx: ReportContext, terms: TermChoice): Figure[] {
   if (cx.has('sessions', 'attendance') && f.attendanceRate !== null) {
     out.push({ label: 'Attendance rate', value: f.attendanceRate, type: 'percent', hint: old && old.attendanceRate !== null ? hint(`${Math.round(old.attendanceRate * 100)}%`) : undefined });
   }
-  if (cx.has('payments')) out.push({ label: 'Money received', value: f.receivedCents, type: 'money', hint: old ? hint(formatPrice(old.receivedCents)) : undefined });
+  if (cx.has('payments')) out.push({ label: 'Money received', value: f.receivedCents, type: 'money', hint: old ? hint(formatCents(old.receivedCents)) : undefined });
   return out;
 }
 
@@ -81,6 +84,7 @@ export const READY: readonly ReadyReport[] = [
     key: 'term-report', group: 'For the council', title: 'Term report',
     about: 'The whole term on a few pages: registrations, places, how full the offerings are, attendance and money, next to the term before.',
     figures: termComparison,
+    figureNeeds: ['terms', 'offerings', 'registrations', 'enrollments', 'people', 'sessions', 'attendance', 'payments'],
     parts: [
       totals('How registrations came in', 'registrations', [{ field: 'registration.source' }], [count], { terms: TWO, compare: 'terms', filters: live, chart: 'bar' }),
       totals('Places taken by category', 'places', [{ field: 'offering.category' }], [count], { terms: TWO, compare: 'terms', filters: enrolled, chart: 'bar' }),
@@ -308,9 +312,29 @@ export function withChoices(parts: readonly ReportDefinition[], terms: TermChoic
   }));
 }
 
+/** Why a part cannot be made for this person, as something to say about it; null = it can. */
+export function partProblem(p: ReportDefinition, catalogOf: (s: SubjectKey) => FieldCatalog, viewer: Viewer): string | null {
+  const { collection } = subjectOf(p.subject);
+  if (!viewer.reads(collection)) return `Your account does not show ${COLLECTION_NAMES[collection]}.`;
+  return definitionProblems(p, catalogOf(p.subject))[0] ?? null;
+}
+
 /** The parts this person's account can make; empty = the report is not for them. */
-export function possibleParts(r: ReadyReport, catalogOf: (s: SubjectKey) => FieldCatalog, reads: (s: SubjectKey) => boolean): ReportDefinition[] {
-  return r.parts.filter(p => reads(p.subject) && definitionProblems(p, catalogOf(p.subject)).length === 0);
+export function possibleParts(parts: readonly ReportDefinition[], catalogOf: (s: SubjectKey) => FieldCatalog, viewer: Viewer): ReportDefinition[] {
+  return parts.filter(p => partProblem(p, catalogOf, viewer) === null);
+}
+
+/** What is said about the parts that were left out. */
+export function leftOut(parts: readonly ReportDefinition[], catalogOf: (s: SubjectKey) => FieldCatalog, viewer: Viewer): string[] {
+  return parts.flatMap(p => {
+    const why = partProblem(p, catalogOf, viewer);
+    return why ? [`“${p.title.trim() || suggestTitle(p, catalogOf(p.subject))}” is not in this report. ${why}`] : [];
+  });
+}
+
+/** All the records the parts and the figures at the top are made from. */
+export function recordsForParts(parts: readonly ReportDefinition[], catalogOf: (s: SubjectKey) => FieldCatalog, viewer: Viewer, more: readonly ReportCollection[] = []): ReportCollection[] {
+  return [...new Set([...parts.flatMap(p => recordsNeeded(p, catalogOf(p.subject), viewer.reads)), ...more.filter(viewer.reads)])];
 }
 
 /** Puts the parts of a report together in one document. */

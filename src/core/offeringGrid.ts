@@ -37,7 +37,8 @@
 import type {
   Attendance, Cents, Enrollment, Expense, Host, ID, Offering, Presenter, SessionLog,
 } from './model';
-import { centsToDecimal } from './money';
+import { plainValue } from './reports/format';
+import type { CellValue, ReportDoc, ValueType } from './reports/types';
 
 export interface OfferingGridInput {
   offerings: readonly Offering[];
@@ -159,31 +160,46 @@ export function offeringGridRows(input: OfferingGridInput): OfferingGridRow[] {
   return rows.sort((a, b) => compareOfferingNumbers(a.number, b.number) || a.title.localeCompare(b.title));
 }
 
+interface GridColumn { label: string; type: ValueType; cell: (r: OfferingGridRow) => CellValue }
 /** The grid's columns, in the order the school asked for. */
-export const OFFERING_GRID_COLUMNS: readonly { label: string; value: (r: OfferingGridRow) => string | number }[] = [
-  { label: 'Offering number', value: r => r.number },
-  { label: 'Title', value: r => r.title },
-  { label: 'Description', value: r => r.description },
-  { label: 'Presenter name', value: r => r.presenterNames },
-  { label: 'Presenter biography', value: r => r.presenterBios },
-  { label: 'Host', value: r => r.host },
-  { label: 'Image link', value: r => r.imageUrl },
-  { label: 'Cost', value: r => centsToDecimal(r.costCents) },
-  { label: "Presenter's remuneration", value: r => centsToDecimal(r.presenterPayCents) },
-  { label: 'Number registered', value: r => r.registered },
-  { label: 'Enrollment maximum', value: r => (r.capacity === null ? '' : r.capacity) },
-  { label: 'Number paying at the door', value: r => r.doorPayers ?? '' },
-  { label: 'Door price', value: r => (r.doorPriceCents === null ? '' : centsToDecimal(r.doorPriceCents)) },
-  { label: 'Total attending', value: r => r.totalAttending ?? '' },
-  { label: 'Profit or loss', value: r => (r.profitCents === null ? '' : centsToDecimal(r.profitCents)) },
+export const OFFERING_GRID_COLUMNS: readonly GridColumn[] = [
+  { label: 'Offering number', type: 'text', cell: r => r.number },
+  { label: 'Title', type: 'text', cell: r => r.title },
+  { label: 'Description', type: 'longtext', cell: r => r.description },
+  { label: 'Presenter name', type: 'text', cell: r => r.presenterNames },
+  { label: 'Presenter biography', type: 'longtext', cell: r => r.presenterBios },
+  { label: 'Host', type: 'text', cell: r => r.host },
+  { label: 'Image link', type: 'text', cell: r => r.imageUrl },
+  { label: 'Cost', type: 'money', cell: r => r.costCents },
+  { label: "Presenter's remuneration", type: 'money', cell: r => r.presenterPayCents },
+  { label: 'Number registered', type: 'count', cell: r => r.registered },
+  { label: 'Enrollment maximum', type: 'count', cell: r => r.capacity },
+  { label: 'Number paying at the door', type: 'count', cell: r => r.doorPayers },
+  { label: 'Door price', type: 'money', cell: r => r.doorPriceCents },
+  { label: 'Total attending', type: 'count', cell: r => r.totalAttending },
+  { label: 'Profit or loss', type: 'money', cell: r => r.profitCents },
 ];
 
 /** Header row plus one row per offering, as spreadsheet cells. */
 export function offeringGridTable(rows: readonly OfferingGridRow[]): (string | number)[][] {
   return [
     OFFERING_GRID_COLUMNS.map(c => c.label),
-    ...rows.map(r => OFFERING_GRID_COLUMNS.map(c => c.value(r))),
+    ...rows.map(r => OFFERING_GRID_COLUMNS.map(c => plainValue(c.cell(r), c.type))),
   ];
+}
+
+/** The grid as a report, for the Excel file: amounts stay numbers there. */
+export function offeringGridDoc(rows: readonly OfferingGridRow[], about: { school: string; covers: string | null; notes: string[] }, madeAt = new Date().toISOString()): ReportDoc {
+  return {
+    title: 'Offerings grid', school: about.school, covers: about.covers ? [about.covers] : [], notes: about.notes, madeAt,
+    sections: [{
+      title: 'Offerings',
+      table: {
+        columns: OFFERING_GRID_COLUMNS.map((c, i) => ({ key: `c${i}`, label: c.label, type: c.type })),
+        rows: rows.map(r => OFFERING_GRID_COLUMNS.map(c => (c.cell(r) === '' ? null : c.cell(r)))),
+      },
+    }],
+  };
 }
 
 /** Byte-order mark: tells Excel the file is UTF-8 (otherwise "é" and "–" come out garbled). */
@@ -215,7 +231,7 @@ export function offeringGridCsv(rows: readonly OfferingGridRow[]): string {
 }
 
 /** e.g. "offerings-fall-2026.csv". */
-export function offeringGridFileName(label?: string | null): string {
+export function offeringGridFileName(label?: string | null, ending: 'csv' | 'xlsx' = 'csv'): string {
   const slug = (label ?? '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  return `offerings${slug ? `-${slug}` : ''}.csv`;
+  return `offerings${slug ? `-${slug}` : ''}.${ending}`;
 }

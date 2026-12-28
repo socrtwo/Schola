@@ -189,6 +189,22 @@ async function register(page, open, text) {
   await step('confirmation');
 }
 
+/** A report, and the page where one is put together: they have no place in the menu. */
+const REPORTS = ['?report=term-report', '?report=grid', '?report=pace', '?build=term-report'].map(q => async (page, open, text) => {
+  await open(`/admin/reports${q}`);
+  await page.getByText(/^Made \w+ \d/).first().waitFor();
+  await look(page, `/admin/reports${q}`, text);
+});
+
+async function chooseColumns(page, open, text) {
+  await open('/admin/reports?build=new');
+  await page.getByText(/^Made \w+ \d/).first().waitFor();
+  await look(page, '/admin/reports › a new report', text);
+  await button(page, 'Choose columns').click();
+  await page.getByRole('dialog').waitFor();
+  await look(page, '/admin/reports › the columns', text);
+}
+
 async function main() {
   if (!existsSync('dist/index.html')) throw new Error('There is nothing to look at yet. Run "npm run build" first.');
   const server = await preview({ preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
@@ -197,14 +213,14 @@ async function main() {
   try {
     const { staff, memory } = await demonstrationSchool(browser, url);
     if (staff.length < 25) throw new Error(`Only ${staff.length} staff pages were found in the menu.`);
-    const jobs = TEXT.flatMap(text => [register, ...[...PUBLIC, ...staff].map(visit)].map(work => ({ text, work })));
+    const jobs = TEXT.flatMap(text => [register, chooseColumns, ...REPORTS, ...[...PUBLIC, ...staff].map(visit)].map(work => ({ text, work })));
     await Promise.all(Array.from({ length: WORKERS }, async () => {
       for (let job = jobs.shift(); job; job = jobs.shift()) {
         const { text, work } = job;
         await withPage(browser, url, memory, text, (page, open) => work(page, open, text));
       }
     }));
-    console.log(`Looked at ${PUBLIC.length} public pages, ${staff.length} staff pages and the registration steps: ${measured} views in all.`);
+    console.log(`Looked at ${PUBLIC.length} public pages, ${staff.length} staff pages, reports and the registration steps: ${measured} views in all.`);
   } finally {
     await browser.close();
     await new Promise(done => { server.httpServer.close(done); server.httpServer.closeAllConnections?.(); });

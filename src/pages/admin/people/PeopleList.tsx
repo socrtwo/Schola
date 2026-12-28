@@ -7,7 +7,8 @@ import { duplicateCandidates, runAllOrNothing } from '../../../core/merge';
 import { useAuth, useCanSeeEmail, usePermission, useQuery, useSettings, useStore } from '../../../core/react';
 import { formatDate, formatPhone } from '../../../core/text';
 import { ConfirmDialog, EmptyState, Notice, PageHeader, TableBox, TextField, useSave, useToast } from '../../../ui';
-import { datedFileName, downloadCsv } from './csv';
+import { CSV_TYPE, useSaveFile } from '../../../ui/download';
+import { datedFileName, toCsv } from './csv';
 import { peopleExportRows } from './exportPeople';
 import { ImportPeople } from './ImportPeople';
 import { PersonForm } from './PersonForm';
@@ -41,6 +42,7 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
   const [importing, setImporting] = useState(false);
   const [numbering, setNumbering] = useState(false);
   const save = useSave();
+  const saveFile = useSaveFile();
 
   const live = useMemo(() => people.data.filter(p => !p.mergedIntoId).sort(byName), [people.data]);
   const matches = useMemo(() => live.filter(p => matchesPerson(p, search, showContact, showEmail)), [live, search, showContact, showEmail]);
@@ -66,16 +68,16 @@ export function PeopleList({ onOpenPerson, onShowDuplicates }: Props) {
 
   const exportCsv = async () => {
     const rows = peopleExportRows(live, settings?.customFields ?? [], showContact, showEmail);
-    if (!downloadCsv(datedFileName('schola-people'), rows)) {
-      toast.error('This device cannot save files from here. Try Schola in a web browser or the desktop app.');
-      return;
-    }
+    const saved = await saveFile(datedFileName('schola-people'), toCsv(rows), CSV_TYPE, {
+      done: `Exported ${plural(live.length, 'person', 'people')}.`,
+      failed: 'This device cannot save files from here. Try Schola in a web browser or the desktop app.',
+    });
+    if (!saved) return;
     await recordAudit(store, user, {
       action: 'export', collection: 'people',
       summary: `Exported ${plural(live.length, 'person', 'people')} to CSV${showContact ? ' (with contact details)'
         : showEmail ? ' (with email addresses, without other contact details)' : ' (without contact details)'}.`,
     });
-    toast.info(`Exported ${plural(live.length, 'person', 'people')}.`);
   };
 
   return (

@@ -9,8 +9,9 @@ import { formatCents } from '../../../core/money';
 import { formatShortDate, weekContaining } from '../../../core/schedule';
 import { TERM_NONE } from '../../../core/reports/types';
 import { usePermission, useStore } from '../../../core/react';
-import { SelectField, TableBox, useToast } from '../../../ui';
-import { downloadCsv, type Cell } from './csv';
+import { SelectField, TableBox } from '../../../ui';
+import { CSV_TYPE, useSaveFile } from '../../../ui/download';
+import { toCsv, type Cell } from './csv';
 
 export { byNumber, offeringInTerm } from '../../../core/reports/figures';
 export { TERM_NONE };
@@ -65,18 +66,13 @@ export function weekWords(date: ISODate, weekStartsOn: 0 | 1): string {
   return `${formatShortDate(w.start)} to ${formatShortDate(w.end)}`;
 }
 
-/** Starts a CSV download and says truthfully whether the file was made. */
-export function useCsvExport(): (fileName: string, rows: readonly (readonly Cell[])[]) => boolean {
-  const toast = useToast();
-  return useCallback((fileName: string, rows: readonly (readonly Cell[])[]) => {
-    const name = fileName.endsWith('.csv') ? fileName : `${fileName}.csv`;
-    if (downloadCsv(name, rows)) {
-      toast.success(`Downloaded ${name}. Look for it with your downloaded files.`);
-      return true;
-    }
-    toast.error('The spreadsheet file could not be made on this device. Try again, or use Print instead.');
-    return false;
-  }, [toast]);
+/** Makes a CSV file and says truthfully whether it was. */
+export function useCsvExport(): (fileName: string, rows: readonly (readonly Cell[])[]) => Promise<boolean> {
+  const save = useSaveFile();
+  return useCallback((fileName: string, rows: readonly (readonly Cell[])[]) => (
+    save(fileName.endsWith('.csv') ? fileName : `${fileName}.csv`, toCsv(rows), CSV_TYPE, {
+      failed: 'The spreadsheet file could not be made on this device. Try again, or use Print instead.',
+    })), [save]);
 }
 
 export function ExportButton({ onClick, label = 'Download (CSV)', describedBy }: { onClick: () => void; label?: string; describedBy?: string }) {
