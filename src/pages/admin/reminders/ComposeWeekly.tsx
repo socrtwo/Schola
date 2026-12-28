@@ -9,7 +9,7 @@ import {
 } from '../../../core/weekly';
 import { ConfirmDialog, Notice, TextAreaField, TextField, useToast } from '../../../ui';
 import { registerAddress } from '../posters/registerAddress';
-import { fileSlug } from '../reports/csv';
+import { fileSlug } from '../../../core/text';
 import { ExportButton, LoadError, useCsvExport } from '../reports/shared';
 import { CopyBox, CopyButton } from './CopyBox';
 import { logHandedOffWeekly } from './logMessage';

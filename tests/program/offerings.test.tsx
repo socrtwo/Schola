@@ -417,8 +417,7 @@ describe('Status, copying and the grid', () => {
     await open();
     await user.click(screen.getByRole('button', { name: /Download grid for Excel/ }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText(/A true Excel \(.xlsx\) file will come with the reports module/)).toBeTruthy();
-    await user.click(within(dialog).getByRole('button', { name: 'Download 2 offerings' }));
+    await user.click(within(dialog).getByRole('button', { name: 'CSV file' }));
     await waitFor(() => expect(blobs).toHaveLength(1));
     expect(click).toHaveBeenCalled();
     const bytes = new Uint8Array(await blobs[0].arrayBuffer());
@@ -444,7 +443,7 @@ describe('Status, copying and the grid', () => {
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(/may not see expenses, so profit or loss is left blank/)).toBeTruthy();
     expect(within(dialog).queryByText(/may not see meetings/)).toBeNull();
-    await user.click(within(dialog).getByRole('button', { name: 'Download 2 offerings' }));
+    await user.click(within(dialog).getByRole('button', { name: 'CSV file' }));
     await waitFor(() => expect(blobs).toHaveLength(1));
     const lines = (await blobs[0].text()).trim().split('\r\n');
     expect(lines[1].endsWith(',15.00,50.00,1,,0,20.00,0,')).toBe(true);

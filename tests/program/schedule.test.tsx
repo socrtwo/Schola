@@ -1,10 +1,11 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Role } from '../../src/core/roles';
 import type { DataStore } from '../../src/core/store';
 import Schedule from '../../src/pages/admin/Schedule';
 import { offering } from '../helpers/factories';
+import { captureDownloads } from '../publicity/helpers';
 import { renderAs } from './render';
 import { seedProgram, type ProgramSeed } from './seed';
 
@@ -100,5 +101,33 @@ describe('Schedule', () => {
     await open('/?date=2026-09-08');
     await user.click(screen.getByRole('button', { name: 'Print' }));
     expect(print).toHaveBeenCalled();
+  });
+});
+
+describe('the schedule as a calendar file', () => {
+  it('holds every published meeting to come, with its place, but none that was called off', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-09-09T12:00:00'));
+    const captured = captureDownloads();
+    try {
+      const { store, seeded } = await open('/?date=2026-09-08');
+      await store.collection('sessions').insert({ offeringId: seeded.painting.id, date: '2026-09-15', held: false, walkInCount: 0 } as never);
+      await screen.findByRole('button', { name: 'Calendar file' });
+      const read = async () => {
+        captured.files.length = 0;
+        await userEvent.setup().click(screen.getByRole('button', { name: 'Calendar file' }));
+        await waitFor(() => expect(captured.files).toHaveLength(1));
+        return (await captured.files[0].text()).replace(/\r\n /g, '');
+      };
+      let file = '';
+      await waitFor(async () => { file = await read(); expect(file).not.toMatch(/DTSTART:20260915T1[04]0000Z?\r\n[^]*?SUMMARY:Painting/); });
+      expect(captured.files[0].name).toBe('schedule-Fall-2026.ics');
+      expect(file).toContain('SUMMARY:Birds of the Valley');
+      expect(file).toContain('SUMMARY:Poetry Morning');
+      expect(file).toContain('LOCATION:Community Hall\\, Room A');
+      expect(file).not.toContain('Draft Talk');
+      // Six Tuesdays from September 8: one is over, one was called off.
+      expect(file.match(/SUMMARY:Painting for Beginners/g)).toHaveLength(4);
+    } finally { captured.restore(); }
   });
 });

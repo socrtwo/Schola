@@ -92,3 +92,9 @@ export function genId(prefix = ''): string {
   idCounter = (idCounter + 1) % 1296;
   return `${prefix}${Date.now().toString(36)}-${rand}${idCounter.toString(36).padStart(2, '0')}`;
 }
+
+/** Something every operating system accepts as a file name. */
+export function fileSlug(text: string, fallback = 'export'): string {
+  const slug = text.replace(/[\\/:*?"<>|#%&{}$!'@+`=]+/g, ' ').trim().replace(/[\s.]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+  return slug.slice(0, 80) || fallback;
+}

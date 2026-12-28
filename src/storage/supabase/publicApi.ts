@@ -115,8 +115,9 @@ export function assembleCatalog(catalog: ListedCatalog): PublicOffering[] {
 interface SchoolInfoRow {
   org: OrgProfile; offeringKinds: OfferingKind[]; registration: RegistrationRules;
   formFields: CustomFieldDef[]; policies: PolicyPage[]; membershipLabel: string | null;
-  /** These two are missing while the project still has older tables. */
+  /** These are missing while the project still has older tables. */
   currentTermId?: ID | null;
+  timezone?: string | null;
   directory?: PublicDirectory | null;
 }
 
@@ -168,6 +169,7 @@ export class SupabasePublicApi implements PublicRegistrationApi {
       policies: info.policies ?? [],
       membershipLabel: info.membershipLabel ?? null,
       currentTermId: info.currentTermId ?? null,
+      timezone: info.timezone || null,
       directory: info.directory ?? null,
     };
   }

@@ -39,6 +39,7 @@ async function seed(store: DataStore) {
 }
 
 const settings = { currentTermId: 't1' };
+const route = '/admin/reports?tab=overview';
 
 /** A memory store that cannot read one collection (a damaged file, say). */
 class UnreadableStore extends MemoryStore {
@@ -70,9 +71,9 @@ afterEach(() => {
 
 describe('Reports: registrations and places', () => {
   it('shows registrations by source, how full each offering is (chart and table) and the waitlists', async () => {
-    await renderPage(<Reports />, { roles: ['reports'], seed, settings });
+    await renderPage(<Reports />, { roles: ['reports'], seed, settings, route });
     expect(await screen.findByRole('tab', { name: /Registrations and places/ })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByLabelText('Term')).toHaveValue('t1');
+    expect(await screen.findByLabelText('Term')).toHaveValue('t1');
 
     expect(stat('Registrations')).toHaveTextContent('3');
     expect(stat('People with a place')).toHaveTextContent('2');
@@ -100,7 +101,7 @@ describe('Reports: registrations and places', () => {
   it('switches term and says plainly when a term has nothing yet', async () => {
     const user = userEvent.setup();
     await renderPage(<Reports />, {
-      roles: ['reports'], settings,
+      roles: ['reports'], settings, route,
       seed: async store => {
         await seed(store);
         await store.collection('terms').insert({ ...term({ name: 'Winter 2027', sequence: 3, startDate: '2027-01-05', endDate: '2027-03-20', status: 'planning' }), id: 't2' });
@@ -117,7 +118,7 @@ describe('Reports: registrations and places', () => {
     const user = userEvent.setup();
     const downloads = captureDownloads();
     try {
-      await renderPage(<Reports />, { roles: ['reports'], seed, settings });
+      await renderPage(<Reports />, { roles: ['reports'], seed, settings, route });
       const card = await screen.findByRole('region', { name: 'How full each offering is' });
       await user.click(within(card).getByRole('button', { name: 'Download this table (CSV)' }));
       expect(downloads.files.map(f => f.name)).toEqual(['places-Fall-2026.csv']);
@@ -137,7 +138,7 @@ describe('Reports: registrations and places', () => {
     // jsdom without the download machinery a browser has.
     (URL as unknown as { createObjectURL?: unknown }).createObjectURL = undefined;
     try {
-      await renderPage(<Reports />, { roles: ['reports'], seed, settings });
+      await renderPage(<Reports />, { roles: ['reports'], seed, settings, route });
       const card = await screen.findByRole('region', { name: 'Registrations by how they came in' });
       await user.click(within(card).getByRole('button', { name: 'Download this table (CSV)' }));
       const message = await screen.findByText(/The spreadsheet file could not be made on this device/);
@@ -151,15 +152,15 @@ describe('Reports: registrations and places', () => {
 
 describe('Reports: permissions', () => {
   it('turns away accounts without reports access', async () => {
-    await renderPage(<Reports />, { roles: ['publicity'], seed, settings });
+    await renderPage(<Reports />, { roles: ['publicity'], seed, settings, route });
     expect(await screen.findByText(/not allowed to see reports/)).toBeInTheDocument();
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
   });
 
   it('hides money from accounts without finance access, while still allowing downloads', async () => {
     const user = userEvent.setup();
-    await renderPage(<Reports />, { roles: ['program-chair'], seed, settings });
-    await screen.findByRole('tab', { name: /Registrations and places/ });
+    await renderPage(<Reports />, { roles: ['program-chair'], seed, settings, route });
+    await screen.findByRole('region', { name: 'Waitlists' });
     expect(screen.queryByRole('tab', { name: /Money/ })).not.toBeInTheDocument();
     expect(within(region('Waitlists')).getByRole('button', { name: 'Download this table (CSV)' })).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: /Compare two terms/ }));
@@ -171,8 +172,9 @@ describe('Reports: permissions', () => {
 
   it('shows money without names or downloads to an executive (finance access, no people or export access)', async () => {
     const user = userEvent.setup();
-    await renderPage(<Reports />, { roles: ['executive'], seed, settings });
+    await renderPage(<Reports />, { roles: ['executive'], seed, settings, route });
     await user.click(await screen.findByRole('tab', { name: /Money/ }));
+    await screen.findByRole('group', { name: 'Received for this term' });
     expect(stat('Received for this term')).toHaveTextContent('$200.00');
     const balances = within(region('Balances'));
     expect(balances.getByText(/1 person owes \$35.00/)).toBeInTheDocument();
@@ -184,7 +186,7 @@ describe('Reports: permissions', () => {
 
 describe('Reports where a server keeps single payments from a role', () => {
   it('say so instead of showing sums of nothing', async () => {
-    await renderPage(<Reports />, { roles: ['executive'], seed, settings, store: new GuardedStore() });
+    await renderPage(<Reports />, { roles: ['executive'], seed, settings, route, store: new GuardedStore() });
     expect(await screen.findByText(/Your account does not show single payments, so there are no money figures here/)).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: /Money/ })).not.toBeInTheDocument();
     expect(screen.queryByText('$0.00')).not.toBeInTheDocument();
@@ -194,8 +196,9 @@ describe('Reports where a server keeps single payments from a role', () => {
 describe('Reports: money, attendance and comparison', () => {
   it('shows money by method, by purpose, by offering and the balances to the treasurer', async () => {
     const user = userEvent.setup();
-    await renderPage(<Reports />, { roles: ['treasurer'], seed, settings });
+    await renderPage(<Reports />, { roles: ['treasurer'], seed, settings, route });
     await user.click(await screen.findByRole('tab', { name: /Money/ }));
+    await screen.findByRole('group', { name: 'Received for this term' });
     expect(stat('Received for this term')).toHaveTextContent('$200.00');
     expect(stat('Still owed to the school')).toHaveTextContent('$35.00');
     expect(screen.getByText(/\$100.00 in 1 payment is not tied to any term/)).toBeInTheDocument();
@@ -219,8 +222,9 @@ describe('Reports: money, attendance and comparison', () => {
 
   it('shows attendance rates per offering from the marks taken', async () => {
     const user = userEvent.setup();
-    await renderPage(<Reports />, { roles: ['reports'], seed, settings });
+    await renderPage(<Reports />, { roles: ['reports'], seed, settings, route });
     await user.click(await screen.findByRole('tab', { name: /Attendance/ }));
+    await screen.findByRole('group', { name: 'Walk-ins' });
     expect(stat('Attendance')).toHaveTextContent('50%');
     expect(stat('Walk-ins')).toHaveTextContent('3');
     const card = within(region('Attendance in each offering'));
@@ -231,9 +235,9 @@ describe('Reports: money, attendance and comparison', () => {
 
   it('compares two terms side by side with separate count and money charts', async () => {
     const user = userEvent.setup();
-    await renderPage(<Reports />, { roles: ['reports'], seed, settings });
+    await renderPage(<Reports />, { roles: ['reports'], seed, settings, route });
     await user.click(await screen.findByRole('tab', { name: /Compare two terms/ }));
-    expect(screen.getByLabelText('First term')).toHaveValue('t1');
+    expect(await screen.findByLabelText('First term')).toHaveValue('t1');
     expect(screen.getByLabelText('Second term')).toHaveValue('t0');
     const table = within(region('Fall 2026 compared with Spring 2026'));
     expect(table.getByRole('row', { name: /Places taken 3 1 \+2/ })).toBeInTheDocument();
@@ -253,17 +257,17 @@ describe('Reports: money, attendance and comparison', () => {
 
 describe('Reports: failures and empty states', () => {
   it('says what could not be loaded instead of showing wrong totals', async () => {
-    await renderPage(<Reports />, { roles: ['treasurer'], seed, settings, store: new UnreadableStore('payments') });
+    await renderPage(<Reports />, { roles: ['treasurer'], seed, settings, route, store: new UnreadableStore('payments') });
     const heading = await screen.findByText('Could not load the payments.');
     const alert = heading.closest('[role="alert"]');
     expect(alert).not.toBeNull();
     expect(alert).toHaveTextContent('The saved data could not be read.');
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'How full each offering is' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Received for this term/)).not.toBeInTheDocument();
   });
 
   it('explains an empty school', async () => {
-    await renderPage(<Reports />, { roles: ['admin'] });
+    await renderPage(<Reports />, { roles: ['admin'], route });
     await waitFor(() => expect(screen.getByText('Nothing to report yet')).toBeInTheDocument());
   });
 });

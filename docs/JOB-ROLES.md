@@ -18,7 +18,7 @@ access**.
 | Whoever arranges rooms | Room setups | *Room setups*: chairs, tables, equipment, what housekeeping confirmed; print the list |
 | Secretary, Assistant Secretary | Secretary | *Council records*: minutes, agendas, notices, bylaws, job descriptions, past catalogs; the *Website* pages |
 | Treasurer, Assistant Treasurer | Treasurer | *Payments*, *Deposit batches*, *Expenses* (with the date of the invoice), *Treasurer's report*: funds, budget, moves between funds; file the report for the council |
-| Registrar | Registrar | *Registrations*, *Enter paper form*, *People*, *Payments*, *Rosters & attendance*, *Reports* |
+| Registrar | Registrar | *Registrations*, *Enter paper form*, *People* (with *Address labels*), *Payments*, *Rosters & attendance* (with *Name tags*), *Reports* (with *Things to check*) |
 | Assistant Registrar | Assistant registrar | *Enter paper form* and the payment that came with it |
 | Catalog editors | Catalog editor, and *Catalog prices and dates* where allowed | Titles, texts and pictures of the offerings |
 | Cover designer | Catalog cover editor | The catalog cover (screen still to come) |
@@ -28,6 +28,7 @@ access**.
 | Awards committee | Awards committee | *Awards*: applications, interviews, nominees, amounts, what was paid; the public page with dates and how to apply |
 | Attendance committee, greeters | Door volunteer | *Rosters & attendance*: who came, walk-ins, payments at the door |
 | Council members | Executive (read-only) | *Booking grid*, *Council records*, *Reports* |
+| Whoever prepares statistics for the council | Reports | *Reports*: every report, money included, and one's own; nothing can be changed. Private details of people only with the tick-box *Private details in reports* |
 | Presenters | Presenter | Their own rosters and attendance |
 
 ## Rules built in

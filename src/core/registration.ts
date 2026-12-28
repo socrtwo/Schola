@@ -907,6 +907,7 @@ export function toPublicSchoolInfo(settings: Settings): PublicSchoolInfo {
     policies: settings.policies.filter(p => p.includeInCatalog).sort((a, b) => a.order - b.order),
     membershipLabel: settings.membership.enabled ? settings.membership.label || 'Membership' : null,
     currentTermId: settings.currentTermId ?? null,
+    timezone: settings.timezone || null,
     directory: toPublicDirectory(settings),
   };
 }

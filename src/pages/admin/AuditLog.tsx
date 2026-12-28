@@ -6,8 +6,8 @@ import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, History } from 'lucide-react';
 import { recordAudit } from '../../core/audit';
 import { useAuth, usePermission, useQuery, useStore } from '../../core/react';
-import { EmptyState, Notice, PageHeader, SelectField, TableBox, TextField, useToast } from '../../ui';
-import { downloadTextFile } from '../../ui/download';
+import { EmptyState, Notice, PageHeader, SelectField, TableBox, TextField } from '../../ui';
+import { CSV_TYPE, useSaveFile } from '../../ui/download';
 import {
   ACTION_LABELS, NO_FILTERS, auditCollections, auditCsv, auditFileName, auditPeople, collectionLabel, filterAudit,
   formatWhen, pageOf, whoLabel, type AuditAction, type AuditFilters,
@@ -18,7 +18,7 @@ export const AUDIT_PAGE_SIZE = 50;
 export default function AuditLog() {
   const store = useStore();
   const { user } = useAuth();
-  const toast = useToast();
+  const saveFile = useSaveFile();
   const canExport = usePermission('data.export');
   const audit = useQuery('audit', { orderBy: [{ field: 'at', dir: 'desc' }] });
   const [filters, setFilters] = useState<AuditFilters>(NO_FILTERS);
@@ -38,11 +38,11 @@ export default function AuditLog() {
 
   const exportCsv = async () => {
     const name = auditFileName();
-    if (!downloadTextFile(name, auditCsv(matching))) {
-      toast.error('This device did not let Schola make the file. Nothing was downloaded.');
-      return;
-    }
-    toast.success(`Your browser is saving ${name} (usually in your Downloads folder).`);
+    const saved = await saveFile(name, auditCsv(matching), CSV_TYPE, {
+      done: `Your browser is saving ${name} (usually in your Downloads folder).`,
+      failed: 'This device did not let Schola make the file. Nothing was downloaded.',
+    });
+    if (!saved) return;
     await recordAudit(store, user, {
       action: 'export', collection: 'audit',
       summary: `Downloaded ${matching.length} audit trail ${matching.length === 1 ? 'entry' : 'entries'} as a CSV file${filtered ? ' (filtered)' : ''}.`,

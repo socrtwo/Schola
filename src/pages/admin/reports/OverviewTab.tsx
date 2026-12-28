@@ -3,7 +3,7 @@ import { ClipboardList, Hourglass, Ticket, Users } from 'lucide-react';
 import type { Offering } from '../../../core/model';
 import { EmptyState, Stat } from '../../../ui';
 import { HBarChart, percentValue } from './charts';
-import { fileSlug } from './csv';
+import { fileSlug } from '../../../core/text';
 import { enrollmentRows, peopleEnrolled, registrationsBySource, sliceTerm, type ReportData } from './data';
 import { NoRows, ReportTable } from './ReportTable';
 import { ExportButton, offeringLabel, TableCard, useCsvExport } from './shared';

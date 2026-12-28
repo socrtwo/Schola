@@ -2,21 +2,19 @@ import { useMemo, useState } from 'react';
 import { FileCheck2, Printer } from 'lucide-react';
 import { recordAudit } from '../../../core/audit';
 import { councilReport, fiscalYearLabel, fiscalYearOf, fiscalYearRange, fundOfExpense, type CouncilReport } from '../../../core/finance';
-import type { Expense, FinanceRules, ISODate, Payment, PaymentKind, ExpenseKind } from '../../../core/model';
+import type { Expense, FinanceRules, ISODate, Payment } from '../../../core/model';
 import { formatCents } from '../../../core/money';
 import { useAuth, usePermission, useStore } from '../../../core/react';
 import { formatShortDate } from '../../../core/schedule';
 import { isISODate, localISODate } from '../../../core/text';
 import { Notice, SelectField, TextField, useSave } from '../../../ui';
-import { EXPENSE_KIND_LABELS, KIND_LABELS } from '../payments/paymentText';
 import type { Cell } from '../reports/csv';
+import { ReportFiles } from '../reports/ReportFiles';
 import { ExportButton, TableCard, TD, TD_NUM, TH, TH_NUM, useCsvExport } from '../reports/shared';
 import { PRINT_DOC_CLASS, PrintStyles, startPrint } from '../rosters/print';
+import { expenseLabel, incomeLabel, treasurersDoc } from './reportDoc';
 
 type Preset = 'year' | 'months' | 'last' | 'own';
-
-const incomeLabel = (k: string) => KIND_LABELS[k as PaymentKind] ?? k;
-const expenseLabel = (k: string) => EXPENSE_KIND_LABELS[k as ExpenseKind] ?? k;
 
 /** First day of the month before last month's end: "this month and the one before". */
 function twoMonths(today: ISODate): ISODate {
@@ -62,6 +60,7 @@ export function ReportTab({ rules, payments, expenses, orgName }: {
   const report = useMemo(() => (valid ? councilReport({ payments, expenses, rules, ...range }) : null), [payments, expenses, rules, range.from, range.to, valid]);
   const period = valid ? `${formatShortDate(range.from)} to ${formatShortDate(range.to)}` : '';
   const rows = report ? reportRows(report) : [];
+  const doc = useMemo(() => report && treasurersDoc(report, { rules, school: orgName, period, madeAt: new Date().toISOString() }), [report, rules, orgName, period]);
 
   const download = () => report && exportCsv(`treasurers-report-${range.from}-to-${range.to}`, [
     ['Fund', 'Line', 'Amount'], ...rows.map(([a, b, c]): Cell[] => [a, b, c === null ? '' : (c / 100).toFixed(2)]),
@@ -104,8 +103,9 @@ export function ReportTab({ rules, payments, expenses, orgName }: {
         </div>
         {report && (
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-primary" onClick={() => setPrintFailed(!startPrint())}><Printer className="w-5 h-5" aria-hidden="true" />Print, or save as PDF</button>
-            <ExportButton onClick={download} />
+            <ReportFiles doc={doc} kinds={['pdf', 'xlsx']} fileName={`treasurers-report-${range.from}-to-${range.to}`} />
+            <ExportButton label="CSV file" onClick={download} />
+            <button type="button" className="btn-secondary" onClick={() => setPrintFailed(!startPrint())}><Printer className="w-5 h-5" aria-hidden="true" />Print</button>
             {(mayFile || mayFileToo) && <button type="button" className="btn-secondary" disabled={filing} onClick={() => void file()}><FileCheck2 className="w-5 h-5" aria-hidden="true" />File it in the council’s records</button>}
           </div>
         )}

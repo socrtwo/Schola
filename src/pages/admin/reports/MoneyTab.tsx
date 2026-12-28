@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { Banknote, HandCoins, Wallet } from 'lucide-react';
 import { centsToDecimal, formatCents } from '../../../core/money';
 import { Notice, Stat } from '../../../ui';
-import { fileSlug } from './csv';
+import { fileSlug } from '../../../core/text';
 import {
   balances, moneyByKind, moneyByMethod, moneyByOffering, paymentsWithoutTerm, sliceTerm, totalCents, type ReportData,
 } from './data';

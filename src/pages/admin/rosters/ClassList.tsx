@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Lock, Users } from 'lucide-react';
+import { Contact, Lock, Users } from 'lucide-react';
 import { rosterTable, type Roster, type RosterRow } from '../../../core/attendance';
 import type { Offering } from '../../../core/model';
-import { CheckboxField, EmptyState, TableBox } from '../../../ui';
-import { fileSlug } from '../reports/csv';
+import { useSettings } from '../../../core/react';
+import { fileSlug } from '../../../core/text';
+import { CheckboxField, EmptyState, TableBox, useToast } from '../../../ui';
+import { PDF_TYPE, useSaveFile } from '../../../ui/download';
 import { ExportButton, offeringLabel, TD, TH, useCsvExport } from '../reports/shared';
 
 interface Props {
@@ -16,6 +18,9 @@ interface Props {
 /** Who is in the class: enrolled people by last name, then the waitlist on its own. */
 export function ClassList({ offering, roster, extraColumns }: Props) {
   const exportCsv = useCsvExport();
+  const saveFile = useSaveFile();
+  const toast = useToast();
+  const settings = useSettings();
   const [withWaitlist, setWithWaitlist] = useState(true);
   const title = offeringLabel(offering);
   const count = roster.enrolled.length;
@@ -23,6 +28,21 @@ export function ClassList({ offering, roster, extraColumns }: Props) {
 
   const download = () => {
     exportCsv(`class-list-${fileSlug(offering.number || offering.title)}`, rosterTable(roster, { includeWaitlist: withWaitlist, extraColumns }));
+  };
+
+  const nameTags = async () => {
+    const failed = 'The name tags could not be made. Nothing was saved. Reload the page and try again.';
+    try {
+      const { nameTagsPdf } = await import('../../../files/labels');
+      const tags = roster.enrolled.filter(r => !r.missingPerson).map(r => {
+        // "Sample, Jr., Pat": the first name comes after the last comma.
+        const at = r.lastFirst.lastIndexOf(', ');
+        return { first: at < 0 ? '' : r.lastFirst.slice(at + 2), last: at < 0 ? r.lastFirst : r.lastFirst.slice(0, at), line: offering.title };
+      });
+      await saveFile(`name-tags-${fileSlug(offering.number || offering.title)}.pdf`, nameTagsPdf(tags, settings.data?.org.name ?? ''), PDF_TYPE, { failed });
+    } catch {
+      toast.error(failed);
+    }
   };
 
   return (
@@ -48,6 +68,11 @@ export function ClassList({ offering, roster, extraColumns }: Props) {
           </div>
           <div className="space-y-2">
             <ExportButton onClick={download} label="Download class list (CSV)" />
+            {count > 0 && (
+              <button type="button" className="btn-secondary" onClick={() => void nameTags()} title="Eight to a sheet, 2⅓ by 3⅜ inches (Avery 5395)">
+                <Contact className="w-5 h-5" aria-hidden="true" />Name tags (PDF)
+              </button>
+            )}
             {roster.waitlisted.length > 0 && (
               <CheckboxField label="Include the waitlist in the file" checked={withWaitlist} onChange={e => setWithWaitlist(e.target.checked)} />
             )}

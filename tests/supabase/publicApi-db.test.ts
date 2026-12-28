@@ -52,6 +52,7 @@ if (!HAS_POSTGREST) {
       sql(`select schola_test.make_offering('Draft', 10, 100, null, null, null, '[]', 'draft')`);
 
       const info = await api().schoolInfo();
+      expect(info.timezone).toBeTruthy();
       expect(info.org.name).toBe('Example Lifelong Learning');
       expect(info.policies.map(p => p.title)).toEqual(['Refunds']);
       expect(info.membershipLabel).toBe('Membership');

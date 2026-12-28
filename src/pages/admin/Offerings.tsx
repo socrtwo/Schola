@@ -5,7 +5,8 @@
  * offerings otherwise, get a form for the catalog text and pictures only.
  */
 import { useMemo, useState } from 'react';
-import { BookOpen, Plus, Search } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { BookOpen, CopyPlus, Plus, Search } from 'lucide-react';
 import type { Offering, OfferingStatus } from '../../core/model';
 import { formatCents } from '../../core/money';
 import { compareOfferingNumbers } from '../../core/offeringGrid';
@@ -15,6 +16,7 @@ import { ConfirmDialog, EmptyState, Notice, PageHeader, SelectField, TableBox, u
 import { deleteOffering, offeringLabel } from './offerings/actions';
 import { CatalogTextForm } from './offerings/CatalogTextForm';
 import { CopyDialog } from './offerings/CopyDialog';
+import { CopyTermDialog } from './offerings/CopyTermDialog';
 import { GridExportButton } from './offerings/GridExport';
 import { OfferingDetails } from './offerings/OfferingDetails';
 import { OfferingForm, type OfferingFormData, type OfferingFormMode } from './offerings/OfferingForm';
@@ -28,6 +30,7 @@ type Dialog =
   | { kind: 'form'; mode: OfferingFormMode }
   | { kind: 'status'; offering: Offering }
   | { kind: 'copy'; offering: Offering }
+  | { kind: 'copy-term' }
   | { kind: 'details'; offering: Offering }
   | { kind: 'catalog'; offering: Offering }
   | { kind: 'delete'; offering: Offering };
@@ -56,8 +59,10 @@ export default function Offerings() {
 
   const settings = settingsQ.data;
   const terms = useMemo(() => [...termsQ.data].sort((a, b) => a.sequence - b.sequence), [termsQ.data]);
-  const [termChoice, setTermChoice] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
+  // ?find=…&term=… opens the page on certain offerings, e.g. from "Things to check".
+  const [params] = useSearchParams();
+  const [termChoice, setTermChoice] = useState<string | null>(params.get('term') ?? (params.get('find') ? TERM_ALL : null));
+  const [search, setSearch] = useState(params.get('find') ?? '');
   const [kind, setKind] = useState('');
   const [category, setCategory] = useState('');
   const [status, setStatus] = useState<'' | OfferingStatus>('');
@@ -122,6 +127,11 @@ export default function Offerings() {
         actions={
           <>
             {canExport && <GridExportButton offerings={shown} label={termName} />}
+            {canEdit && offeringsQ.data.length > 0 && terms.length > 0 && (
+              <button type="button" className="btn-secondary" onClick={() => setDialog({ kind: 'copy-term' })}>
+                <CopyPlus className="w-5 h-5" aria-hidden="true" />Copy a whole term
+              </button>
+            )}
             {canEdit && (
               <button type="button" className="btn-primary" onClick={() => setDialog({ kind: 'form', mode: { kind: 'add', termId: termForNew } })}>
                 <Plus className="w-5 h-5" aria-hidden="true" />Add an offering
@@ -257,6 +267,10 @@ export default function Offerings() {
       {dialog?.kind === 'form' && <OfferingForm mode={dialog.mode} data={formData} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'status' && (
         <StatusDialog offering={dialog.offering} enrolled={enrolledBy.get(dialog.offering.id) ?? 0} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'copy-term' && (
+        <CopyTermDialog terms={terms} series={seriesQ.data} offerings={offeringsQ.data} fromTermId={termValue}
+          onClose={() => setDialog(null)} onCopied={id => { setTermChoice(id); setSearch(''); setKind(''); setCategory(''); setStatus(''); }} />
       )}
       {dialog?.kind === 'copy' && (
         <CopyDialog offering={dialog.offering} terms={terms} series={seriesQ.data} offerings={offeringsQ.data} onClose={() => setDialog(null)} />

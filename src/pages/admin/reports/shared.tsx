@@ -7,12 +7,14 @@ import { Download } from 'lucide-react';
 import type { Cents, ID, ISODate, Offering, Settings, Term } from '../../../core/model';
 import { formatCents } from '../../../core/money';
 import { formatShortDate, weekContaining } from '../../../core/schedule';
+import { TERM_NONE } from '../../../core/reports/types';
 import { usePermission, useStore } from '../../../core/react';
-import { SelectField, TableBox, useToast } from '../../../ui';
-import { downloadCsv, type Cell } from './csv';
+import { SelectField, TableBox } from '../../../ui';
+import { CSV_TYPE, useSaveFile } from '../../../ui/download';
+import { toCsv, type Cell } from './csv';
 
-/** The term picker's value for "offerings that belong to no term". */
-export const TERM_NONE = '__none__';
+export { byNumber, offeringInTerm } from '../../../core/reports/figures';
+export { TERM_NONE };
 
 /** Newest term first. */
 export function sortTerms(terms: readonly Term[]): Term[] {
@@ -28,10 +30,6 @@ export function defaultTermKey(terms: readonly Term[], settings: Settings | null
   const sorted = sortTerms(terms);
   const containing = sorted.find(t => t.startDate && t.endDate && t.startDate <= today && today <= t.endDate);
   return containing?.id ?? sorted[0]?.id ?? TERM_NONE;
-}
-
-export function offeringInTerm(o: Pick<Offering, 'termId'>, termKey: string): boolean {
-  return termKey === TERM_NONE ? o.termId === null : o.termId === termKey;
 }
 
 export function termName(terms: readonly Term[], termKey: string): string {
@@ -58,11 +56,6 @@ export function offeringLabel(o: Pick<Offering, 'number' | 'title'>): string {
   return o.number?.trim() ? `${o.number.trim()} · ${o.title}` : o.title;
 }
 
-/** Offerings in catalog-number order, then by title. */
-export function byNumber(a: Offering, b: Offering): number {
-  return a.number.localeCompare(b.number, undefined, { numeric: true }) || a.title.localeCompare(b.title);
-}
-
 export function Money({ cents }: { cents: Cents }) {
   return <span className="tabular-nums whitespace-nowrap">{formatCents(cents)}</span>;
 }
@@ -73,18 +66,13 @@ export function weekWords(date: ISODate, weekStartsOn: 0 | 1): string {
   return `${formatShortDate(w.start)} to ${formatShortDate(w.end)}`;
 }
 
-/** Starts a CSV download and says truthfully whether the file was made. */
-export function useCsvExport(): (fileName: string, rows: readonly (readonly Cell[])[]) => boolean {
-  const toast = useToast();
-  return useCallback((fileName: string, rows: readonly (readonly Cell[])[]) => {
-    const name = fileName.endsWith('.csv') ? fileName : `${fileName}.csv`;
-    if (downloadCsv(name, rows)) {
-      toast.success(`Downloaded ${name}. Look for it with your downloaded files.`);
-      return true;
-    }
-    toast.error('The spreadsheet file could not be made on this device. Try again, or use Print instead.');
-    return false;
-  }, [toast]);
+/** Makes a CSV file and says truthfully whether it was. */
+export function useCsvExport(): (fileName: string, rows: readonly (readonly Cell[])[]) => Promise<boolean> {
+  const save = useSaveFile();
+  return useCallback((fileName: string, rows: readonly (readonly Cell[])[]) => (
+    save(fileName.endsWith('.csv') ? fileName : `${fileName}.csv`, toCsv(rows), CSV_TYPE, {
+      failed: 'The spreadsheet file could not be made on this device. Try again, or use Print instead.',
+    })), [save]);
 }
 
 export function ExportButton({ onClick, label = 'Download (CSV)', describedBy }: { onClick: () => void; label?: string; describedBy?: string }) {

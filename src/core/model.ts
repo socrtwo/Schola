@@ -889,6 +889,19 @@ export interface AppUser extends BaseRecord {
   accessApproval?: AccessApproval | null;
 }
 
+/** A report somebody made and kept. */
+export interface SavedReport extends BaseRecord {
+  name: string;
+  description?: string;
+  /** One report or several on one document, as in src/core/reports/types.ts. Read them with readDefinition: they may be older than this app. */
+  parts: import('./reports/types').ReportDefinition[];
+  /** The account that made it; null on a device without accounts. */
+  ownerUserId: ID | null;
+  ownerName?: string;
+  /** Everybody who sees reports may open it. What each of them sees in it still depends on their own account. */
+  shared: boolean;
+}
+
 export interface AuditEntry extends BaseRecord {
   at: Timestamp;
   userId: ID | null;
@@ -940,6 +953,7 @@ export interface RecordTypes {
   documents: CouncilDocument;
   awards: Award;
   videos: Video;
+  savedReports: SavedReport;
 }
 
 export type CollectionName = keyof RecordTypes;
@@ -948,7 +962,7 @@ export type CollectionName = keyof RecordTypes;
 export const COLLECTIONS: readonly CollectionName[] = [
   'settings', 'users', 'terms', 'series', 'presenters', 'hosts', 'venues', 'attachments',
   'offerings', 'people', 'registrations', 'enrollments', 'batches', 'payments', 'expenses',
-  'sessions', 'attendance', 'bookings', 'documents', 'awards', 'videos', 'messages', 'audit',
+  'sessions', 'attendance', 'bookings', 'documents', 'awards', 'videos', 'savedReports', 'messages', 'audit',
 ] as const;
 
 /** What a caller supplies to create a record; the store fills in the rest. */

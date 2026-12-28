@@ -15,7 +15,7 @@ import { formatDate, localISODate, normalizeName } from '../../core/text';
 import { ConfirmDialog, EmptyState, Modal, Notice, PageHeader, SelectField, TextAreaField, useSave } from '../../ui';
 import { BookingForm } from './bookings/BookingForm';
 import { acceptBooking, authorizePay, decideBooking, type Decision } from './bookings/bookingActions';
-import { fileSlug } from './reports/csv';
+import { fileSlug } from '../../core/text';
 import { ExportButton, LoadError, TableCard, TD, TERM_NONE, TermSelect, TH, sortTerms, termName, useCsvExport } from './reports/shared';
 
 const BADGE: Record<BookingStatus, string> = {

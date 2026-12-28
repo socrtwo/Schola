@@ -1,6 +1,7 @@
 /** Copying an offering into another term (pure helpers, tested without a screen). */
 import type { ID, NewRecord, NumberingSeries, Offering, Schedule, Term } from '../../../core/model';
 import { nextNumber, numberTaken, seriesForKind, usedNumbers } from '../../../core/numbering';
+import { changeNumber, type NumberChange } from '../../../core/renumber';
 import { addDays, toDayNumber } from '../../../core/schedule';
 
 export type DatesChoice = 'shift' | 'keep' | 'tba';
@@ -69,4 +70,51 @@ export function copiedOffering(source: Offering, targetTermId: ID | null, number
   // ("No deadline", null, is kept: it does not depend on the calendar.)
   if (typeof copy.registrationCloses === 'string') delete copy.registrationCloses;
   return copy;
+}
+
+export interface NewNumber {
+  number: string;
+  /** It cannot be used like this: another offering of that term has it, two copies would get it, or nothing is left of the old one. */
+  problem?: 'taken' | 'twice' | 'nothing';
+  /** The old number has something else in the places that change, so it stays as it was. */
+  stays?: boolean;
+}
+
+/**
+ * The numbers the copies get, in the order of `sources`. `change`: the old
+ * numbers with some characters changed; null: the next ones of the series,
+ * where each takes those given just before it into account.
+ */
+export function newNumbers(
+  sources: readonly Offering[], target: Term, series: readonly NumberingSeries[], offerings: readonly Offering[], change: NumberChange | null,
+): NewNumber[] {
+  if (!change) {
+    const known = [...offerings];
+    return sources.map(o => {
+      const number = numberInTerm(o, target, series, known);
+      known.push({ ...o, id: `copy of ${o.id}`, termId: target.id, number, status: 'draft' });
+      return { number };
+    });
+  }
+  const changed = sources.map((o): NewNumber => {
+    const old = o.number.trim();
+    const number = changeNumber(old, change);
+    if (number === null) return { number: old, stays: true };
+    return { number, ...(old && !number ? { problem: 'nothing' as const } : {}) };
+  });
+  const times = new Map<string, number>();
+  for (const { number } of changed) times.set(number, (times.get(number) ?? 0) + 1);
+  return changed.map(n => {
+    if (n.problem || !n.number) return n;
+    if (numberTaken(n.number, target.id, offerings)) return { ...n, problem: 'taken' };
+    return times.get(n.number)! > 1 ? { ...n, problem: 'twice' } : n;
+  });
+}
+
+/** Many offerings for another term. `weeks`: null = no dates yet. */
+export function termCopies(
+  sources: readonly Offering[], target: Term, series: readonly NumberingSeries[], offerings: readonly Offering[], weeks: number | null, change: NumberChange | null = null,
+): NewRecord<Offering>[] {
+  const numbers = newNumbers(sources, target, series, offerings, change);
+  return sources.map((o, i) => copiedOffering(o, target.id, numbers[i].number, weeks === null ? { kind: 'tba' } : shiftSchedule(o.schedule, weeks)));
 }

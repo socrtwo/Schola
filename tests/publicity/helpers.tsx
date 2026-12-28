@@ -22,6 +22,8 @@ export interface PageOptions {
   store?: MemoryStore;
   settings?: Partial<Settings>;
   seed?: (store: DataStore) => Promise<void>;
+  /** The address, e.g. '/admin/reports?tab=money'. */
+  route?: string;
 }
 
 /** Renders a page with an in-memory store, settings for a set-up school and a signed-in user. */
@@ -43,7 +45,7 @@ export async function renderPage(ui: ReactElement, opts: PageOptions = {}): Prom
   const result = render(
     <SchoolProvider store={store} auth={auth}>
       <ToastProvider>
-        <MemoryRouter>{ui}</MemoryRouter>
+        <MemoryRouter initialEntries={[opts.route ?? '/']}>{ui}</MemoryRouter>
       </ToastProvider>
     </SchoolProvider>,
   );

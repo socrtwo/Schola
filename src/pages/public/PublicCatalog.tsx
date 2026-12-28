@@ -6,9 +6,13 @@
 import { useId, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, CalendarDays, Check, Info, MapPin, Plus, Printer, Search, ShoppingBasket, User, X } from 'lucide-react';
+import { forCalendar } from '../../core/calendar';
 import type { PublicOffering, PublicSchoolInfo } from '../../core/publicRegistration';
 import { describeSchedule, formatShortDate, sessionDates } from '../../core/schedule';
+import { fileSlug, localISODate } from '../../core/text';
 import { Modal } from '../../ui';
+import { CalendarButton, CalendarHelp } from '../../ui/CalendarButton';
+import { useCalledOff } from '../../app/publicSite';
 import { CheckInput } from '../shared/registration/fields';
 import { PaperSheet } from '../shared/registration/PaperSheet';
 import { availabilityOf, availabilityText, feeText, WEEKDAY_NAMES, weekdaysOf } from '../shared/registration/text';
@@ -107,6 +111,7 @@ function Catalog({ info, offerings, onPrintForm }: { info: PublicSchoolInfo; off
   const set = (k: keyof Filters, v: string) => setFilters(f => ({ ...f, [k]: v }));
   const filtered = JSON.stringify(filters) !== JSON.stringify(NO_FILTERS);
   const select = 'input-lg';
+  const calledOff = useCalledOff();
 
   return (
     <PublicLayout org={info.org} wide>
@@ -192,6 +197,14 @@ function Catalog({ info, offerings, onPrintForm }: { info: PublicSchoolInfo; off
             </li>
           ))}
         </ul>
+        {shown.length > 0 && (
+          <section aria-label="Calendar file" className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-6 text-lg">
+            <CalendarButton className="btn-xl-secondary" label={filtered ? `Calendar file of these ${shown.length === 1 ? 'dates' : `${shown.length} classes`}` : 'Calendar file of all classes'}
+              offerings={shown.map(forCalendar)} name={info.org.name || 'Classes and events'} fileName="classes" timeZone={info.timezone} calledOff={calledOff} from={localISODate()} />
+            <p className="mt-2 text-gray-800">For Google Calendar, Outlook, Thunderbird, Apple Calendar and others. It does not register you.</p>
+            <CalendarHelp />
+          </section>
+        )}
       </div>
 
       {online && chosen.length > 0 && (
@@ -302,6 +315,7 @@ function OfferingDetails({ o, info, chosen, online, kindLabel, onToggle, onClose
   o: PublicOffering; info: PublicSchoolInfo; chosen: boolean; online: boolean; kindLabel: string; onToggle: () => void; onClose: () => void;
 }) {
   const dates = sessionDates(o.schedule);
+  const calledOff = useCalledOff();
   return (
     <Modal
       title={o.title}
@@ -336,6 +350,10 @@ function OfferingDetails({ o, info, chosen, online, kindLabel, onToggle, onClose
             {o.venueAddress && <p>{o.venueAddress}</p>}
           </section>
         )}
+        <div>
+          <CalendarButton className="btn-xl-secondary" offerings={[forCalendar(o)]} name={o.title} fileName={fileSlug(o.title, 'class')} timeZone={info.timezone} calledOff={calledOff} from={localISODate()} />
+          {dates.length > 0 && <CalendarHelp />}
+        </div>
         {o.hostName && <p><span className="font-semibold">Hosted by</span> {o.hostName}</p>}
         {o.presenterBios.length > 0 && (
           <section>

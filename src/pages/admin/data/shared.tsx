@@ -64,7 +64,7 @@ export function ProgressList({ steps, busy }: { steps: string[]; busy: boolean }
 /** "40 people, 34 offerings and 2 attached files" from per-collection counts. */
 export function summarizeCounts(counts: Partial<Record<CollectionName, number>>, attachments = 0, max = 6): string {
   const order: CollectionName[] = ['people', 'offerings', 'registrations', 'enrollments', 'payments', 'presenters', 'bookings',
-    'terms', 'batches', 'expenses', 'sessions', 'attendance', 'documents', 'awards', 'videos', 'messages', 'venues', 'hosts', 'series', 'users', 'audit', 'attachments', 'settings'];
+    'terms', 'batches', 'expenses', 'sessions', 'attendance', 'documents', 'awards', 'videos', 'savedReports', 'messages', 'venues', 'hosts', 'series', 'users', 'audit', 'attachments', 'settings'];
   const parts = order.filter(c => (counts[c] ?? 0) > 0).map(c => `${counts[c]} ${COLLECTION_LABELS[c]}`);
   const shown = parts.slice(0, max);
   const rest = parts.length - shown.length;
@@ -76,24 +76,4 @@ export function summarizeCounts(counts: Partial<Record<CollectionName, number>>,
 
 export function totalRecords(counts: Partial<Record<CollectionName, number>>): number {
   return Object.values(counts).reduce<number>((a, b) => a + (b ?? 0), 0);
-}
-
-/** Starts a download of `blob` named `fileName`. Throws a plain message where the device cannot save files. */
-export function downloadBlob(blob: Blob, fileName: string): void {
-  const cannot = 'This device cannot save files from Schola. Nothing was downloaded.';
-  if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') throw new Error(cannot);
-  let url: string;
-  try {
-    url = URL.createObjectURL(blob);
-  } catch {
-    throw new Error(cannot);
-  }
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.rel = 'noopener';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL?.(url), 10_000);
 }

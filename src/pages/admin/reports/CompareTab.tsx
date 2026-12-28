@@ -3,7 +3,7 @@ import type { Term } from '../../../core/model';
 import { centsToDecimal, formatCents, formatPrice } from '../../../core/money';
 import { Notice } from '../../../ui';
 import { HBarChart } from './charts';
-import { fileSlug } from './csv';
+import { fileSlug } from '../../../core/text';
 import { termFigures, type ReportData, type TermFigures } from './data';
 import { ReportTable } from './ReportTable';
 import { ExportButton, sortTerms, TableCard, TermSelect, termName, TERM_NONE, useCsvExport } from './shared';
