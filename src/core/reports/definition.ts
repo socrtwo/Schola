@@ -3,14 +3,12 @@ import type { FieldCatalog } from './subjects';
 import { isSubject, subjectOf } from './subjects';
 import { DATE_STEPS, MAX_GROUPS } from './run';
 import { PERIODS, TERM_MODES } from './choose';
+import { EMPTY } from './types';
 import type {
   ChartKind, Filter, FilterOp, Group, Measure, MeasureOp, Period, ReportDefinition, SubjectKey, TermChoice,
 } from './types';
 
-export const EMPTY: Omit<ReportDefinition, 'subject' | 'title'> = {
-  v: 1, layout: 'list', columns: [], groups: [], measures: [], compare: 'none', terms: { mode: 'all' }, period: null,
-  filters: [], match: 'all', sort: null, top: null, totalLine: true, chart: 'none',
-};
+export { EMPTY };
 
 /** A new report on a subject, with something sensible in it already. */
 export function startDefinition(key: SubjectKey, catalog: FieldCatalog): ReportDefinition {

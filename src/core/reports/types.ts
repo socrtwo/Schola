@@ -102,6 +102,12 @@ export interface ReportDefinition {
   headings?: Record<string, string>;
 }
 
+/** What a report has when nothing was chosen. */
+export const EMPTY: Omit<ReportDefinition, 'subject' | 'title'> = {
+  v: 1, layout: 'list', columns: [], groups: [], measures: [], compare: 'none', terms: { mode: 'all' }, period: null,
+  filters: [], match: 'all', sort: null, top: null, totalLine: true, chart: 'none',
+};
+
 // ── What comes out ──────────────────────────────────────────────────────────
 
 export interface TableColumn {

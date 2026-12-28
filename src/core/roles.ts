@@ -26,6 +26,7 @@ export const ROLES = [
   'publicity',
   'awards',
   'reports',
+  'reports-private',
   'presenter',
   'door-volunteer',
   'executive',
@@ -184,11 +185,17 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
   },
   reports: {
     label: 'Reports',
-    description: 'All reports, including finance, with charts, PDF and Excel export. Read-only.',
+    description: 'All reports, including finance and bookings, with charts, PDF and Excel files. Read-only.',
     permissions: [
-      'offerings.view', 'people.view', 'registrations.view', 'payments.view', 'expenses.view',
+      'offerings.view', 'bookings.view', 'people.view', 'registrations.view', 'payments.view', 'expenses.view',
       'rosters.view', 'reports.view', 'reports.finance', 'reports.export',
     ],
+  },
+  'reports-private': {
+    label: 'Private details in reports',
+    description: 'Lets this person also see phone numbers, email and home addresses, birth dates, emergency contacts and accessibility needs, in reports and in the list of people.',
+    permissions: ['people.viewContact'],
+    addOnTo: 'reports',
   },
   presenter: {
     label: 'Presenter',

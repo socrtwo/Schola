@@ -15,7 +15,7 @@
 import type {
   AppUser, Attendance, AttachmentMeta, AuditEntry, Award, BaseRecord, Booking, CollectionName, CouncilDocument,
   DepositBatch, Enrollment, Expense, Host, Message, NumberingSeries, Offering, Payment, Person, Presenter, RecordTypes,
-  Registration, SessionLog, Settings, Term, Venue, Video,
+  Registration, SavedReport, SessionLog, Settings, Term, Venue, Video,
 } from '../../core/model';
 
 export type ColumnType = 'uuid' | 'text' | 'int' | 'bigint' | 'bool' | 'date' | 'timestamptz' | 'jsonb';
@@ -395,6 +395,15 @@ const videos: FieldTable<Video> = {
   published: c('bool', REQ),
 };
 
+const savedReports: FieldTable<SavedReport> = {
+  name: c('text', REQ),
+  description: c('text', OPT),
+  parts: c('jsonb', REQ),
+  ownerUserId: c('uuid', NUL),
+  ownerName: c('text', OPT),
+  shared: c('bool', REQ),
+};
+
 const messages: FieldTable<Message> = {
   channel: c('text', REQ),
   purpose: c('text', REQ),
@@ -422,16 +431,18 @@ const audit: FieldTable<AuditEntry> = {
 type AllTables = { [K in CollectionName]: FieldTable<RecordTypes[K]> };
 const FIELD_TABLES: AllTables = {
   settings, users, terms, series, presenters, hosts, venues, attachments, offerings, people,
-  registrations, enrollments, batches, payments, expenses, sessions, attendance, bookings, documents, awards, videos, messages, audit,
+  registrations, enrollments, batches, payments, expenses, sessions, attendance, bookings, documents, awards, videos,
+  savedReports, messages, audit,
 };
 
-/** Table names: the collection name, except users (app_users, beside Supabase's auth.users). */
+/** Table names: the collection name, except users (app_users, beside Supabase's auth.users) and savedReports. */
 export const TABLE_NAMES: Record<CollectionName, string> = {
   settings: 'settings', users: 'app_users', terms: 'terms', series: 'series', presenters: 'presenters',
   hosts: 'hosts', venues: 'venues', attachments: 'attachments', offerings: 'offerings', people: 'people',
   registrations: 'registrations', enrollments: 'enrollments', batches: 'batches', payments: 'payments',
   expenses: 'expenses', sessions: 'sessions', attendance: 'attendance',
-  bookings: 'bookings', documents: 'documents', awards: 'awards', videos: 'videos', messages: 'messages', audit: 'audit',
+  bookings: 'bookings', documents: 'documents', awards: 'awards', videos: 'videos', savedReports: 'saved_reports',
+  messages: 'messages', audit: 'audit',
 };
 
 /** People are read through people_visible, which blanks contact details for roles without people.viewContact. */

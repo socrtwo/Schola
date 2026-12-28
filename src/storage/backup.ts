@@ -76,6 +76,7 @@ export const COLLECTION_LABELS: Record<CollectionName, string> = {
   documents: 'council records',
   awards: 'award applications',
   videos: 'recordings',
+  savedReports: 'saved reports',
   messages: 'messages',
   audit: 'audit trail entries',
 };

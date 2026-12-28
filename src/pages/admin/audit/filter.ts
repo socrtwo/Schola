@@ -23,6 +23,7 @@ const COLLECTION_LABELS: Record<string, string> = {
   presenters: 'Presenters', hosts: 'Hosts', venues: 'Venues', people: 'People', registrations: 'Registrations',
   enrollments: 'Enrollments', payments: 'Payments', expenses: 'Expenses', batches: 'Deposit batches',
   sessions: 'Meetings', attendance: 'Attendance', messages: 'Messages', audit: 'Audit trail', attachments: 'Files',
+  bookings: 'Bookings', documents: 'Council records', awards: 'Awards', videos: 'Recordings', savedReports: 'Saved reports', reports: 'Reports',
 };
 
 export function collectionLabel(name: string | undefined): string {

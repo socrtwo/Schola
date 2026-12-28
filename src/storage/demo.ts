@@ -27,6 +27,7 @@ import type {
 } from '../core/model';
 import { SETTINGS_ID } from '../core/model';
 import { formatNumber } from '../core/numbering';
+import { EMPTY } from '../core/reports/types';
 import { addDays, formatShortDate, nthWeekdayOfMonth, sessionDates, weekdayOf } from '../core/schedule';
 import type { DataStore } from '../core/store';
 import { localISODate } from '../core/text';
@@ -650,6 +651,18 @@ export function buildDemoData(options: DemoOptions = {}): BackupCollections {
     documents: council.documents,
     awards: council.awards,
     videos: council.videos,
+    savedReports: [{
+      ...base(did('report:council'), setupDay),
+      name: 'Council meeting: places and money',
+      description: 'An example of a report that was put together with “Build a report” and shared with everybody who sees reports.',
+      parts: [
+        { ...EMPTY, title: 'Places taken in each category', subject: 'places', layout: 'totals', groups: [{ field: 'offering.category' }], measures: [{ op: 'count' }],
+          terms: { mode: 'current' }, filters: [{ field: 'place.status', op: 'is', values: ['enrolled'] }], sort: { by: 'm0', dir: 'desc' }, chart: 'bar' },
+        { ...EMPTY, title: 'Money received', subject: 'payments', layout: 'totals', groups: [{ field: 'payment.kind' }], measures: [{ op: 'sum', field: 'payment.amountCents', label: 'Received' }],
+          terms: { mode: 'current' } },
+      ],
+      ownerUserId: null, ownerName: 'Information manager', shared: true,
+    }],
     messages,
     audit: [] as AuditEntry[],
   };
