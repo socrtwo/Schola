@@ -112,6 +112,7 @@ UI says so (`AuthProvider.enforced === false`).
 | `reports/`: any field of any kind of record (see below) | Reports |
 | `recordsCheck.ts`: records that do not fit together | Reports (Things to check) |
 | `calendar.ts`: meetings as an iCalendar file | The class list, the confirmation, Schedule |
+| `renumber.ts`: offering numbers with only some characters changed | Offerings (Copy a whole term) |
 | `labels.ts`: the sheets and what is written on them | People (Address labels), Rosters (Name tags) |
 
 - `toPublicSite()` decides what visitors see. In Supabase the function `public_site()`

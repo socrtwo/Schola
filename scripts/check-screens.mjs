@@ -214,6 +214,12 @@ const WINDOWS = [['/admin/offerings', 'Copy a whole term'], ['/admin/people', 'A
   }
   await button(page, name).click();
   await page.getByRole('dialog').waitFor();
+  if (path === '/admin/offerings') {
+    // The first term: a later one exists, so that there is something to copy to.
+    await page.getByLabel('Copy from').selectOption({ index: 0 });
+    await page.getByLabel('Numbers').selectOption('change');
+    await button(page, '+ at the end').click();
+  }
   await look(page, `${path} › ${name}`, text);
 });
 

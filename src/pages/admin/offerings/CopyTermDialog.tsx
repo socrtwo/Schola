@@ -4,15 +4,18 @@ import { Link } from 'react-router-dom';
 import { recordAudit } from '../../../core/audit';
 import { runAllOrNothing } from '../../../core/merge';
 import type { NumberingSeries, Offering, Term } from '../../../core/model';
+import { seriesForKind } from '../../../core/numbering';
 import { useAuth, useStore } from '../../../core/react';
 import { compareOfferingNumbers } from '../../../core/offeringGrid';
 import { formatShortDate } from '../../../core/schedule';
 import { normalizeName } from '../../../core/text';
 import { CheckboxField, Modal, Notice, SelectField, useSave } from '../../../ui';
 import { offeringLabel } from './actions';
-import { termCopies, weeksBetweenTerms } from './copy';
+import { newNumbers, termCopies, weeksBetweenTerms, type NewNumber } from './copy';
+import { changeOf, NumberPlaces, suggestedPlaces, type Places } from './NumberPlaces';
 
 type Dates = 'shift' | 'tba';
+type Numbers = 'series' | 'change';
 
 export function CopyTermDialog({ terms, series, offerings, fromTermId, onClose, onCopied }: {
   terms: readonly Term[]; series: readonly NumberingSeries[]; offerings: readonly Offering[];
@@ -46,15 +49,27 @@ export function CopyTermDialog({ terms, series, offerings, fromTermId, onClose, 
   const ticked = (o: Offering) => ticks[`${to?.id}|${o.id}`] ?? (o.status !== 'cancelled' && !already(o));
   const chosen = list.filter(ticked);
   const tick = (os: readonly Offering[], on: boolean) => setTicks(t => ({ ...t, ...Object.fromEntries(os.map(o => [`${to?.id}|${o.id}`, on])) }));
+  // Without a series for them the old numbers are all there is to go by.
+  const hasSeries = list.some(o => seriesForKind(o.kind, series));
+  const [wantedNumbers, setWantedNumbers] = useState<Numbers>('series');
+  const how: Numbers = hasSeries ? wantedNumbers : 'change';
+  // Marks belong to one pair of terms; another pair starts with its own proposal.
+  const pair = `${fromId}|${to?.id}`;
+  const [marks, setMarks] = useState<{ pair: string; places: Places } | null>(null);
+  const places = useMemo(() => (marks?.pair === pair ? marks.places : from && to ? suggestedPlaces(list, from, to) : null), [marks, pair, list, from, to]);
+  const change = how === 'change' && places && from && to ? changeOf(places, list, from, to) : null;
+  const given = to ? newNumbers(chosen, to, series, offerings, change) : [];
+  const numberOf = new Map(chosen.map((o, i) => [o.id, given[i]]));
+  const unusable = given.filter(n => n?.problem).length;
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
   const submit = async () => {
-    if (!to || !chosen.length) return;
+    if (!to || !chosen.length || unusable) return;
     setSaving(true);
     setProblem(null);
     const out = await save(async () => {
-      const copies = termCopies(chosen, to, series, offerings, dates === 'shift' ? weeks : null);
+      const copies = termCopies(chosen, to, series, offerings, dates === 'shift' ? weeks : null, change);
       await runAllOrNothing(store, async ops => { for (const c of copies) await ops.insert('offerings', c); });
       await recordAudit(store, user, { action: 'create', collection: 'offerings', summary: `Copied ${copies.length} ${copies.length === 1 ? 'offering' : 'offerings'} from ${from!.name} to ${to.name} as drafts.` });
       return copies.length;
@@ -67,7 +82,7 @@ export function CopyTermDialog({ terms, series, offerings, fromTermId, onClose, 
     <Modal title="Copy a whole term" onClose={onClose} dismissible={!saving} size="lg" footer={(
       <>
         <button type="button" className="btn-secondary" onClick={onClose} disabled={saving}>Cancel</button>
-        {to && <button type="button" className="btn-primary" onClick={() => void submit()} disabled={saving || !chosen.length}>{saving ? 'Copying…' : `Copy ${chosen.length} ${chosen.length === 1 ? 'offering' : 'offerings'}`}</button>}
+        {to && <button type="button" className="btn-primary" onClick={() => void submit()} disabled={saving || !chosen.length || unusable > 0}>{saving ? 'Copying…' : `Copy ${chosen.length} ${chosen.length === 1 ? 'offering' : 'offerings'}`}</button>}
       </>
     )}>
       {!from || !targets.length ? (
@@ -87,6 +102,16 @@ export function CopyTermDialog({ terms, series, offerings, fromTermId, onClose, 
               {weeks !== null && <option value="shift">Move them {Math.abs(weeks)} {Math.abs(weeks) === 1 ? 'week' : 'weeks'} {weeks >= 0 ? 'later' : 'earlier'}</option>}
               <option value="tba">To be announced: set them later</option>
             </SelectField>
+            {hasSeries && (
+              <SelectField label="Numbers" value={how} onChange={e => setWantedNumbers(e.target.value as Numbers)}>
+                <option value="series">New ones from the numbering series</option>
+                <option value="change">Keep them, change some characters</option>
+              </SelectField>
+            )}
+            {how === 'change' && places && <NumberPlaces offerings={list} from={from} to={to} value={places} onChange={p => setMarks({ pair, places: p })} />}
+            {unusable > 0 && (
+              <Notice tone="warning" title={`${unusable} ${unusable === 1 ? 'number does' : 'numbers do'} not work like this.`}>Change other characters, or untick the offerings marked in red below.</Notice>
+            )}
             <fieldset>
               <legend className="field-label">Which offerings</legend>
               <div className="flex flex-wrap gap-2 mb-3">
@@ -96,12 +121,17 @@ export function CopyTermDialog({ terms, series, offerings, fromTermId, onClose, 
               <div className="space-y-2">
                 {list.map(o => (
                   <CheckboxField key={o.id} label={offeringLabel(o)} checked={ticked(o)} onChange={e => tick([o], e.target.checked)}
-                    help={already(o) ? `${to.name} has one with this title already.` : o.status === 'cancelled' ? 'It was cancelled.' : undefined} />
+                    help={(
+                      <>
+                        <NumberNote note={numberOf.get(o.id)} old={o.number.trim()} term={to.name} />
+                        {already(o) ? `${to.name} has one with this title already.` : o.status === 'cancelled' ? 'It was cancelled.' : null}
+                      </>
+                    )} />
                 ))}
               </div>
             </fieldset>
             <Notice>
-              The copies are drafts with new numbers from {to.name}’s series{to.startDate ? `, which starts on ${formatShortDate(to.startDate)}` : ''}. Registrations, payments, attendance and expenses are never copied.
+              The copies are drafts{to.startDate ? ` in ${to.name}, which starts on ${formatShortDate(to.startDate)}` : ''}. Registrations, payments, attendance and expenses are never copied.
             </Notice>
             {problem && <Notice tone="danger" title="Nothing was copied.">{problem}</Notice>}
           </>}
@@ -109,4 +139,20 @@ export function CopyTermDialog({ terms, series, offerings, fromTermId, onClose, 
       )}
     </Modal>
   );
+}
+
+/** Under an offering that is copied: the number it gets, or why that number cannot be used. */
+function NumberNote({ note, old, term }: { note: NewNumber | undefined; old: string; term: string }) {
+  if (!note) return null;
+  const { number, problem, tooShort } = note;
+  if (problem) {
+    return (
+      <span className="block font-semibold text-red-800">
+        {problem === 'taken' ? `Number ${number} is taken in ${term}.` : problem === 'twice' ? `Number ${number} would be given twice.` : 'Nothing would be left of its number.'}
+      </span>
+    );
+  }
+  if (!number) return <span className="block">It has no number yet: enter one later.</span>;
+  if (tooShort) return <span className="block">Its number is too short for this change and stays {number}.</span>;
+  return <span className="block text-gray-900">{number === old ? `Keeps number ${number}.` : <>Becomes number <strong>{number}</strong>.</>}</span>;
 }

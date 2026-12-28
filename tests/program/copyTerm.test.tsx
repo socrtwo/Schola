@@ -1,4 +1,5 @@
 /** "Copy a whole term": what is copied, the numbers and dates it gets, and nothing at all when saving fails. */
+import '@testing-library/jest-dom/vitest';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -74,6 +75,46 @@ describe('Copy a whole term', () => {
     expect(dialog.queryByRole('button', { name: /^Copy \d/ })).toBeNull();
     await user.selectOptions(dialog.getByLabelText('To'), seeded.fall.id);
     expect(dialog.getByText('Move them 19 weeks earlier')).toBeTruthy();
+  });
+
+  it('repeats the numbers with the characters changed that somebody chooses', async () => {
+    const { store, seeded, user, dialog } = await openDialog();
+    expect(dialog.getByRole('checkbox', { name: /Painting/ })).toHaveAccessibleDescription('Becomes number 250.');
+    expect(dialog.getByRole('checkbox', { name: /Birds/ })).toHaveAccessibleDescription('Becomes number 200.');
+    await user.selectOptions(dialog.getByLabelText('Numbers'), 'Keep them, change some characters');
+    // Fall is term 1 and spring term 2, so the first character is marked and becomes 2.
+    expect(dialog.getByRole('button', { name: 'Character 1: 1' })).toHaveAttribute('aria-pressed', 'true');
+    expect(dialog.getByLabelText('Character 1 (now “1”) becomes')).toHaveValue('2');
+    expect(dialog.getByRole('checkbox', { name: /Birds/ })).toHaveAccessibleDescription('Number 201 is taken in Spring 2027.');
+    expect(dialog.getByText('1 number does not work like this.')).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Copy 2 offerings' })).toBeDisabled();
+
+    const first = dialog.getByLabelText('Character 1 (now “1”) becomes');
+    await user.clear(first);
+    await user.type(first, 'S');
+    await user.click(dialog.getByRole('button', { name: '+ at the end' }));
+    await user.type(dialog.getByLabelText('Add at the end'), '-27');
+    expect(dialog.getByRole('checkbox', { name: /Birds/ })).toHaveAccessibleDescription('Becomes number S01-27.');
+    await user.click(dialog.getByRole('button', { name: 'Copy 2 offerings' }));
+    await screen.findByText(/offerings? in Spring 2027, by number/);
+    const copies = (await store.collection('offerings').list()).filter(o => o.termId === seeded.spring.id && o.id !== seeded.springTalk.id);
+    expect(copies.map(o => [o.number, o.title]).sort()).toEqual([['S01-27', 'Birds of the Valley'], ['S50-27', 'Painting for Beginners']]);
+  });
+
+  it('does not give one number to two offerings', async () => {
+    const { user, dialog } = await openDialog();
+    await user.selectOptions(dialog.getByLabelText('Numbers'), 'Keep them, change some characters');
+    await user.click(dialog.getByRole('button', { name: 'Character 1: 1' }));
+    expect(dialog.getByRole('checkbox', { name: /Birds/ })).toHaveAccessibleDescription('Keeps number 101.');
+    await user.click(dialog.getByRole('button', { name: 'Character 2: 0' }));
+    await user.click(dialog.getByRole('button', { name: 'Character 3: 1' }));
+    const two = dialog.getByLabelText('Characters 2 and 3 (now “01”) become');
+    await user.clear(two);
+    await user.type(two, '99');
+    expect(dialog.getByRole('checkbox', { name: /Birds/ })).toHaveAccessibleDescription('Number 199 would be given twice.');
+    expect(dialog.getByRole('button', { name: 'Copy 2 offerings' })).toBeDisabled();
+    await user.click(dialog.getByRole('checkbox', { name: /Birds/ }));
+    expect(dialog.getByRole('button', { name: 'Copy 1 offering' })).toBeEnabled();
   });
 
   it('counts on from the numbers given just before', () => {
