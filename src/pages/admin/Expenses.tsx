@@ -9,6 +9,7 @@ import type { Expense } from '../../core/model';
 import { formatCents } from '../../core/money';
 import { useAuth, usePermission, useQuery, useSettings, useStore } from '../../core/react';
 import { formatDate } from '../../core/text';
+import { newestTermsFirst } from '../../core/termOrder';
 import { CheckboxField, ConfirmDialog, EmptyState, Notice, PageHeader, SelectField, Stat, TableBox, TabPanel, Tabs, useSave } from '../../ui';
 import { deleteExpense } from './expenses/expenseActions';
 import { ExpenseForm } from './expenses/ExpenseForm';
@@ -40,7 +41,7 @@ export default function Expenses() {
 
   const offeringById = useMemo(() => new Map(offerings.data.map(o => [o.id, o])), [offerings.data]);
   const presenterById = useMemo(() => new Map(presenters.data.map(p => [p.id, p])), [presenters.data]);
-  const sortedTerms = useMemo(() => [...terms.data].sort((a, b) => b.sequence - a.sequence), [terms.data]);
+  const sortedTerms = useMemo(() => newestTermsFirst(terms.data), [terms.data]);
   const filtered = useMemo(() => expenses.data.filter(e => {
     if (termId && (termId === 'none' ? e.termId !== null : e.termId !== termId)) return false;
     if (offeringId && (offeringId === 'none' ? e.offeringId !== null : e.offeringId !== offeringId)) return false;

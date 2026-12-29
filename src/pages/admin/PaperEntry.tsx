@@ -27,6 +27,7 @@ import { CheckInput, ErrorSummary, RadioGroup, SelectInput, TextArea, TextInput 
 import { OutcomeSummary } from '../shared/registration/OutcomeSummary';
 import { priceText, staffErrorMessage } from '../shared/registration/text';
 import { directoryRules, heldPlaces, passRows, registrationList } from '../../core/directory';
+import { newestTermsFirst } from '../../core/termOrder';
 import { parseOfferingNumbers, personCandidates, pickableOfferings, searchPeople, type Candidate } from './paper/entryModel';
 
 type EntrySource = Extract<RegistrationSource, 'paper' | 'phone' | 'door' | 'staff'>;
@@ -272,7 +273,7 @@ export default function PaperEntry() {
             <SelectInput id={`${P}-term`} label="Term" help="Offering numbers are looked up in this term." value={effectiveTerm ?? ''}
               onChange={e => setTermChoice(e.target.value === '' ? 'all' : e.target.value)}>
               <option value="">All terms</option>
-              {[...terms.data].sort((a, b) => b.sequence - a.sequence).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+              {newestTermsFirst(terms.data).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
             </SelectInput>
           </div>
         </section>

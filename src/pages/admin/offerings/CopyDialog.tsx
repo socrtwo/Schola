@@ -6,6 +6,7 @@ import type { NumberingSeries, Offering, Term } from '../../../core/model';
 import { numberTaken } from '../../../core/numbering';
 import { useAuth, useStore } from '../../../core/react';
 import { firstSessionDate, formatShortDate } from '../../../core/schedule';
+import { compareTerms, termsByTime } from '../../../core/termOrder';
 import { Modal, Notice, SelectField, TextField, useSave } from '../../../ui';
 import { offeringLabel } from './actions';
 import { copiedOffering, numberInTerm, shiftSchedule, weeksBetweenTerms, type DatesChoice } from './copy';
@@ -24,10 +25,10 @@ export function CopyDialog({ offering, terms, series, offerings, onClose, onCopi
   const groupId = useId();
   const sourceTerm = terms.find(t => t.id === offering.termId) ?? null;
   const targets = useMemo(
-    () => [...terms].filter(t => t.id !== offering.termId && t.status !== 'archived').sort((a, b) => a.sequence - b.sequence),
+    () => termsByTime(terms.filter(t => t.id !== offering.termId && t.status !== 'archived')),
     [terms, offering.termId],
   );
-  const firstChoice = targets.find(t => t.sequence > (sourceTerm?.sequence ?? -Infinity)) ?? targets[0];
+  const firstChoice = targets.find(t => !sourceTerm || compareTerms(t, sourceTerm) > 0) ?? targets[0];
   const [targetId, setTargetId] = useState(firstChoice?.id ?? '');
   const target = targets.find(t => t.id === targetId) ?? null;
   const proposed = target ? numberInTerm(offering, target, series, offerings) : '';

@@ -12,6 +12,7 @@ import type {
   Attendance, CollectionName, Enrollment, Expense, ID, ISODate, Offering, Payment, Person, RecordTypes, Registration, SessionLog, Settings, Term,
 } from '../model';
 import { offeringGridRows, type OfferingGridRow } from '../offeringGrid';
+import { termsByTime } from '../termOrder';
 import type { Viewer } from './types';
 
 export type ReportCollection = Exclude<CollectionName, 'settings' | 'series' | 'attachments' | 'savedReports'>;
@@ -86,8 +87,12 @@ export class ReportContext {
 
   /** Oldest first. */
   termsInOrder(): readonly Term[] {
-    return this.once('terms', () => [...this.all('terms')].sort(
-      (a, b) => a.sequence - b.sequence || (a.startDate ?? '').localeCompare(b.startDate ?? '') || a.name.localeCompare(b.name)));
+    return this.once('terms', () => termsByTime(this.all('terms')));
+  }
+
+  /** Where a term comes in that order. */
+  termRank(t: Term | undefined): number | null {
+    return t ? this.termsInOrder().findIndex(x => x.id === t.id) : null;
   }
 
   /** The term in the settings, else the one that contains today, else the newest one that has begun, else the newest. */

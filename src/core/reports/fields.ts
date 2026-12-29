@@ -115,11 +115,11 @@ export const PERSON = entity<Person>({
   termCount: { label: 'Terms taken part in', type: 'count', needs: PLACES, get: (p, cx) => cx.facts(p.id).terms.length },
   firstTerm: {
     label: 'First term', type: 'text', needs: PLACES, get: (p, cx) => cx.facts(p.id).terms[0]?.name ?? null,
-    order: (p, cx) => cx.facts(p.id).terms[0]?.sequence ?? null,
+    order: (p, cx) => cx.termRank(cx.facts(p.id).terms[0]),
   },
   latestTerm: {
     label: 'Latest term', type: 'text', needs: PLACES, get: (p, cx) => cx.facts(p.id).terms.slice(-1)[0]?.name ?? null,
-    order: (p, cx) => cx.facts(p.id).terms.slice(-1)[0]?.sequence ?? null,
+    order: (p, cx) => cx.termRank(cx.facts(p.id).terms.at(-1)),
   },
   hasPlaceNow: {
     label: 'Has a place in the current term', type: 'yesno', needs: PLACES,
@@ -137,7 +137,7 @@ const figure = (label: string, key: keyof TermFigures, type: FieldDef<Term>['typ
   ({ label, type, adds, needs, get: (t, cx) => cx.termFigures(t.id)[key] });
 
 export const TERM = entity<Term>({
-  name: { label: 'Term', type: 'text', order: t => t.sequence, same: t => t.id, tell: t => t.code },
+  name: { label: 'Term', type: 'text', order: (t, cx) => cx.termRank(t), same: t => t.id, tell: t => t.code },
   code: { label: 'Term code', type: 'text' },
   sequence: { label: 'Term number', type: 'number' },
   startDate: { label: 'Term starts', type: 'date' },

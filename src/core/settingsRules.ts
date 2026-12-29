@@ -8,6 +8,7 @@ import type {
   OrgProfile, PolicyPage, RegistrationRules, Term, TermSystem,
 } from './model';
 import { validatePattern } from './numbering';
+import { inOneYear } from './termOrder';
 import { isISODate, isValidEmail } from './text';
 import { patternNeedsTerm } from './termTemplates';
 
@@ -38,7 +39,7 @@ function dateProblem(value: ISODate | null | undefined): string | null {
 type TermFields = Pick<Term, 'name' | 'code' | 'sequence' | 'startDate' | 'endDate' | 'registrationOpens' | 'registrationCloses'>;
 
 /** A term as typed, checked against the school's other terms (`others` must not include it). */
-export function validateTerm(t: TermFields, others: readonly Pick<Term, 'name' | 'code' | 'sequence'>[] = []): FieldErrors {
+export function validateTerm(t: TermFields, others: readonly (Pick<Term, 'name' | 'code' | 'sequence'> & Partial<Pick<Term, 'startDate'>>)[] = []): FieldErrors {
   const e: FieldErrors = {};
   if (blank(t.name)) e.name = 'Enter a name, for example Fall 2026.';
   else if (others.some(o => o.name.trim().toLowerCase() === t.name.trim().toLowerCase())) e.name = 'Another term already has this name.';
@@ -46,7 +47,12 @@ export function validateTerm(t: TermFields, others: readonly Pick<Term, 'name' |
   else if (/\s/.test(t.code.trim())) e.code = 'Use letters and digits without spaces.';
   else if (others.some(o => o.code.trim().toLowerCase() === t.code.trim().toLowerCase())) e.code = 'Another term already uses this code.';
   if (!Number.isInteger(t.sequence) || t.sequence < 1) e.sequence = 'Enter a whole number, 1 or more.';
-  else if (others.some(o => o.sequence === t.sequence)) e.sequence = 'Another term already has this number.';
+  else {
+    // The same number every year is fine; twice in one year would give two offerings the same number.
+    const same = others.filter(o => o.sequence === t.sequence).map(o => inOneYear(o, t));
+    if (same.includes(true)) e.sequence = 'Another term of the same year already has this number.';
+    else if (same.includes(null)) e.sequence = 'Another term already has this number. Enter the first day of both terms if they are in different years.';
+  }
   for (const k of ['startDate', 'endDate', 'registrationOpens', 'registrationCloses'] as const) {
     const p = dateProblem(t[k]);
     if (p) e[k] = p;

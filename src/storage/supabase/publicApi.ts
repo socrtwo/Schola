@@ -25,6 +25,7 @@ import type {
   PublicRegistrationInput, PublicRegistrationResult, PublicSchoolInfo,
 } from '../../core/publicRegistration';
 import { EMPTY_SITE, type PublicSite } from '../../core/site';
+import { byTermTime } from '../../core/termOrder';
 import { fromThrown, toScholaError, type SupabaseErrorLike } from './errors';
 
 export const NOT_SET_UP_MESSAGE = 'Registration is not available yet: the school has not been set up.';
@@ -101,11 +102,12 @@ export function toPublicOffering(item: ListedOffering, catalog: Pick<ListedCatal
 /** The catalog as the public sees it: offerings that can still be shown, in catalog order. */
 export function assembleCatalog(catalog: ListedCatalog): PublicOffering[] {
   const max = Number.MAX_SAFE_INTEGER;
+  const byTerm = byTermTime(catalog.offerings.flatMap(item => (item.term ? [item.term] : [])));
   return catalog.offerings
     .filter(item => item.term?.status !== 'archived' && item.offering.status === 'published')
     .map(item => ({ item, p: toPublicOffering(item, catalog) }))
     .filter(({ p }) => p.window.status !== 'ended' && p.window.status !== 'not-offered')
-    .sort((a, b) => (a.item.term?.sequence ?? max) - (b.item.term?.sequence ?? max)
+    .sort((a, b) => byTerm(a.item.term?.id ?? null, b.item.term?.id ?? null)
       || (a.item.offering.catalogOrder ?? max) - (b.item.offering.catalogOrder ?? max)
       || compareOfferingNumbers(a.item.offering.number, b.item.offering.number)
       || a.item.offering.title.localeCompare(b.item.offering.title))

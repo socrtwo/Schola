@@ -13,6 +13,7 @@ import { compareOfferingNumbers, registrationFormFields } from '../../core/regis
 import { registrationWindow } from '../../core/deadlines';
 import { describeSchedule } from '../../core/schedule';
 import { localISODate } from '../../core/text';
+import { newestTermsFirst } from '../../core/termOrder';
 import { CheckboxField, EmptyState, Notice, PageHeader, SelectField } from '../../ui';
 import { PaperSheet } from '../shared/registration/PaperSheet';
 
@@ -32,7 +33,7 @@ export default function PaperForm() {
 
   const currentTermId = settings?.currentTermId ?? null;
   const sortedTerms = useMemo(
-    () => [...terms.data].filter(t => t.status !== 'archived' || t.id === currentTermId).sort((a, b) => b.sequence - a.sequence),
+    () => newestTermsFirst(terms.data.filter(t => t.status !== 'archived' || t.id === currentTermId)),
     [terms.data, currentTermId],
   );
   const termId = termChoice ?? settings?.currentTermId ?? sortedTerms[0]?.id ?? NO_TERM;

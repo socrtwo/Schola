@@ -13,6 +13,7 @@ import { usePermission, useAuth, useQuery, useSettings, useStore } from '../../c
 import { formatShortDate } from '../../core/schedule';
 import { localISODate } from '../../core/text';
 import { inferQuarterNaming, nextTermDraft, termSystemLabel, type SeriesDraft } from '../../core/termTemplates';
+import { termsByTime } from '../../core/termOrder';
 import { ConfirmDialog, EmptyState, Notice, PageHeader, SelectField } from '../../ui';
 import { useSaveWithConflict } from './settings/saving';
 import { SeriesForm } from './terms/SeriesForm';
@@ -54,7 +55,7 @@ export default function Terms() {
   const { user } = useAuth();
   const saveWith = useSaveWithConflict();
   const settingsQ = useSettings();
-  const termsQ = useQuery('terms', { orderBy: [{ field: 'sequence' }] });
+  const termsQ = useQuery('terms');
   const seriesQ = useQuery('series', { orderBy: [{ field: 'name' }] });
   const offeringsQ = useQuery('offerings');
   const [showArchived, setShowArchived] = useState(false);
@@ -73,7 +74,7 @@ export default function Terms() {
   };
 
   const settings = settingsQ.data;
-  const terms = termsQ.data;
+  const terms = useMemo(() => termsByTime(termsQ.data), [termsQ.data]);
   const series = seriesQ.data;
   const kinds = settings?.offeringKinds ?? [];
   const termSystem = settings?.termSystem ?? 'semesters-2';
@@ -338,6 +339,7 @@ export default function Terms() {
           title={termEdit.mode === 'new' ? termEdit.title : `Change ${termEdit.term.name}`}
           initial={termEdit.mode === 'new' ? termEdit.initial : termValues(termEdit.term)}
           others={terms.filter(t => termEdit.mode === 'new' || t.id !== termEdit.term.id)}
+          suggestNumber={termEdit.mode === 'new'}
           deadlineMode={deadlineMode}
           onCancel={() => setTermEdit(null)}
           onSubmit={saveTerm}

@@ -3,6 +3,7 @@ import type { SignedInUser } from '../../../core/auth';
 import type { ID, Offering, OfferingKind, OfferingStatus, Settings, Term } from '../../../core/model';
 import { ROLE_INFO } from '../../../core/roles';
 import { firstSessionDate, formatShortDate, lastSessionDate } from '../../../core/schedule';
+import { newestTermsFirst } from '../../../core/termOrder';
 
 export const STATUS_LABELS: Record<OfferingStatus, string> = {
   draft: 'Draft (not public)',
@@ -76,8 +77,7 @@ export function datesText(o: Pick<Offering, 'schedule'>): string {
 export function defaultTermId(settings: Settings | null, terms: readonly Term[]): ID | null {
   const current = settings?.currentTermId;
   if (current && terms.some(t => t.id === current)) return current;
-  const sorted = [...terms].sort((a, b) => b.sequence - a.sequence);
-  return sorted[0]?.id ?? null;
+  return newestTermsFirst(terms)[0]?.id ?? null;
 }
 
 /** A whole number typed by a person (" 20 "), or null. */

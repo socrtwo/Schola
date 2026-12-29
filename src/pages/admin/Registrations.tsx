@@ -12,6 +12,7 @@ import { formatCents } from '../../core/money';
 import { personName } from '../../core/people';
 import { usePermission, useQuery, useSettings } from '../../core/react';
 import { formatDate, phoneDigits } from '../../core/text';
+import { newestTermsFirst } from '../../core/termOrder';
 import { EmptyState, Notice, PageHeader, TableBox } from '../../ui';
 import { RegistrationDetail } from './registrations/RegistrationDetail';
 import { placesSummary, SOURCE_LABEL, STATUS_LABEL, STATUS_TONE } from './registrations/labels';
@@ -112,7 +113,7 @@ export default function Registrations() {
           <label htmlFor="regs-term" className="field-label">Term</label>
           <select id="regs-term" className="input" value={term} onChange={e => setTermChoice(e.target.value)}>
             <option value={ALL}>All terms</option>
-            {[...terms.data].sort((a, b) => b.sequence - a.sequence).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+            {newestTermsFirst(terms.data).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
         </div>
         <div>

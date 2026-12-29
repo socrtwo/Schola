@@ -12,6 +12,7 @@ import { formatCents } from '../../core/money';
 import { compareOfferingNumbers } from '../../core/offeringGrid';
 import { useAuth, usePermission, useQuery, useSettings, useStore } from '../../core/react';
 import { normalizeName } from '../../core/text';
+import { termsByTime } from '../../core/termOrder';
 import { ConfirmDialog, EmptyState, Notice, PageHeader, SelectField, TableBox, useSave } from '../../ui';
 import { deleteOffering, offeringLabel } from './offerings/actions';
 import { CatalogTextForm } from './offerings/CatalogTextForm';
@@ -58,7 +59,7 @@ export default function Offerings() {
   const enrollmentsQ = useQuery('enrollments', { where: { status: 'enrolled' } });
 
   const settings = settingsQ.data;
-  const terms = useMemo(() => [...termsQ.data].sort((a, b) => a.sequence - b.sequence), [termsQ.data]);
+  const terms = useMemo(() => termsByTime(termsQ.data), [termsQ.data]);
   // ?find=…&term=… opens the page on certain offerings, e.g. from "Things to check".
   const [params] = useSearchParams();
   const [termChoice, setTermChoice] = useState<string | null>(params.get('term') ?? (params.get('find') ? TERM_ALL : null));

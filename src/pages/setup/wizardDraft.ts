@@ -15,6 +15,7 @@ import {
   validateTerm, type FieldErrors,
 } from '../../core/settingsRules';
 import type { StorageKind } from '../../core/store';
+import { numberForTerm } from '../../core/termOrder';
 import {
   currentTermIndex, defaultStartYear, NUMBERING_PRESETS, presetSeries, suggestTerms,
   type NumberingPresetId, type QuarterNaming, type SeriesDraft, type TermDraft,
@@ -125,17 +126,21 @@ export function withStatuses(rows: TermRow[], currentId: string | null, today: s
   }));
 }
 
-/** Suggested terms for the draft's choices, numbered after any existing terms. */
+/** Suggested terms for the draft's choices, numbered like those the school has. */
 export function generateTerms(
   d: Pick<WizardDraft, 'termSystem' | 'startYear' | 'quarterNaming' | 'customCount' | 'registration'>,
-  existingTerms: readonly Pick<Term, 'sequence'>[],
+  existingTerms: readonly Pick<Term, 'name' | 'code' | 'sequence' | 'startDate'>[],
   today: string,
 ): { terms: TermRow[]; currentTermId: string | null } {
-  const firstSequence = existingTerms.reduce((m, t) => Math.max(m, t.sequence), 0) + 1;
+  const known = [...existingTerms];
   const rows = suggestTerms(d.termSystem, {
     startYear: d.startYear, quarterNaming: d.quarterNaming, customCount: d.customCount,
-    deadlineMode: d.registration.deadlineMode, firstSequence,
-  }).map(t => ({ ...t, id: newId() }));
+    deadlineMode: d.registration.deadlineMode,
+  }).map(t => {
+    const row = { ...t, id: newId(), sequence: existingTerms.length ? numberForTerm(t, known, t.sequence) : t.sequence };
+    known.push(row);
+    return row;
+  });
   const i = currentTermIndex(rows, today);
   const currentTermId = i >= 0 ? rows[i].id : null;
   return { terms: withStatuses(rows, currentTermId, today), currentTermId };

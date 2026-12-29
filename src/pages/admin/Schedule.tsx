@@ -12,6 +12,7 @@ import type { ID, Offering, Venue } from '../../core/model';
 import { useAuth, useQuery, useSettings } from '../../core/react';
 import { addDays, formatShortDate, formatTime, weekdayOf, type ScheduledSession } from '../../core/schedule';
 import { fileSlug, isISODate, localISODate } from '../../core/text';
+import { termsByTime } from '../../core/termOrder';
 import { CheckboxField, Notice, PageHeader, SelectField, TableBox } from '../../ui';
 import { CalendarButton, CalendarHelp } from '../../ui/CalendarButton';
 import { offeringLabel } from './offerings/actions';
@@ -57,7 +58,7 @@ export default function Schedule() {
   const [termChoice, setTermChoice] = useState<string | null>(null);
   const [includeDrafts, setIncludeDrafts] = useState(false);
 
-  const terms = useMemo(() => [...termsQ.data].sort((a, b) => a.sequence - b.sequence), [termsQ.data]);
+  const terms = useMemo(() => termsByTime(termsQ.data), [termsQ.data]);
   const termValue = termChoice ?? defaultTermId(settings, terms) ?? TERM_ALL;
   const presenterNames = useMemo(() => new Map(presentersQ.data.map(p => [p.id, p.name])), [presentersQ.data]);
   const calledOff = useMemo(() => new Set(offQ.data.map(s => `${s.offeringId}|${s.date}`)), [offQ.data]);
