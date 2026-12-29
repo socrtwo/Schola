@@ -20,6 +20,7 @@ import {
   validateRegistrationRules, type FieldErrors,
 } from '../../core/settingsRules';
 import { TERM_SYSTEMS, termSystemLabel } from '../../core/termTemplates';
+import { termsByTime } from '../../core/termOrder';
 import { ConfirmDialog, Notice, PageHeader, SelectField, TabPanel, Tabs, useToast, type TabDef } from '../../ui';
 import { clearWizardProgress } from '../setup/wizardDraft';
 import { CustomFieldsEditor } from './settings/CustomFieldsEditor';
@@ -131,7 +132,7 @@ function SettingsEditor({ latest }: { latest: SettingsRecord }) {
   const toast = useToast();
   const navigate = useNavigate();
   const saveWith = useSaveWithConflict();
-  const termsQ = useQuery('terms', { orderBy: [{ field: 'sequence' }] });
+  const termsQ = useQuery('terms');
   const [base, setBase] = useState<SettingsRecord>(latest);
   const [draft, setDraft] = useState<SettingsRecord>(latest);
   const [formKey, setFormKey] = useState(0);
@@ -211,7 +212,7 @@ function SettingsEditor({ latest }: { latest: SettingsRecord }) {
     navigate('/setup');
   };
 
-  const terms = termsQ.data.filter(t => t.status !== 'archived' || t.id === draft.currentTermId);
+  const terms = termsByTime(termsQ.data.filter(t => t.status !== 'archived' || t.id === draft.currentTermId));
   const errorList = Object.values(errors);
   const listTab = tab === 'fields' || tab === 'policies' || tab === 'setup';
 

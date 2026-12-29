@@ -9,6 +9,7 @@ import { useAuth, useStore } from '../../../core/react';
 import { compareOfferingNumbers } from '../../../core/offeringGrid';
 import { formatShortDate } from '../../../core/schedule';
 import { normalizeName } from '../../../core/text';
+import { compareTerms, termsByTime } from '../../../core/termOrder';
 import { CheckboxField, Modal, Notice, SelectField, useSave } from '../../../ui';
 import { offeringLabel } from './actions';
 import { newNumbers, termCopies, weeksBetweenTerms, type NewNumber } from './copy';
@@ -27,7 +28,7 @@ export function CopyTermDialog({ terms, series, offerings, fromTermId, onClose, 
   const store = useStore();
   const { user } = useAuth();
   const save = useSave();
-  const sorted = useMemo(() => [...terms].sort((a, b) => a.sequence - b.sequence), [terms]);
+  const sorted = useMemo(() => termsByTime(terms), [terms]);
   const has = (id: string) => offerings.some(o => o.termId === id && o.status !== 'archived');
   const sources = sorted.filter(t => has(t.id));
   const [fromId, setFromId] = useState((sources.find(t => t.id === fromTermId) ?? sources.at(-1))?.id ?? '');
@@ -35,7 +36,7 @@ export function CopyTermDialog({ terms, series, offerings, fromTermId, onClose, 
   const targets = sorted.filter(t => t.id !== fromId && t.status !== 'archived');
   const [chosenTo, setChosenTo] = useState('');
   // Never an earlier term by itself: that would hardly be meant.
-  const to = targets.find(t => t.id === chosenTo) ?? targets.find(t => t.sequence > (from?.sequence ?? 0)) ?? null;
+  const to = targets.find(t => t.id === chosenTo) ?? targets.find(t => from && compareTerms(t, from) > 0) ?? null;
   const weeks = weeksBetweenTerms(from, to);
   const [wanted, setWanted] = useState<Dates>('shift');
   const dates: Dates = weeks === null ? 'tba' : wanted;

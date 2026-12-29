@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DataStore } from '../../src/core/store';
 import Offerings from '../../src/pages/admin/Offerings';
 import { termCopies } from '../../src/pages/admin/offerings/copy';
-import { offering } from '../helpers/factories';
+import { offering, term } from '../helpers/factories';
 import { renderAs } from './render';
 import { seedProgram, type ProgramSeed } from './seed';
 
@@ -144,6 +144,26 @@ describe('Copy a whole term', () => {
     const target = { id: 't2', version: 1, createdAt: '', updatedAt: '', name: 'Next', code: 'N', sequence: 5, startDate: null, endDate: null, registrationOpens: null, registrationCloses: null, status: 'planning' as const };
     const os = ['A', 'B', 'C'].map((title, i) => ({ ...offering({ termId: 't1', number: `10${i}`, title, kind: 'lecture' }), id: title, version: 1, createdAt: '', updatedAt: '' }));
     expect(termCopies(os, target as never, series as never, os, null).map(c => [c.number, c.schedule.kind])).toEqual([['501', 'tba'], ['502', 'tba'], ['503', 'tba']]);
+  });
+
+  it('goes to the next term in time, also when its number is lower, and gives the numbers of that season', async () => {
+    const { store, user, dialog } = await openDialog({
+      seed: async s => {
+        const d = await seed(s);
+        const next = await s.collection('terms').insert(term({ name: 'Fall 2027', code: 'FA27', sequence: d.fall.sequence, startDate: '2027-09-13', endDate: '2027-12-17', status: 'planning' }));
+        await s.collection('terms').update(d.spring.id, { status: 'archived' });
+        return { ...d, next };
+      },
+    });
+    expect((dialog.getByLabelText('To') as HTMLSelectElement).selectedOptions[0].textContent).toBe('Fall 2027');
+    await user.selectOptions(dialog.getByLabelText('Numbers'), 'Keep them, change some characters');
+    expect(dialog.getByRole('checkbox', { name: /Birds/ })).toHaveAccessibleDescription('Keeps number 101.');
+    await user.click(dialog.getByRole('button', { name: /^Copy \d offerings$/ }));
+    await screen.findByText(/offerings? in Fall 2027, by number/);
+    const terms = await store.collection('terms').list();
+    const later = terms.find(t => t.name === 'Fall 2027')!;
+    const copies = (await store.collection('offerings').list()).filter(o => o.termId === later.id);
+    expect(copies.map(o => o.number).sort()).toEqual(expect.arrayContaining(['101', '150']));
   });
 
   it('is not offered to those who may not add offerings', async () => {

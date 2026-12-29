@@ -17,11 +17,15 @@ describe('settings rules', () => {
     expect(hasErrors(validateOrg({ name: 'X', email: 'office@example.org', website: 'https://example.org' }))).toBe(false);
   });
 
-  it('terms: names, codes and numbers are unique; dates in order', () => {
+  it('terms: names and codes are unique, numbers within a year; dates in order', () => {
     const base = { name: 'Fall 2026', code: 'FA26', sequence: 1, startDate: '2026-09-14', endDate: '2026-12-18', registrationOpens: null, registrationCloses: null };
     expect(hasErrors(validateTerm(base))).toBe(false);
     const others = [{ name: 'fall 2026', code: 'fa26', sequence: 1 }];
     expect(Object.keys(validateTerm(base, others)).sort()).toEqual(['code', 'name', 'sequence']);
+    const other = { name: 'Spring', code: 'X', sequence: 1 };
+    expect(validateTerm(base, [{ ...other, startDate: '2027-02-01' }]).sequence).toMatch(/of the same year/);
+    expect(validateTerm(base, [{ ...other, startDate: '2027-09-13' }])).toEqual({});
+    expect(validateTerm(base, [other]).sequence).toMatch(/Enter the first day of both terms/);
     expect(validateTerm({ ...base, endDate: '2026-09-01' })).toHaveProperty('endDate');
     expect(validateTerm({ ...base, registrationOpens: '2026-09-01', registrationCloses: '2026-08-01' })).toHaveProperty('registrationCloses');
     expect(validateTerm({ ...base, startDate: '2026-02-30' })).toHaveProperty('startDate');

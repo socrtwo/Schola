@@ -14,6 +14,7 @@ import { centsToDecimal, formatCents } from '../../../core/money';
 import { nextNumber, numberTaken, seriesForKind, usedNumbers } from '../../../core/numbering';
 import { useAuth, usePermission, useStore } from '../../../core/react';
 import { addDays, firstSessionDate, formatShortDate } from '../../../core/schedule';
+import { termsByTime } from '../../../core/termOrder';
 import {
   CheckboxField, ConfirmDialog, Modal, MoneyField, Notice, SelectField, TextAreaField, TextField, useSave, useToast,
 } from '../../../ui';
@@ -289,7 +290,7 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <SelectField label="Term" value={draft.termId} onChange={text('termId')} error={errors.termId}>
               <option value="">Not in a term</option>
-              {[...data.terms].sort((a, b) => a.sequence - b.sequence).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+              {termsByTime(data.terms).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
             </SelectField>
             <SelectField label="Kind of offering" value={draft.kind} onChange={text('kind')} error={errors.kind}>
               {!draft.kind && <option value="">Choose…</option>}

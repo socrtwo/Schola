@@ -3,7 +3,7 @@
  * They build on the UI kit (src/ui) and keep its rules: visible labels,
  * 44px targets, errors announced.
  */
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { AlertCircle } from 'lucide-react';
 import { centsToDecimal, parseMoney } from '../../../core/money';
 import type { Cents } from '../../../core/model';
@@ -115,7 +115,14 @@ export function WholeNumberField<E extends number | null>({ label, value, onValu
   optional?: boolean;
   min?: number;
 }) {
-  const [text, setText] = useState(() => (value === null || Number.isNaN(value) ? '' : String(value)));
+  const shown = (n: number | null) => (n === null || Number.isNaN(n) ? '' : String(n));
+  const read = (typed: string): number | E => {
+    const t = typed.trim();
+    return t === '' ? emptyValue : /^-?\d+$/.test(t) ? Number(t) : Number.NaN;
+  };
+  const [text, setText] = useState(() => shown(value));
+  // Another number that was not typed here (one that is suggested) shows too; what is being typed stays as it is.
+  useEffect(() => { setText(t => (Object.is(read(t), value) ? t : shown(value))); }, [value]);
   return (
     <TextField
       label={label}
@@ -127,8 +134,7 @@ export function WholeNumberField<E extends number | null>({ label, value, onValu
       value={text}
       onChange={e => {
         setText(e.target.value);
-        const t = e.target.value.trim();
-        onValue(t === '' ? emptyValue : /^-?\d+$/.test(t) ? Number(t) : Number.NaN);
+        onValue(read(e.target.value));
       }}
     />
   );

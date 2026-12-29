@@ -28,6 +28,7 @@ import { SETTINGS_ID } from '../../core/model';
 import { useAuth, usePermission, useQuery, useSettings, useStore } from '../../core/react';
 import { hasErrors, validateSupabaseInput, type FieldErrors } from '../../core/settingsRules';
 import type { DataStore, StorageConfig } from '../../core/store';
+import { termsByTime } from '../../core/termOrder';
 import { loadConnector, saveStorageConfig } from '../../storage/registry';
 import { Notice, useSave, useToast } from '../../ui';
 import { ErrorSummary, showFirstProblem } from '../admin/settings/fields';
@@ -94,7 +95,8 @@ export default function SetupWizard() {
   const { auth, user } = useAuth();
   const canManage = usePermission('settings.manage');
   const settingsQ = useSettings();
-  const termsQ = useQuery('terms', { orderBy: [{ field: 'sequence' }] });
+  const termsQ = useQuery('terms');
+  const existingTerms = useMemo(() => termsByTime(termsQ.data), [termsQ.data]);
   const seriesQ = useQuery('series');
   const usersQ = useQuery('users');
   const school = usePublicSchool();
@@ -154,7 +156,7 @@ export default function SetupWizard() {
   return (
     <Wizard
       settings={settingsQ.data}
-      existingTerms={termsQ.data}
+      existingTerms={existingTerms}
       existingSeries={seriesQ.data}
       adminExists={adminExists}
       firstRun={firstRun}

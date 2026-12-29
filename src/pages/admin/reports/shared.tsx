@@ -9,6 +9,7 @@ import { formatCents } from '../../../core/money';
 import { formatShortDate, weekContaining } from '../../../core/schedule';
 import { TERM_NONE } from '../../../core/reports/types';
 import { usePermission, useStore } from '../../../core/react';
+import { newestTermsFirst as sortTerms } from '../../../core/termOrder';
 import { SelectField, TableBox } from '../../../ui';
 import { CSV_TYPE, useSaveFile } from '../../../ui/download';
 import { toCsv, type Cell } from './csv';
@@ -16,10 +17,7 @@ import { toCsv, type Cell } from './csv';
 export { byNumber, offeringInTerm } from '../../../core/reports/figures';
 export { TERM_NONE };
 
-/** Newest term first. */
-export function sortTerms(terms: readonly Term[]): Term[] {
-  return [...terms].sort((a, b) => b.sequence - a.sequence || (b.startDate ?? '').localeCompare(a.startDate ?? '') || a.name.localeCompare(b.name));
-}
+export { sortTerms };
 
 /**
  * The term to open first: the current term from Settings, else the term that

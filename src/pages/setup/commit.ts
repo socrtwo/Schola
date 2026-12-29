@@ -12,6 +12,7 @@ import type { Settings, Term } from '../../core/model';
 import { SETTINGS_ID } from '../../core/model';
 import type { DataStore } from '../../core/store';
 import { currentTermIndex, termSystemLabel } from '../../core/termTemplates';
+import { termsByTime } from '../../core/termOrder';
 import { restoreBackup } from '../../storage/backup';
 import { buildDemoData, loadDemoData } from '../../storage/demo';
 import { importLegacyV1 } from '../../storage/legacyV1';
@@ -160,8 +161,7 @@ export async function finishSetup(input: FinishInput): Promise<FinishResult> {
       // The demonstration may bring its own settings and terms: keep this wizard's answers, and a current term that exists.
       const s = await store.collection('settings').get(SETTINGS_ID);
       if (s) {
-        const terms = (await store.collection('terms').list()).filter(t => t.status !== 'archived')
-          .sort((a, b) => a.sequence - b.sequence);
+        const terms = termsByTime((await store.collection('terms').list()).filter(t => t.status !== 'archived'));
         const exists = (id: string | null | undefined) => !!id && terms.some(t => t.id === id);
         const keep = exists(plan.settingsPatch.currentTermId) ? plan.settingsPatch.currentTermId!
           : exists(s.currentTermId) ? s.currentTermId

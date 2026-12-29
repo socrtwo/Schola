@@ -35,7 +35,7 @@ export function TermFields({ value, onChange, errors = {}, deadlineMode, labelPr
       </div>
       <WholeNumberField
         label={l('Term number')}
-        help="Terms are numbered 1, 2, 3 … in order. Offering numbers can start with it."
+        help="Offering numbers can start with it: 2 for 201, 202 … It may be the same every year, for example 1 for each fall and 2 for each spring."
         value={value.sequence}
         onValue={n => set({ sequence: n })}
         emptyValue={Number.NaN}

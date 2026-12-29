@@ -35,6 +35,37 @@ describe('Terms & numbering page', () => {
     expect((await store.collection('audit').list()).map(a => a.summary)).toEqual(['Added the term Spring 2027']);
   });
 
+  it('gives a new term the number its season had before, and lists the terms by date', async () => {
+    const { store } = await renderWithSchool(<Terms />, {
+      route: '/admin/terms',
+      seed: async s => {
+        await s.collection('terms').insert(term({ name: 'Spring 2027', code: 'SP27', sequence: 2, startDate: '2027-02-01', endDate: '2027-05-07', status: 'planning' }));
+        await seed(s);
+      },
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Add a term' }));
+    const dialog = within(screen.getByRole('dialog'));
+    const number = () => dialog.getByLabelText('Term number') as HTMLInputElement;
+    expect(number().value).toBe('3');
+    await user.type(dialog.getByLabelText('Name'), 'Spring 2028');
+    expect(number().value).toBe('2');
+    // A number that was typed stays, whatever the name becomes.
+    await user.clear(number());
+    await user.type(number(), '7');
+    await user.type(dialog.getByLabelText('Name'), ' evening');
+    expect(number().value).toBe('7');
+    await user.clear(number());
+    await user.type(number(), '2');
+    await user.type(dialog.getByLabelText('Short code'), 'SP28');
+    fireEvent.change(dialog.getByLabelText(/First day/), { target: { value: '2028-01-31' } });
+    await user.click(dialog.getByRole('button', { name: 'Save term' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect((await store.collection('terms').list()).filter(t => t.sequence === 2)).toHaveLength(2);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: /^Edit (Fall|Spring)/ }).map(b => b.textContent!.trim()))
+      .toEqual(['Edit Fall 2026', 'Edit Spring 2027', 'Edit Spring 2028 evening']));
+  });
+
   it('checks a new term before saving', async () => {
     const { store } = await renderWithSchool(<Terms />, { route: '/admin/terms', seed });
     const user = userEvent.setup();

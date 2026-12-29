@@ -34,6 +34,7 @@ import type {
 } from './model';
 import { formatNumber, usedNumbers, validatePattern } from './numbering';
 import { addDays, toDayNumber, weekdayOf } from './schedule';
+import { numberForTerm } from './termOrder';
 
 export type QuarterNaming = 'numbered' | 'seasonal';
 export type DeadlineMode = RegistrationRules['deadlineMode'];
@@ -66,8 +67,6 @@ export interface TermTemplateOptions {
    * the calendar year.
    */
   startYear: number;
-  /** Sequence number of the first suggested term (default 1). */
-  firstSequence?: number;
   /** 'quarters' only (default 'numbered'). */
   quarterNaming?: QuarterNaming;
   /** 'custom' only: how many terms in the year, 1–12 (default 2). */
@@ -184,11 +183,10 @@ function draft(
 
 /**
  * Suggested terms for one year of the given system, in date order, numbered
- * from `firstSequence`. The first one is marked 'open', the rest 'planning'.
+ * from 1. The first one is marked 'open', the rest 'planning'.
  * 'none' gives no terms (see the note at the top of this file).
  */
 export function suggestTerms(system: TermSystem, opts: TermTemplateOptions): TermDraft[] {
-  const seq0 = Math.max(1, Math.floor(opts.firstSequence ?? 1));
   const Y = opts.startYear;
   let out: TermDraft[] = [];
   switch (system) {
@@ -199,7 +197,7 @@ export function suggestTerms(system: TermSystem, opts: TermTemplateOptions): Ter
     case 'semesters-4':
       out = SHAPES[system].map((s, i) => {
         const year = Y + s.yearOffset;
-        return draft(`${s.name} ${year}`, `${s.code}${yy(year)}`, seq0 + i, span(iso(year, s.month, s.day), s.weeks), opts);
+        return draft(`${s.name} ${year}`, `${s.code}${yy(year)}`, i + 1, span(iso(year, s.month, s.day), s.weeks), opts);
       });
       break;
     case 'quarters': {
@@ -207,7 +205,7 @@ export function suggestTerms(system: TermSystem, opts: TermTemplateOptions): Ter
       out = QUARTERS.map((q, i) => draft(
         naming === 'numbered' ? `${q.numbered} ${Y}` : `${q.seasonal} ${Y}`,
         naming === 'numbered' ? `${yy(Y)}${q.numbered}` : `${q.code}${yy(Y)}`,
-        seq0 + i, span(iso(Y, q.month, q.day), q.weeks), opts,
+        i + 1, span(iso(Y, q.month, q.day), q.weeks), opts,
       ));
       break;
     }
@@ -220,7 +218,7 @@ export function suggestTerms(system: TermSystem, opts: TermTemplateOptions): Ter
         const startDate = addDays(first, i * slot * 7);
         const dates = { startDate, endDate: addDays(startDate, Math.max(1, slot - 1) * 7 - 3) };
         const year = Number(startDate.slice(0, 4));
-        return draft(`Term ${i + 1} ${year}`, `${yy(year)}T${i + 1}`, seq0 + i, dates, opts);
+        return draft(`Term ${i + 1} ${year}`, `${yy(year)}T${i + 1}`, i + 1, dates, opts);
       });
       break;
     }
@@ -263,21 +261,21 @@ export function currentTermIndex(terms: readonly Pick<Term, 'startDate' | 'endDa
 }
 
 /**
- * The term that would follow the existing ones ("Add next term"), with the
- * next free sequence number. null for the 'none' system.
+ * The term that would follow the existing ones ("Add next term"). Its number is
+ * that of the same season in earlier years (see numberForTerm). null for the 'none' system.
  */
 export function nextTermDraft(
   system: TermSystem,
-  existing: readonly Pick<Term, 'name' | 'sequence' | 'startDate' | 'endDate'>[],
+  existing: readonly Pick<Term, 'name' | 'code' | 'sequence' | 'startDate' | 'endDate'>[],
   opts: { deadlineMode?: DeadlineMode; quarterNaming?: QuarterNaming; today: ISODate } & Pick<TermTemplateOptions, 'opensDaysBefore' | 'closesDaysBefore'>,
 ): TermDraft | null {
   if (system === 'none') return null;
-  const sequence = existing.reduce((m, t) => Math.max(m, t.sequence || 0), 0) + 1;
   const dated = existing.filter(t => t.startDate).sort((a, b) => (a.startDate! < b.startDate! ? -1 : 1));
   const latest = dated[dated.length - 1];
   const tmpl = { ...opts, deadlineMode: opts.deadlineMode ?? 'none' };
 
   if (system === 'custom') {
+    const sequence = numberForTerm({ name: '', code: '' }, existing);
     // Same length as the latest term (a Monday-to-Friday term of w weeks spans 7w − 3 days).
     const weeks = latest?.endDate && latest.endDate >= latest.startDate!
       ? Math.max(1, Math.round((toDayNumber(latest.endDate) - toDayNumber(latest.startDate!) + 3) / 7))
@@ -298,7 +296,7 @@ export function nextTermDraft(
   const pick = candidates.find(c => (reference ? c.startDate! > reference : c.startDate! >= opts.today)
     && !names.has(c.name.toLowerCase()));
   if (!pick) return null;
-  return { ...pick, sequence, status: 'planning' };
+  return { ...pick, sequence: numberForTerm(pick, existing, pick.sequence), status: 'planning' };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

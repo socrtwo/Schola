@@ -65,10 +65,6 @@ describe('term templates: every system', () => {
     expect(suggestTerms('custom', { startYear: 2026, customCount: 40 })).toHaveLength(12);
   });
 
-  it('starts numbering from firstSequence', () => {
-    expect(suggestTerms('semesters-3', { startYear: 2026, firstSequence: 7 }).map(t => t.sequence)).toEqual([7, 8, 9]);
-  });
-
   it('a sensible default year', () => {
     expect(defaultStartYear('semesters-2', '2026-12-20')).toBe(2026);
     expect(defaultStartYear('semesters-2', '2027-03-01')).toBe(2026);
@@ -113,11 +109,17 @@ describe('registration dates follow the deadline mode', () => {
 
 describe('next term and current term', () => {
   const today = '2026-12-20';
-  it('semesters: the season after the latest term, next sequence', () => {
+  it('semesters: the season after the latest term, with the number that season has', () => {
     const existing = suggestTerms('semesters-2', { startYear: 2026 });
     const next = nextTermDraft('semesters-2', existing, { today, deadlineMode: 'term' })!;
-    expect([next.name, next.code, next.sequence, next.status]).toEqual(['Fall 2027', 'FA27', 3, 'planning']);
+    expect([next.name, next.code, next.sequence, next.status]).toEqual(['Fall 2027', 'FA27', 1, 'planning']);
     expect(next.registrationCloses).toBe('2027-09-06');
+    expect(nextTermDraft('semesters-2', [...existing, next], { today })).toMatchObject({ name: 'Spring 2028', sequence: 2 });
+  });
+  it('semesters: a school that has counted on goes on counting', () => {
+    const [fall, spring] = suggestTerms('semesters-2', { startYear: 2026 });
+    const third = { ...suggestTerms('semesters-2', { startYear: 2027 })[0], sequence: 3 };
+    expect(nextTermDraft('semesters-2', [fall, spring, third], { today })).toMatchObject({ name: 'Spring 2028', sequence: 4 });
   });
   it('four terms: Winter follows Fall', () => {
     const fall = suggestTerms('semesters-4', { startYear: 2026 }).slice(0, 1);

@@ -11,6 +11,7 @@ import type { Payment, PaymentMethod } from '../../core/model';
 import { formatCents } from '../../core/money';
 import { usePermission, useQuery } from '../../core/react';
 import { formatDate, normalizeName } from '../../core/text';
+import { newestTermsFirst } from '../../core/termOrder';
 import { CheckboxField, EmptyState, Notice, PageHeader, SelectField, Stat, TableBox, TextField, useToast } from '../../ui';
 import { CorrectDialog } from './payments/CorrectDialog';
 import { PaymentForm, type PaymentPrefill } from './payments/PaymentForm';
@@ -114,7 +115,7 @@ function PaymentList({ onReceipt }: { onReceipt: (id: string) => void }) {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <SelectField label="Term" value={termId} onChange={e => { setTermId(e.target.value); setShown(PAGE); }}>
             <option value="">All terms</option>
-            {terms.data.slice().sort((a, b) => b.sequence - a.sequence).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+            {newestTermsFirst(terms.data).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
             <option value="none">Not for a term</option>
           </SelectField>
           <SelectField label="How paid" value={method} onChange={e => { setMethod(e.target.value); setShown(PAGE); }}>

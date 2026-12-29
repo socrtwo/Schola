@@ -47,6 +47,7 @@ import type {
 } from './publicRegistration';
 import { toPublicSite } from './site';
 import type { DataStore } from './store';
+import { byTermTime } from './termOrder';
 import { isISODate, isValidEmail, localISODate, normalizeName, phoneDigits } from './text';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -975,12 +976,12 @@ export function createLocalPublicApi(store: DataStore, opts: { today?: () => ISO
         store.collection('enrollments').list({ where: { status: 'enrolled' } }),
       ]);
       const ctx = { settings, terms, presenters, hosts, venues, enrollments, today: today() };
-      const seq = (termId: ID | null) => terms.find(t => t.id === termId)?.sequence ?? Number.MAX_SAFE_INTEGER;
+      const byTerm = byTermTime(terms);
       return offerings
         .filter(o => terms.find(t => t.id === o.termId)?.status !== 'archived')
         .map(o => ({ o, p: toPublicOffering(o, ctx) }))
         .filter(({ p }) => p.window.status !== 'ended' && p.window.status !== 'not-offered')
-        .sort((a, b) => seq(a.o.termId) - seq(b.o.termId)
+        .sort((a, b) => byTerm(a.o.termId, b.o.termId)
           || (a.o.catalogOrder ?? Number.MAX_SAFE_INTEGER) - (b.o.catalogOrder ?? Number.MAX_SAFE_INTEGER)
           || compareOfferingNumbers(a.o.number, b.o.number)
           || a.o.title.localeCompare(b.o.title))

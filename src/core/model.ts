@@ -352,7 +352,10 @@ export interface Term extends BaseRecord {
   name: string;
   /** Short code usable in offering numbers, e.g. "1", "F26". */
   code: string;
-  /** Position in the sequence of all terms (1, 2, 3 …); used by {term.seq} and for comparisons. */
+  /**
+   * The term's own number; offering numbers can begin with it ({term.seq}). It may be the same every
+   * year (1 for each fall, 2 for each spring), so src/core/termOrder.ts orders terms by their dates.
+   */
   sequence: number;
   startDate: ISODate | null;
   endDate: ISODate | null;
@@ -367,7 +370,7 @@ export interface Term extends BaseRecord {
 /**
  * A numbering series for offerings. `pattern` is literal text with tokens:
  *   {n} {n:00} {n:000}   the running number, optionally zero-padded
- *   {term.seq}           the term's sequence number
+ *   {term.seq}           the term's own number
  *   {term.code}          the term's code
  *   {yyyy} {yy}          the year the term starts
  * Example: pattern "{term.seq}{n:00}" with start 50, end 60 gives 150–160 in
