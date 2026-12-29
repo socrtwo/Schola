@@ -142,8 +142,42 @@ async function look(page, where, text) {
   await page.setViewportSize({ width: 390, height: 844 });
 }
 
+/** How many settings records the browser holds, read on an empty page, before the website is opened. */
+async function settingsKept(context, url) {
+  const page = await context.newPage();
+  await page.route('**/*', route => route.fulfill({ contentType: 'text/html', body: '<html></html>' }));
+  await page.goto(url);
+  const count = await page.evaluate(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('schola2');
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains('settings')) { db.close(); resolve(0); return; }
+      const all = db.transaction('settings').objectStore('settings').count();
+      all.onsuccess = () => { db.close(); resolve(all.result); };
+      all.onerror = () => { db.close(); reject(all.error); };
+    };
+  }));
+  await page.close();
+  return count;
+}
+
+/**
+ * A browser with the demonstration school in its memory. Playwright (1.66)
+ * closes its page without waiting until the database has kept the records, so
+ * about one time in a hundred they are not there: then another browser is made.
+ */
+async function browserWithSchool(browser, url, memory) {
+  for (let i = 0; i < 5; i += 1) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: memory });
+    if (await settingsKept(context, url) > 0) return context;
+    await context.close();
+  }
+  throw new Error('The demonstration school could not be put into the browser.');
+}
+
 async function withPage(browser, url, memory, text, work) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, storageState: memory });
+  const context = await browserWithSchool(browser, url, memory);
   await context.addInitScript(t => {
     // Only the page itself: a preview inside it (an email, a poster) has no memory of its own.
     if (window === window.top) localStorage.setItem('schola:display', JSON.stringify({ textSize: t, highContrast: false }));
@@ -151,7 +185,12 @@ async function withPage(browser, url, memory, text, work) {
   const page = await context.newPage();
   page.setDefaultTimeout(10_000);
   page.on('pageerror', e => problems.push(`${page.url()}: ${e}`));
-  const open = async path => { await page.goto(`${url}#${path}`); await settle(page); };
+  const open = async path => {
+    await page.goto(`${url}#${path}`);
+    await settle(page);
+    // The records are there, so this would be a fault of the website, and not the page that should be measured.
+    if (await page.getByRole('heading', { name: 'Not set up yet' }).count()) problems.push(`${path}: says that the school is not set up, although it is`);
+  };
   try { await work(page, open); } finally { await context.close(); }
 }
 
