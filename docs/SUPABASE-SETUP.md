@@ -164,11 +164,10 @@ admin-users --no-verify-jwt`).
 ## Part 5. Connect Schola to the project
 
 15. In the dashboard, find the **Project URL** and the **public key**. Choose
-    **Connect** at the top of the project page, or look in **Project Settings
-    → API** (newer dashboards: **Data API** for the URL and **API Keys** for
-    the keys). The public key is called the **anon** key or, in newer
-    projects, the **publishable** key (it starts with `sb_publishable_`).
-    Schola accepts either.
+    **Connect** at the top of the project page, or look in **Project Settings**
+    (**Data API** for the URL and **API Keys** for the keys). The public key
+    is called the **publishable** key (it starts with `sb_publishable_`) or,
+    in older projects, the **anon** key. Schola accepts either.
 
     > **Never** use the **service_role** key or a **secret** key (starting with
     > `sb_secret_`). They bypass every protection. Schola refuses them, and
@@ -188,7 +187,7 @@ admin-users --no-verify-jwt`).
 17. In the setup wizard choose **Guide me step by step**. On the step "Where to
     keep the school's records" choose **Supabase (online, several staff, public
     online registration)**, paste the Project URL into **Project URL** and the
-    public key into **Anon public key**, and choose **Test connection**.
+    public key into **Publishable key**, and choose **Test connection**.
     - "Connected. Schola's tables are installed. Next, create the first
       administrator account." means all is well.
     - "...does not have Schola's tables yet..." means Part 2 is not done (or
@@ -281,7 +280,9 @@ records where they are now are only read, never changed or removed.
     Several people can be **Catalog editor**. Each can correct titles, texts
     and pictures. To let one of them also change prices, dates and times,
     class sizes and offering numbers, tick **Catalog prices and dates** under
-    that role; it is off unless you tick it.
+    that role; it is off unless you tick it. To let one of them work on some
+    parts only, choose **Only the parts ticked below** under the same role and
+    tick the sections of the catalog and the kinds of offerings.
 32. When someone leaves, choose **Deactivate** next to their name. Their past
     work stays in the records. The last active administrator cannot be
     deactivated, lose the administrator role or be removed, so the school can
@@ -293,7 +294,7 @@ records where they are now are only read, never changed or removed.
     finished setting up yet": choose **Finish setting up (staff)** to open the
     setup wizard. Choose **Guide me step by step**, then **Supabase (online,
     several staff, public online registration)**, enter the same **Project URL** and
-    **Anon public key**, and choose **Next**. Schola restarts, says **This
+    **Publishable key**, and choose **Next**. Schola restarts, says **This
     school is already set up**, and offers **Sign in**: the person signs in
     with their own account. (If a device already holds Schola records of its
     own, ask for help instead: moving them there would replace the online
@@ -396,8 +397,10 @@ If it says your **sign-in has expired**, sign in again.
 - Passwords are handled by Supabase's sign-in service; Schola never sees or
   stores them.
 - Files and pictures (attachments) are kept in a private storage area that
-  only signed-in staff with permission can open. Pictures for the public
-  catalog must therefore be web addresses, not attachments.
+  only signed-in staff with permission can open. Visitors can open three kinds
+  without signing in, because the website shows them: the school's logo, the
+  pictures of published offerings and their presenters, and a finished catalog
+  while *Visitors of the website can download the finished copy* is ticked.
 - Only the public key is in the app; the secret key stays on Supabase's
   servers.
 
@@ -442,11 +445,12 @@ project has an older version of Schola's tables", it needs this step.
 40. In Supabase, open **SQL Editor → New query**. Paste all of
     `supabase/updates/schola-update-2.sql` and press **Run**, once. Then do the
     same with `supabase/updates/schola-update-3.sql`, and then with
-    `supabase/updates/schola-update-4.sql`. Each takes the tables one version
-    further, up to version 4, and keeps everything the school has entered. If something does
-    not fit, the file stops with a message ending in "Nothing was changed". If
-    it says "already has version …", there is nothing to do for that file: go
-    on with the next one.
+    `supabase/updates/schola-update-4.sql` and
+    `supabase/updates/schola-update-5.sql`. Each takes the tables one version
+    further, up to version 5, and keeps everything the school has entered. If
+    something does not fit, the file stops with a message ending in "Nothing
+    was changed". If it says "already has version …", there is nothing to do
+    for that file: go on with the next one.
     - Run the update **before** the new Schola is put on the web. The older
       Schola keeps working with the updated tables; the newer one does not work
       with the older tables.

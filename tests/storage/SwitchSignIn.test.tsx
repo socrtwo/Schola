@@ -47,7 +47,7 @@ function onlineChoice(target: GuardedStore, auth: StandInAuth, needsFirstAdmin: 
 async function fillProject(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('radio', { name: /Your school’s online database/ }));
   await user.type(screen.getByLabelText(/Project address/), 'https://school-example.example.org');
-  await user.type(screen.getByLabelText(/Public \(anon\) key/), 'public-example-key');
+  await user.type(screen.getByLabelText(/Publishable key/), 'public-example-key');
 }
 
 beforeEach(() => { localStorage.clear(); });

@@ -15,6 +15,8 @@ import { isValidEmail } from '../../../core/text';
 import { Modal, SelectField, TextField, useToast } from '../../../ui';
 import { PasswordField } from '../../../ui/PasswordField';
 import { MIN_PASSWORD_LENGTH, newPasswordProblems } from '../../auth/passwordRules';
+import type { CatalogLimits } from '../../../core/catalog/types';
+import { CatalogLimitsField, sameLimits } from './CatalogLimitsField';
 import { RolesChecklist } from './RolesChecklist';
 import { activeAdmins, roleLabels } from './rules';
 
@@ -58,6 +60,7 @@ export function AddUserDialog({ auth, me, presenters, passwordRequired, onClose 
   const [email, setEmail] = useState('');
   const [roles, setRoles] = useState<Role[]>([]);
   const [presenterId, setPresenterId] = useState<ID | null>(null);
+  const [limits, setLimits] = useState<CatalogLimits | null>(null);
   const [password, setPassword] = useState('');
   const [repeat, setRepeat] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -93,6 +96,15 @@ export function AddUserDialog({ auth, me, presenters, passwordRequired, onClose 
       action: 'create', collection: 'users', recordId: created.id,
       summary: `Added ${created.displayName} (${created.email}) as: ${roleLabels(created.roles)}.`,
     });
+    if (limits && created.roles.includes('catalog-editor')) {
+      const limited = await run(() => store.collection('users').update(created.id, { catalogLimits: limits }));
+      if (!limited.ok) {
+        toast.error(`${created.displayName} was added, but may still change the whole catalog: ${limited.error} Open “Change roles” for them and tick the parts again.`);
+        onClose();
+        return;
+      }
+      await recordAudit(store, me, { action: 'update', collection: 'users', recordId: created.id, summary: `Limited ${created.displayName} to some parts of the catalog.` });
+    }
     toast.success(password
       ? `Added ${created.displayName}. Tell them their password in person.`
       : `Added ${created.displayName}.`);
@@ -119,6 +131,7 @@ export function AddUserDialog({ auth, me, presenters, passwordRequired, onClose 
           help="They use this to sign in." autoComplete="off" />
         <RolesChecklist value={roles} onChange={setRoles} error={fields.roles} withAdmin={!accountChangeProblem(me, null, ['admin'])} />
         {roles.includes('presenter') && <PresenterSelect presenters={presenters} value={presenterId} onChange={setPresenterId} />}
+        {roles.includes('catalog-editor') && <CatalogLimitsField value={limits} onChange={setLimits} />}
         <PasswordField
           label={passwordRequired ? 'First password' : 'First password (optional)'}
           help={passwordRequired
@@ -153,6 +166,7 @@ export function EditRolesDialog({ auth, me, target, users, presenters, lock, onC
   const toast = useToast();
   const [roles, setRoles] = useState<Role[]>(target.roles);
   const [presenterId, setPresenterId] = useState<ID | null>(target.presenterId ?? null);
+  const [limits, setLimits] = useState<CatalogLimits | null>(target.catalogLimits ?? null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -162,12 +176,14 @@ export function EditRolesDialog({ auth, me, target, users, presenters, lock, onC
   const rolesChanged = roles.length !== target.roles.length || roles.some(r => !target.roles.includes(r));
   const nextPresenter = roles.includes('presenter') ? presenterId : null;
   const presenterChanged = nextPresenter !== (target.presenterId ?? null);
+  const nextLimits = roles.includes('catalog-editor') ? limits : null;
+  const limitsChanged = !sameLimits(nextLimits, target.catalogLimits ?? null);
   const canEditRoles = typeof auth.setRoles === 'function';
 
   const save = async () => {
     if (roles.length === 0) { setError('Choose at least one role. To stop someone signing in, deactivate them instead.'); return; }
     if (losingLastAdmin) return;
-    if (!rolesChanged && !presenterChanged) { onClose(); return; }
+    if (!rolesChanged && !presenterChanged && !limitsChanged) { onClose(); return; }
     setBusy(true);
     setError(null);
     if (rolesChanged) {
@@ -197,6 +213,22 @@ export function EditRolesDialog({ auth, me, target, users, presenters, lock, onC
         summary: nextPresenter
           ? `Linked ${target.displayName} to the presenter record ${name ?? nextPresenter}.`
           : `Removed the presenter link for ${target.displayName}.`,
+      });
+    }
+    if (limitsChanged) {
+      const outcome = await run(async () => {
+        const fresh = await store.collection('users').get(target.id);
+        if (!fresh) throw new Error('That account no longer exists.');
+        return store.collection('users').update(target.id, { catalogLimits: nextLimits }, { expectedVersion: fresh.version });
+      });
+      if (!outcome.ok) {
+        setBusy(false);
+        setError(`${rolesChanged || presenterChanged ? 'The rest was saved, but what' : 'What'} this person may change in the catalog was not: ${outcome.error}`);
+        return;
+      }
+      await recordAudit(store, me, {
+        action: 'update', collection: 'users', recordId: target.id,
+        summary: nextLimits ? `Limited ${target.displayName} to some parts of the catalog.` : `${target.displayName} may change the whole catalog.`,
       });
     }
     setBusy(false);
@@ -237,6 +269,7 @@ export function EditRolesDialog({ auth, me, target, users, presenters, lock, onC
           </p>
         )}
         {roles.includes('presenter') && <PresenterSelect presenters={presenters} value={presenterId} onChange={setPresenterId} />}
+        {roles.includes('catalog-editor') && <CatalogLimitsField value={limits} onChange={setLimits} />}
       </div>
     </Modal>
   );

@@ -2,7 +2,7 @@
 import type { ID, NewRecord, NumberingSeries, Offering, Schedule, Term } from '../../../core/model';
 import { nextNumber, numberTaken, seriesForKind, usedNumbers } from '../../../core/numbering';
 import { changeNumber, type NumberChange } from '../../../core/renumber';
-import { addDays, toDayNumber } from '../../../core/schedule';
+import { addDays, sessionDates, toDayNumber } from '../../../core/schedule';
 
 export type DatesChoice = 'shift' | 'keep' | 'tba';
 
@@ -69,6 +69,11 @@ export function copiedOffering(source: Offering, targetTermId: ID | null, number
   // A closing date belongs to the old term's calendar; the copy follows the school's rule again.
   // ("No deadline", null, is kept: it does not depend on the calendar.)
   if (typeof copy.registrationCloses === 'string') delete copy.registrationCloses;
+  // What each meeting is about moves with the meeting: the third stays the third.
+  if (source.topics) {
+    const [from, to] = [sessionDates(source.schedule), sessionDates(schedule)];
+    copy.topics = source.topics.flatMap(t => { const date = to[from.indexOf(t.date)]; return date ? [{ ...t, date }] : []; });
+  }
   return copy;
 }
 

@@ -12,6 +12,7 @@ import { CheckCircle2, KeyRound, ShieldCheck, UserPlus, UserX } from 'lucide-rea
 import { localLockOf } from '../../app/localLock';
 import { approvalState } from '../../core/access';
 import { recordAudit } from '../../core/audit';
+import { limitsFor } from '../../core/catalog/limits';
 import type { AppUser } from '../../core/model';
 import { useAction, useAuth, useQuery, useStore } from '../../core/react';
 import { formatDate } from '../../core/text';
@@ -129,6 +130,12 @@ export default function Users() {
                       <>
                         <dt className="font-semibold">Presenter</dt>
                         <dd>{presenters.data.find(p => p.id === u.presenterId)?.name ?? 'Not linked yet'}</dd>
+                      </>
+                    )}
+                    {limitsFor(u) && (
+                      <>
+                        <dt className="font-semibold">Catalog</dt>
+                        <dd>Only some parts (see Change roles)</dd>
                       </>
                     )}
                     {lock && lock.lockSet && (

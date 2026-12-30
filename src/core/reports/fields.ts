@@ -190,7 +190,9 @@ export const OFFERING = entity<Offering>({
   venueId: INTERNAL,
   locationNote: { label: 'Note about the place', type: 'text' },
   schedule: IN_PARTS,
+  topics: { label: 'Subjects of the meetings', type: 'longtext', get: o => o.topics?.map(t => [formatDate(t.date), t.title, t.speaker].filter(Boolean).join(' · ')).join('\n') || null },
   capacity: { label: 'Enrollment maximum', type: 'count', adds: true, blank: 'No limit' },
+  minimum: { label: 'Enrollment minimum', type: 'count', adds: true, blank: 'Not decided', get: o => o.minimum ?? null },
   feeCents: { label: 'Price', type: 'money' },
   memberFeeCents: { label: 'Member price', type: 'money', get: o => o.memberFeeCents ?? o.feeCents },
   doorPriceCents: { label: 'Door price', type: 'money', blank: 'No door admission' },
@@ -602,6 +604,7 @@ export const ACCOUNT = entity<AppUser>({
   presenterId: { label: 'Presenter record', type: 'text', needs: ['presenters'], get: (u, cx) => cx.find('presenters', u.presenterId)?.name ?? null },
   lastSignInAt: { label: 'Last signed in', type: 'moment' },
   accessApproval: { label: 'Access approved on', type: 'date', get: u => u.accessApproval?.on ?? null },
+  catalogLimits: { label: 'Limited to parts of the catalog', type: 'yesno', get: u => !!u.catalogLimits },
 }, {
   approvedBy: { label: 'Access approved by', type: 'text', get: u => u.accessApproval?.by ?? null },
 });

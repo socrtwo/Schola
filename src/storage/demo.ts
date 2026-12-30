@@ -15,13 +15,16 @@ import { councilDemo, DEMO_BUILDINGS } from './demoCouncil';
 import { recordAudit } from '../core/audit';
 import type { SignedInUser } from '../core/auth';
 import type { BackupCollections } from '../core/backup';
+import { catalogIdFor, DEFAULT_LOOK, standardSections } from '../core/catalog/sections';
+import { DEFAULT_EXTRA, DEFAULT_TITLE, LETTERINGS, PALETTES, proposals } from '../core/catalog/templates';
+import type { CoverPage } from '../core/catalog/types';
 import { DEFAULT_OFFERING_KINDS } from '../core/defaults';
 import { DomainError } from '../core/errors';
 import { stableId } from '../core/ids';
 import { sha256Hex } from '../core/sha256';
 import { HOME_SLUG } from '../core/site';
 import type {
-  AuditEntry, Cents, DepositBatch, Enrollment, Expense, Host, ID, ISODate, Message, NumberingSeries, Offering,
+  AuditEntry, Catalog, Cents, DepositBatch, Enrollment, Expense, Host, ID, ISODate, Message, NumberingSeries, Offering,
   OfferingKind, Payment, PaymentMethod, Person, Presenter, Registration, RegistrationSource, Schedule,
   SessionLog, Settings, Term, Venue, Attendance,
 } from '../core/model';
@@ -330,6 +333,29 @@ function buildSchedule(spec: OfferingSpec, weekStart: ISODate): Schedule {
  * enrollments (one full offering with a waiting list), payments, a deposit
  * batch, presenter fees and attendance for meetings already held.
  */
+/** A term's catalog, begun but not finished, with a cover from the cover wizard. */
+function demoCatalog(key: 'fall' | 'spring', term: Term, settings: Settings, offerings: readonly Offering[]): Catalog {
+  const id = (what: string) => did(`catalog:${key}:${what}`);
+  const sections = standardSections(settings, offerings).map(s => ({ ...s, id: id(`section:${s.key}`) }));
+  for (const s of sections) if (s.type === 'officers') s.groups = s.groups.map((g, i) => ({ ...g, id: id(`officers:${i}`) }));
+  sections.splice(1, 0, {
+    id: id('section:welcome'), key: 'welcome', type: 'text', heading: 'Welcome', include: true, newPage: true, checked: null,
+    body: 'Whether you want to paint, sing, argue about history or find out what your telephone can do: you are welcome here, **at any age and with any schooling**.\n\nMost classes meet once a week. Events are single evenings or afternoons. You can register on paper with the form at the end of this catalog, or on our website.\n\n*This school and everybody in this catalog are invented for a demonstration.*',
+    frame: 'box', align: 'center', picture: null,
+  });
+  const spring = key === 'spring';
+  const plan = {
+    motif: 'words' as const, palette: PALETTES[spring ? 0 : 1], letters: LETTERINGS[0], picture: null, hasLogo: false, title: DEFAULT_TITLE, extra: DEFAULT_EXTRA,
+    cloud: spring ? 'apple' as const : 'circle' as const, seed: 3,
+  };
+  const cover = proposals(plan, 'address', 0, 3)[spring ? 0 : 1].design;
+  const named = (page: CoverPage, side: string): CoverPage => ({ ...page, items: page.items.map((x, i) => ({ ...x, id: id(`${side}:${i}`) })) });
+  return {
+    ...base(catalogIdFor(term.id), settings.createdAt.slice(0, 10)), termId: term.id, name: `${term.name} catalog`, status: 'draft', look: DEFAULT_LOOK, sections,
+    cover: { front: named(cover.front, 'front'), back: cover.back && named(cover.back, 'back') }, printed: null,
+  };
+}
+
 export function buildDemoData(options: DemoOptions = {}): BackupCollections {
   const today = options.today ?? localISODate();
   const [ty, tm] = today.split('-').map(Number);
@@ -651,6 +677,7 @@ export function buildDemoData(options: DemoOptions = {}): BackupCollections {
     documents: council.documents,
     awards: council.awards,
     videos: council.videos,
+    catalogs: ([['fall', fall], ['spring', spring]] as const).map(([key, term]) => demoCatalog(key, term, settings, offerings.filter(o => o.termId === term.id))),
     savedReports: [{
       ...base(did('report:council'), setupDay),
       name: 'Council meeting: places and money',

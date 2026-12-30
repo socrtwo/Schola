@@ -1,51 +1,46 @@
 import { useMemo, useState } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
 import { useQuery } from '../../../core/react';
-import { safeWebAddress } from '../../../core/site';
+import { matches, usedPictures } from '../../../core/usedPictures';
 import { EmptyState, TextField, useToast } from '../../../ui';
+import { usePictures } from '../../../ui/usePictures';
 import { LoadError } from '../reports/shared';
 
-/** Every picture already used for an offering or a presenter, to find one again and use it a second time. */
+/** Every picture that is used for an offering, a presenter or a catalog. */
 export function PicturesTab() {
   const toast = useToast();
   const offerings = useQuery('offerings');
   const presenters = useQuery('presenters');
+  const catalogs = useQuery('catalogs');
   const [words, setWords] = useState('');
-  const pictures = useMemo(() => {
-    const out = new Map<string, { url: string; credit: string; usedFor: string[] }>();
-    const add = (url: string | undefined, credit: string | undefined, use: string) => {
-      const safe = safeWebAddress(url);
-      if (!safe) return;
-      const p = out.get(safe) ?? { url: safe, credit: '', usedFor: [] };
-      p.credit ||= credit?.trim() ?? '';
-      p.usedFor.push(use);
-      out.set(safe, p);
-    };
-    for (const o of offerings.data) add(o.imageUrl, o.imageCredit, o.title);
-    for (const p of presenters.data) add(p.photoUrl, undefined, p.name);
-    return [...out.values()].sort((a, b) => a.usedFor[0].localeCompare(b.usedFor[0]));
-  }, [offerings.data, presenters.data]);
-  const want = words.trim().toLowerCase();
-  const list = pictures.filter(p => !want || `${p.usedFor.join(' ')} ${p.credit}`.toLowerCase().includes(want));
+  const pictures = useMemo(() => usedPictures({ offerings: offerings.data, presenters: presenters.data, catalogs: catalogs.data }), [offerings.data, presenters.data, catalogs.data]);
+  // Pictures on other websites are shown from there; only the files kept here have to be opened first.
+  const files = usePictures(useMemo(() => pictures.filter(p => p.ref.attachmentId).map(p => p.key), [pictures]));
+  const list = pictures.filter(p => matches(p, words));
+  const error = offerings.error ?? presenters.error ?? catalogs.error;
   const copy = async (url: string) => {
     try { await navigator.clipboard.writeText(url); toast.success('Copied. Paste it in the picture box of another class.'); }
     catch { toast.error('This device did not allow copying. Hold down on the address and copy it yourself.'); }
   };
   return (
     <div className="space-y-4">
-      <p className="text-base text-gray-800">Every picture used for a class, an event or a presenter so far. Copy its address to use it again. Uploading picture files comes with the catalog builder in a later version.</p>
-      {(offerings.error ?? presenters.error) && <LoadError what="the pictures" error={(offerings.error ?? presenters.error)!} />}
+      <p className="text-base text-gray-800">Every picture used for a class, an event, a presenter or a catalog so far. To use one again, choose “Pictures used before” where a picture can be chosen, for example when you edit an offering.</p>
+      {error && <LoadError what="the pictures" error={error} />}
       {pictures.length > 0 && <TextField label="Find a picture" optional type="search" value={words} onChange={e => setWords(e.target.value)} help="By class, presenter or credit." />}
       {list.length === 0 ? <EmptyState icon={<ImageIcon className="w-10 h-10" />} title={pictures.length ? 'Nothing matches' : 'No pictures yet'} /> : (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {list.map(p => (
-            <li key={p.url} className="card space-y-2">
-              <img src={p.url} alt="" loading="lazy" className="w-full h-44 object-contain bg-gray-100 rounded" />
-              <p className="font-semibold">{p.usedFor.join('; ')}</p>
-              <p className="text-base text-gray-700">{p.credit ? `Credit: ${p.credit}` : 'No credit written down'}</p>
-              <button type="button" className="btn-secondary" onClick={() => void copy(p.url)}>Copy the address<span className="sr-only"> of the picture for {p.usedFor[0]}</span></button>
-            </li>
-          ))}
+          {list.map(p => {
+            const src = p.ref.attachmentId ? files.shown.get(p.key)?.src : p.ref.url;
+            return (
+              <li key={p.key} className="card space-y-2">
+                {src ? <img src={src} alt="" loading="lazy" className="w-full h-44 object-contain bg-gray-100 rounded" />
+                  : <p className="w-full h-44 flex items-center justify-center bg-gray-100 rounded text-base text-gray-700">{files.loading ? 'Loading…' : 'The file cannot be found'}</p>}
+                <p className="font-semibold">{p.usedFor.join('; ')}</p>
+                <p className="text-base text-gray-700">{p.credit ? `Credit: ${p.credit}` : 'No credit written down'}</p>
+                {p.ref.url && <button type="button" className="btn-secondary" onClick={() => void copy(p.ref.url!)}>Copy the address<span className="sr-only"> of the picture for {p.usedFor[0]}</span></button>}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>

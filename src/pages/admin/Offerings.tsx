@@ -11,6 +11,8 @@ import type { Offering, OfferingStatus } from '../../core/model';
 import { formatCents } from '../../core/money';
 import { compareOfferingNumbers } from '../../core/offeringGrid';
 import { useAuth, usePermission, useQuery, useSettings, useStore } from '../../core/react';
+import { withinKinds } from '../../core/catalog/limits';
+import { useCatalogLimits } from '../../core/catalog/useLimits';
 import { normalizeName } from '../../core/text';
 import { termsByTime } from '../../core/termOrder';
 import { ConfirmDialog, EmptyState, Notice, PageHeader, SelectField, TableBox, useSave } from '../../ui';
@@ -44,6 +46,8 @@ export default function Offerings() {
   // The catalog editor: the catalog text and pictures of an offering only (CatalogTextForm).
   const canEditCatalog = usePermission('catalog.edit');
   const canEditCatalogDetails = usePermission('catalog.details.edit');
+  // An administrator can limit a catalog editor to some kinds of offerings.
+  const { limits: catalogLimits, loading: limitsLoading } = useCatalogLimits();
   // Online, the database hides enrollments from other roles, so a count of 0 would be wrong for them.
   const seesRegistrations = usePermission('registrations.view');
   const seesRosters = usePermission('rosters.view');
@@ -149,6 +153,13 @@ export default function Offerings() {
         </Notice>
       )}
       {scoped && user?.presenterId && <Notice>You are seeing only the offerings you present.</Notice>}
+      {!canEdit && canEditCatalog && catalogLimits && (
+        <Notice title="You may change some parts of the catalog">
+          {catalogLimits.kinds.length
+            ? `You can edit the catalog entries of: ${kinds.filter(k => catalogLimits.kinds.includes(k.key)).map(k => k.label).join(', ') || 'kinds that are not in this term'}. The others are here to read.`
+            : 'The offerings are here to read. An administrator chose other parts of the catalog for you.'}
+        </Notice>
+      )}
 
       <div className="card grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-4 print:hidden" role="search" aria-label="Find offerings">
         <SelectField label="Term" value={termValue} onChange={e => setTermChoice(e.target.value)}>
@@ -244,7 +255,7 @@ export default function Offerings() {
                             </>
                           ) : (
                             <>
-                              {canEditCatalog && (
+                              {canEditCatalog && !limitsLoading && withinKinds(catalogLimits, o) && (
                                 <button type="button" className="btn-ghost" onClick={() => setDialog({ kind: 'catalog', offering: o })}
                                   aria-label={`Edit the catalog ${canEditCatalogDetails ? 'entry' : 'text'} of ${offeringLabel(o)}`}>
                                   {canEditCatalogDetails ? 'Catalog entry' : 'Catalog text'}

@@ -115,6 +115,9 @@ UI says so (`AuthProvider.enforced === false`).
 | `renumber.ts`, `seasons.ts`: offering numbers with only some characters changed, the season among them | Offerings (Copy a whole term) |
 | `termOrder.ts`: terms by their dates, and the number a further term gets | Every list of terms, Terms & numbering, setup wizard, reports |
 | `labels.ts`: the sheets and what is written on them | People (Address labels), Rosters (Name tags) |
+| `catalog/`: the printed catalog and its cover (see below) | Catalog, Catalog cover, the website's download |
+| `page/`: pages as drawings: text that flows, pictures, QR codes, folded booklets | Catalog, Catalog cover, Posters as PDF files |
+| `holidays.ts`: public and religious holidays, and the school's own days off | Catalog (Things to check), Terms & numbering (Days off), offerings |
 
 - `toPublicSite()` decides what visitors see. In Supabase the function `public_site()`
   gives the same (`tests/supabase/transfer-db.test.ts` compares the two): only published
@@ -148,6 +151,34 @@ from that: the screen, `src/files/pdf.ts` and `src/files/xlsx.ts`.
 - Calendar files write each meeting by itself in universal time instead of a repeat rule:
   every program reads that the same way, and a skipped or moved date needs no exception.
   Without a known time zone the clock time is written.
+
+## The catalog, the cover and posters as files
+
+A page is data: a `Page` (`src/core/page/types.ts`) is a list of marks (text, picture,
+shape, line, QR code) at places in points. `PageView` draws it on the screen as SVG and
+`src/files/pagePdf.ts` in the PDF, with the same letters, so both show the same page.
+
+- `src/files/typefaces/` holds the typefaces, measures words the way the PDF will, and says
+  which letters a typeface lacks. They are loaded when needed; `src/files/fonts/` has the files and their license.
+- `catalogs` has one record per term: the look, the sections in order, the cover, and a note
+  of the copy that was printed. Offerings, presenters and rooms are not copied into it;
+  `layout.ts` makes their pages from the records each time. Finishing keeps the PDF as an
+  attachment and what it said about each offering, which `changes.ts` compares with today.
+- Save through `change.ts`: it puts one section, the look or the cover into the newest copy,
+  so that several people can work at once. When somebody else changed the same part it
+  throws a `ConflictError` and saves nothing.
+- `limits.ts` holds the parts an editor may change. They count only while the catalog
+  editor's role gives the permission. `schola_guard_catalogs()`, `schola_guard_offerings()`
+  and `schola_guard_presenters()` check the same online.
+- `checks.ts` lists what is probably wrong. A new kind of problem belongs there.
+- `templates.ts` holds the wizard's covers. `hardToRead()` must find nothing on any of them
+  (`tests/catalog/cover.test.ts`).
+- A picture is an attachment or a web address (`PictureRef`). Use `PictureField` and
+  `saveWithPicture` (`src/ui`), which store the file, save the record and take the old file
+  away in an order that never leaves a record without its picture. Pictures are made smaller,
+  and lose the place and camera details inside them, before they are stored.
+- A picture from another website that does not let itself be copied shows on the screen
+  and is missing from a PDF; the screens say so.
 
 ## Accessibility (students and volunteers are older adults)
 

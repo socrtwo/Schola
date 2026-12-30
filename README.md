@@ -77,9 +77,20 @@ Linux desktop app, and on Android and iOS.
   payers, door price, total attending, profit or loss).
 - **Rosters and attendance** – sign-in sheets with address, phone, email and
   your own extra columns; attendance and walk-ins per meeting.
+- **Printed catalog** – sections in any order: your own pages of text, officers,
+  directions, dates at a glance, presenters, the registration form, and the
+  offerings from the records. A contents page and page numbers by themselves, a
+  list of things to check, limits for each editor, and a PDF in normal or large
+  print or as a folded booklet. The finished copy is kept, can be offered on the
+  website, and Schola lists what changed since.
+- **Catalog cover** – an editor for the front and the back (text, pictures,
+  shapes, a cloud of words, many pictures, QR codes), and a wizard that proposes
+  covers to choose from and change.
+- **Pictures** for offerings, presenters, the logo and the cover, uploaded or by
+  their web address.
 - **Publicity** – a poster for each one-time event, for the coming week or the
-  whole term; the weekly "this week at…" email, ready to paste into your email
-  program.
+  whole term, printed or as PDF files; the weekly "this week at…" email, ready
+  to paste into your email program.
 - **Reports** – 38 ready-made ones and a builder for any field Schola keeps, with
   conditions, groups, totals and charts; terms or fiscal years side by side;
   PDF, Excel and CSV files. *Things to check* finds likely slips in the records.
@@ -91,12 +102,12 @@ Linux desktop app, and on Android and iOS.
 
 ## Not built yet ⚠️
 
-- Catalog builder, cover editor and cover wizard; emailing posters to the printer.
+- Emailing posters or the catalog to the printer (save the PDF and attach it).
 - Automatic sending: the Sunday email, confirmation receipts, and notices of classes called off (Schola lists whom to tell).
-- Uploading pictures and recordings (the website shows those kept elsewhere, by their web address).
+- Uploading recordings (the website shows those kept elsewhere, by their web address).
 - Online payment (card, PayPal, Stripe, Google Pay). Payments are recorded, not collected.
 - Storage in Google Sheets, a Schola database file, MySQL/MariaDB, PostgreSQL or Microsoft Access.
-- Posters, sign-in sheets and the mail-in form become PDFs through the print window's "Save as PDF".
+- Sign-in sheets and the mail-in form become PDFs through the print window's "Save as PDF".
 - Calendars that follow changes by themselves (a calendar file holds the dates of the day it was made).
 
 ## Supported Platforms 🖥️

@@ -4,9 +4,11 @@
  */
 import { useId, useState } from 'react';
 import { Plus, X } from 'lucide-react';
+import { holidaysAmong } from '../../../core/holidays';
+import type { DayOff } from '../../../core/model';
 import { describeSchedule, formatShortDate, sessionDates, weekdayOf } from '../../../core/schedule';
 import { isISODate } from '../../../core/text';
-import { SelectField, TextField } from '../../../ui';
+import { Notice, SelectField, TextField } from '../../../ui';
 import {
   ORDINAL_LABELS, SCHEDULE_KIND_LABELS, scheduleFromDraft, type Ordinal, type ScheduleDraft, type ScheduleErrors,
   type ScheduleKind,
@@ -88,16 +90,19 @@ function DateList({ label, help, dates, onChange, error, addLabel }: {
   );
 }
 
-export function ScheduleEditor({ draft, onChange, errors }: {
+export function ScheduleEditor({ draft, onChange, errors, daysOff }: {
   draft: ScheduleDraft;
   onChange: (next: ScheduleDraft) => void;
   /** Shown after the person tried to save. */
   errors: ScheduleErrors;
+  /** The school's own days without classes. */
+  daysOff?: readonly DayOff[];
 }) {
   const groupId = useId();
   const set = <K extends keyof ScheduleDraft>(key: K, value: ScheduleDraft[K]) => onChange({ ...draft, [key]: value });
   const { schedule } = scheduleFromDraft(draft);
   const dates = schedule ? sessionDates(schedule) : [];
+  const holidays = holidaysAmong(dates, daysOff);
   const repeating = draft.kind === 'weekly' || draft.kind === 'monthly';
   const weekday = isISODate(draft.firstDate) ? WEEKDAYS[weekdayOf(draft.firstDate)] : 'weekday';
 
@@ -224,6 +229,20 @@ export function ScheduleEditor({ draft, onChange, errors }: {
           <TextField label="Start time" optional type="time" value={draft.start} onChange={e => set('start', e.target.value)} error={errors.start} />
           <TextField label="End time" optional type="time" value={draft.end} onChange={e => set('end', e.target.value)} error={errors.end} />
         </div>
+      )}
+
+      {holidays.length > 0 && (
+        <Notice tone="warning" title={holidays.length === 1 ? 'One meeting falls on a holiday.' : `${holidays.length} meetings fall on holidays.`}>
+          <ul className="space-y-1">
+            {holidays.map(h => (
+              <li key={h.date} className="flex flex-wrap items-center gap-x-3">
+                <span>{dayAndDate(h.date)}: <strong>{h.name}</strong></span>
+                {repeating && <button type="button" className="btn-ghost" onClick={() => set('skipDates', [...new Set([...draft.skipDates, h.date])].sort())}>Skip this date</button>}
+                {draft.kind === 'dates' && <button type="button" className="btn-ghost" onClick={() => set('dates', draft.dates.filter(d => d !== h.date))}>Take this date out</button>}
+              </li>
+            ))}
+          </ul>
+        </Notice>
       )}
 
       <div className="rounded-xl bg-blue-50 border border-blue-200 p-4" aria-live="polite" data-testid="schedule-preview">

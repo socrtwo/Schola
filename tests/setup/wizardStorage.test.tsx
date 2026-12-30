@@ -78,7 +78,7 @@ describe('setup wizard: choosing where to keep the records', () => {
     expect(env.saved).toEqual([]);
 
     await user.type(screen.getByLabelText('Project URL'), 'https://wrong.example.org');
-    await user.type(screen.getByLabelText('Anon public key'), KEY);
+    await user.type(screen.getByLabelText('Publishable key'), KEY);
     await user.click(screen.getByRole('button', { name: 'Test connection' }));
     expect(await screen.findByText('No Supabase project answers at that address.')).toBeTruthy();
     await user.clear(screen.getByLabelText('Project URL'));

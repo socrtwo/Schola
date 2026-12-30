@@ -181,7 +181,7 @@ export function validateSupabaseInput(url: string, anonKey: string): FieldErrors
   if (!u) e.url = 'Enter the Project URL from your Supabase project settings.';
   else if (!/^https:\/\/[^\s/]+\.[^\s/]+\/?$/i.test(u)) e.url = 'Enter the address exactly as Supabase shows it, for example https://abcdefgh.supabase.co';
   const k = anonKey.trim();
-  if (!k) e.anonKey = 'Paste the anon public key from your Supabase project settings.';
+  if (!k) e.anonKey = 'Paste the publishable key from your Supabase project.';
   else if (/\s/.test(k) || k.length < 20) e.anonKey = 'That does not look like a complete key. Copy it again from Supabase.';
   return e;
 }

@@ -15,7 +15,7 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import {
   Armchair, BadgeCheck, BarChart3, BookOpen, CalendarCheck2, CalendarDays, ClipboardList, CloudSnow, Database, FileText,
-  FolderOpen, Globe, GraduationCap, HeartHandshake, History, Home, Image, Landmark, Mail, MapPin, Megaphone, Mic, Receipt, Scale, ScrollText, Settings as SettingsIcon, ShieldCheck, Users,
+  FolderOpen, Globe, GraduationCap, HeartHandshake, History, Home, Image, Landmark, Mail, MapPin, Megaphone, Mic, NotebookText, Palette, Receipt, Scale, ScrollText, Settings as SettingsIcon, ShieldCheck, Users,
   Wallet, type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '../core/roles';
@@ -72,6 +72,8 @@ export const ADMIN_ROUTES: AdminRoute[] = [
   { path: 'expenses', label: 'Expenses', icon: Receipt, group: 'Money', permission: 'expenses.view', component: page(() => import('../pages/admin/Expenses')) },
   { path: 'finance', label: 'Treasurer’s report', icon: Scale, group: 'Money', permission: ['reports.finance', 'finance.setup'], component: page(() => import('../pages/admin/TreasurersReport')) },
   { path: 'thanks', label: 'Thank donors', icon: HeartHandshake, group: 'Money', permission: 'donors.thank', component: page(() => import('../pages/admin/ThankDonors')) },
+  { path: 'catalog', label: 'Catalog', icon: NotebookText, group: 'Publicity', permission: ['catalog.edit', 'catalog.cover.edit', 'offerings.edit'], component: page(() => import('../pages/admin/Catalog')) },
+  { path: 'cover', label: 'Catalog cover', icon: Palette, group: 'Publicity', permission: 'catalog.cover.edit', component: page(() => import('../pages/admin/Cover')) },
   { path: 'website', label: 'Website', icon: Globe, group: 'Publicity', permission: 'site.edit', component: page(() => import('../pages/admin/Website')) },
   { path: 'announcements', label: 'Mealtime announcements', icon: Megaphone, group: 'Publicity', permission: 'publicity.edit', component: page(() => import('../pages/admin/Announcements')) },
   { path: 'posters', label: 'Posters', icon: Image, group: 'Publicity', permission: ['publicity.edit', 'posters.approve'], component: page(() => import('../pages/admin/Posters')) },

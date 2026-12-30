@@ -13,7 +13,7 @@
  * src/core/model.ts without a column here is a type error.
  */
 import type {
-  AppUser, Attendance, AttachmentMeta, AuditEntry, Award, BaseRecord, Booking, CollectionName, CouncilDocument,
+  AppUser, Attendance, AttachmentMeta, AuditEntry, Award, BaseRecord, Booking, Catalog, CollectionName, CouncilDocument,
   DepositBatch, Enrollment, Expense, Host, Message, NumberingSeries, Offering, Payment, Person, Presenter, RecordTypes,
   Registration, SavedReport, SessionLog, Settings, Term, Venue, Video,
 } from '../../core/model';
@@ -94,6 +94,7 @@ const settings: FieldTable<Settings> = {
   awardsProgram: c('jsonb', OPT),
   home: c('jsonb', OPT),
   directory: c('jsonb', OPT),
+  daysOff: c('jsonb', OPT),
 };
 
 const users: FieldTable<AppUser> = {
@@ -104,6 +105,7 @@ const users: FieldTable<AppUser> = {
   presenterId: c('uuid', NUL),
   lastSignInAt: c('timestamptz', NUL),
   accessApproval: c('jsonb', OPT_NUL),
+  catalogLimits: c('jsonb', OPT_NUL),
 };
 
 const terms: FieldTable<Term> = {
@@ -196,7 +198,9 @@ const offerings: FieldTable<Offering> = {
   venueId: c('uuid', NUL),
   locationNote: c('text', OPT),
   schedule: c('jsonb', REQ),
+  topics: c('jsonb', OPT),
   capacity: c('int', NUL),
+  minimum: c('int', OPT_NUL),
   feeCents: c('bigint', REQ),
   memberFeeCents: c('bigint', NUL),
   doorPriceCents: c('bigint', NUL),
@@ -404,6 +408,16 @@ const savedReports: FieldTable<SavedReport> = {
   shared: c('bool', REQ),
 };
 
+const catalogs: FieldTable<Catalog> = {
+  termId: c('uuid', NUL),
+  name: c('text', REQ),
+  status: c('text', REQ),
+  look: c('jsonb', REQ),
+  sections: c('jsonb', REQ),
+  cover: c('jsonb', NUL),
+  printed: c('jsonb', NUL),
+};
+
 const messages: FieldTable<Message> = {
   channel: c('text', REQ),
   purpose: c('text', REQ),
@@ -432,7 +446,7 @@ type AllTables = { [K in CollectionName]: FieldTable<RecordTypes[K]> };
 const FIELD_TABLES: AllTables = {
   settings, users, terms, series, presenters, hosts, venues, attachments, offerings, people,
   registrations, enrollments, batches, payments, expenses, sessions, attendance, bookings, documents, awards, videos,
-  savedReports, messages, audit,
+  savedReports, catalogs, messages, audit,
 };
 
 /** Table names: the collection name, except users (app_users, beside Supabase's auth.users) and savedReports. */
@@ -441,7 +455,7 @@ export const TABLE_NAMES: Record<CollectionName, string> = {
   hosts: 'hosts', venues: 'venues', attachments: 'attachments', offerings: 'offerings', people: 'people',
   registrations: 'registrations', enrollments: 'enrollments', batches: 'batches', payments: 'payments',
   expenses: 'expenses', sessions: 'sessions', attendance: 'attendance',
-  bookings: 'bookings', documents: 'documents', awards: 'awards', videos: 'videos', savedReports: 'saved_reports',
+  bookings: 'bookings', documents: 'documents', awards: 'awards', videos: 'videos', savedReports: 'saved_reports', catalogs: 'catalogs',
   messages: 'messages', audit: 'audit',
 };
 

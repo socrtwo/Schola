@@ -137,7 +137,7 @@ export function StorageStep({ draft, update, errors, ctx }: StepProps) {
         <div className="border-2 border-gray-300 rounded-xl p-4 space-y-4">
           <TextField
             label="Project URL"
-            help="In Supabase: Project Settings, then API. It looks like https://abcdefgh.supabase.co"
+            help="In Supabase, open your project and choose Connect at the top. It looks like https://abcdefgh.supabase.co"
             value={draft.storage.supabaseUrl}
             onChange={e => { set({ supabaseUrl: e.target.value }); setTest(null); }}
             error={errors.url}
@@ -145,8 +145,8 @@ export function StorageStep({ draft, update, errors, ctx }: StepProps) {
             spellCheck={false}
           />
           <TextField
-            label="Anon public key"
-            help="On the same page, the key marked anon and public. It is safe to keep in Schola. Never paste the service_role key here."
+            label="Publishable key"
+            help="On the same page. It starts with sb_publishable_; older projects have an “anon public” key instead, which works too. It is safe to keep in Schola. Never paste a secret key or the service_role key here."
             value={draft.storage.supabaseKey}
             onChange={e => { set({ supabaseKey: e.target.value }); setTest(null); }}
             error={errors.anonKey}

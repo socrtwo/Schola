@@ -2,7 +2,7 @@
   "name": "schola",
   "private": true,
   "version": "1.4.0",
-  "description": "Schola \u2013 Continuing Education Administration",
+  "description": "Schola – Continuing Education Administration",
   "author": {
     "name": "Paul D Pruitt",
     "email": "socrtwo@s2services.com"
@@ -55,6 +55,7 @@
     "jspdf-autotable": "^5.0.9",
     "lucide-react": "^0.378.0",
     "papaparse": "^5.7.2",
+    "qrcode-generator": "^2.0.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.8",

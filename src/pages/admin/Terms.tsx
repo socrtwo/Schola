@@ -16,6 +16,7 @@ import { inferQuarterNaming, nextTermDraft, termSystemLabel, type SeriesDraft } 
 import { termsByTime } from '../../core/termOrder';
 import { ConfirmDialog, EmptyState, Notice, PageHeader, SelectField } from '../../ui';
 import { useSaveWithConflict } from './settings/saving';
+import { DaysOff } from './terms/DaysOff';
 import { SeriesForm } from './terms/SeriesForm';
 import { SeriesPreview } from './terms/SeriesFields';
 import { SeriesWarnings } from './terms/SeriesWarnings';
@@ -279,6 +280,8 @@ export default function Terms() {
           </ul>
         )}
       </section>
+
+      {settings && <DaysOff settings={settings} />}
 
       <section aria-labelledby="series-heading" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

@@ -41,7 +41,7 @@ describe('Supabase settings', () => {
     expect(checkSettings({ url: '', anonKey: ANON })).toMatchObject({ ok: false, message: expect.stringContaining('Project URL') });
     expect(checkSettings({ url: 'exampleproject.supabase.co', anonKey: ANON }).ok).toBe(false);
     expect(checkSettings({ url: 'http://exampleproject.supabase.co', anonKey: ANON })).toMatchObject({ ok: false, message: expect.stringContaining('https://') });
-    expect(checkSettings({ url: URL_OK, anonKey: '' })).toMatchObject({ ok: false, message: expect.stringContaining('anon') });
+    expect(checkSettings({ url: URL_OK, anonKey: '' })).toMatchObject({ ok: false, message: expect.stringContaining('publishable') });
     expect(checkSettings({ url: URL_OK, anonKey: 'hello' })).toMatchObject({ ok: false, message: expect.stringContaining('does not look like') });
     expect(checkSettings({ url: URL_OK, anonKey: fakeKey({ role: 'authenticated' }) }).ok).toBe(false);
     expect(normalizeUrl(' https://x.supabase.co/// ')).toBe('https://x.supabase.co');

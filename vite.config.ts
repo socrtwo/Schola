@@ -5,6 +5,9 @@ import { fileURLToPath } from 'node:url';
 
 const nothing = fileURLToPath(new URL('./src/files/nothing.ts', import.meta.url));
 
+// Reports are written with the upright Inter, also without a connection: those two files stay with the app.
+const isLetters = (id: string) => /\/src\/files\/fonts\//.test(id) && !/Inter-(Regular|Bold)\.ttf/.test(id);
+
 export default defineConfig({
   // Surfaces the package.json version (CI stamps it from the release tag) in the UI.
   define: {
@@ -52,12 +55,20 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // The letters for printed pages are large, and only people who make catalogs, covers and
+        // posters need them: they are kept on the device the first time one is opened.
+        globIgnores: ['**/typeface-*.js'],
         // Routing is hash-based, so no SPA navigation fallback is needed. Leaving
         // the default ('index.html') on would make the service worker at the
         // Pages site root hijack navigations to sibling deployments such as
         // /Schola/main/ and /Schola/v1.3.4/ and serve the root build instead.
         navigateFallback: null,
         runtimeCaching: [
+          {
+            urlPattern: /\/assets\/typeface-[^/]+\.js$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'schola-typefaces', expiration: { maxEntries: 20 } },
+          },
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
             handler: 'CacheFirst',
@@ -86,6 +97,7 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       output: {
+        chunkFileNames: c => (c.moduleIds.some(isLetters) ? 'assets/typeface-[name]-[hash].js' : 'assets/[name]-[hash].js'),
         manualChunks: {
           vendor: ['react', 'react-dom', 'react-router-dom'],
           charts: ['recharts'],

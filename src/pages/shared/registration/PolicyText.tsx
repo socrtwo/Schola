@@ -5,6 +5,7 @@
  * typed into a policy can run in the page.
  */
 import { Fragment, type ReactNode } from 'react';
+import { parseBlocks } from '../../../core/page/markdown';
 import { safeWebAddress } from '../../../core/site';
 
 /** Complete web addresses as links; the punctuation after one is not part of it. */
@@ -31,37 +32,6 @@ function inline(text: string, links = false): ReactNode[] {
   }
   if (last < text.length) out.push(text.slice(last));
   return out;
-}
-
-type Block =
-  | { kind: 'h'; level: number; text: string }
-  | { kind: 'ul' | 'ol'; items: string[] }
-  | { kind: 'p'; text: string };
-
-export function parseBlocks(body: string): Block[] {
-  const blocks: Block[] = [];
-  let para: string[] = [];
-  const flush = () => { if (para.length) { blocks.push({ kind: 'p', text: para.join(' ') }); para = []; } };
-  for (const raw of body.replace(/\r\n?/g, '\n').split('\n')) {
-    const line = raw.trim();
-    if (!line) { flush(); continue; }
-    const h = /^(#{1,4})\s+(.*)$/.exec(line);
-    const ul = /^[-*•]\s+(.*)$/.exec(line);
-    const ol = /^\d+[.)]\s+(.*)$/.exec(line);
-    if (h) { flush(); blocks.push({ kind: 'h', level: h[1].length, text: h[2] }); continue; }
-    if (ul || ol) {
-      flush();
-      const kind = ul ? 'ul' : 'ol';
-      const item = (ul ?? ol)![1];
-      const prev = blocks[blocks.length - 1];
-      if (prev && prev.kind === kind) prev.items.push(item);
-      else blocks.push({ kind, items: [item] });
-      continue;
-    }
-    para.push(line);
-  }
-  flush();
-  return blocks;
 }
 
 /** `page`: the text is a page of its own, so headings are real headings and web addresses are links. */

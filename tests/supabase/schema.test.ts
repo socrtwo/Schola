@@ -123,7 +123,7 @@ describe('Supabase schema matches the field tables', () => {
     const grants = [...allSql.matchAll(/grant execute on function([\s\S]*?)to ([a-z_, ]+);/g)]
       .filter(m => /\banon\b/.test(m[2]))
       .flatMap(m => [...m[1].matchAll(/public\.([a-z_]+)\(/g)].map(x => x[1]));
-    expect([...new Set(grants)].sort()).toEqual(['public_find_people', 'public_list_offerings', 'public_person_places', 'public_school_info', 'public_site', 'schola_status', 'submit_public_registration']);
+    expect([...new Set(grants)].sort()).toEqual(['public_find_people', 'public_list_offerings', 'public_person_places', 'public_school_info', 'public_site', 'schola_is_public_file', 'schola_status', 'submit_public_registration']);
   });
 
   it('SECURITY DEFINER functions fix their search_path', () => {
