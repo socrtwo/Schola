@@ -35,14 +35,14 @@ import { DomainError, NotFoundError, StorageError, ValidationError } from './err
 import { confirmationCode as makeConfirmationCode, nowISO } from './ids';
 import { formatCents } from './money';
 import type {
-  Cents, CollectionName, CustomFieldDef, CustomValues, Enrollment, Host, ID, ISODate, MemberStatus,
+  AttachmentMeta, Catalog, Cents, CollectionName, CustomFieldDef, CustomValues, Enrollment, Host, ID, ISODate, MemberStatus,
   NewRecord, Offering, Payment, PaymentMethod, Person, Presenter, Registration, RegistrationSource,
   Settings, Term, Venue,
 } from './model';
 import { SETTINGS_ID } from './model';
 import { personName, samePerson } from './people';
 import type {
-  OfferingOutcome, PublicOffering, PublicRegistrationApi, PublicRegistrationInput,
+  OfferingOutcome, PublicCatalogFile, PublicOffering, PublicRegistrationApi, PublicRegistrationInput,
   PublicRegistrationResult, PublicSchoolInfo,
 } from './publicRegistration';
 import { toPublicSite } from './site';
@@ -861,8 +861,11 @@ export function toPublicOffering(
   ctx: {
     settings: Settings; terms: readonly Term[]; presenters: readonly Presenter[]; hosts: readonly Host[];
     venues: readonly Venue[]; enrollments: readonly Enrollment[]; today: ISODate;
+    /** The key of each kept file, by the id of its attachment. */
+    files?: ReadonlyMap<ID, string>;
   },
 ): PublicOffering {
+  const file = (id: ID | null | undefined) => (id ? ctx.files?.get(id) : undefined);
   const term = termOf(o, ctx.terms);
   const w = registrationWindow(o, term, ctx.settings, ctx.today);
   const presenters = o.presenterIds
@@ -883,7 +886,7 @@ export function toPublicOffering(
     kind: o.kind,
     category: o.category,
     presenterNames: presenters.map(p => p.name),
-    presenterBios: presenters.map(p => ({ name: p.name, bio: p.bio, ...(p.photoUrl ? { photoUrl: p.photoUrl } : {}) })),
+    presenterBios: presenters.map(p => ({ name: p.name, bio: p.bio, ...(p.photoUrl ? { photoUrl: p.photoUrl } : {}), ...(file(p.photoAttachmentId) ? { photoKey: file(p.photoAttachmentId) } : {}) })),
     hostName: host?.name ?? null,
     venueName: venue ? [venue.name, venue.room].filter(Boolean).join(', ') : null,
     venueAddress: venueAddress(venue),
@@ -895,6 +898,8 @@ export function toPublicOffering(
     waitlistAvailable: ctx.settings.registration.waitlistEnabled && left === 0,
     window: { status: w.status, canRegister: w.canRegister, closesOn: w.closesOn, lateFeeCents: w.lateFeeCents, message: w.message },
     ...(o.imageUrl ? { imageUrl: o.imageUrl } : {}),
+    ...(file(o.imageAttachmentId) ? { imageKey: file(o.imageAttachmentId) } : {}),
+    ...(o.topics?.length ? { topics: o.topics } : {}),
     ...(o.featured ? { featured: true } : {}),
   };
 }
@@ -911,6 +916,17 @@ export function toPublicSchoolInfo(settings: Settings): PublicSchoolInfo {
     timezone: settings.timezone || null,
     directory: toPublicDirectory(settings),
   };
+}
+
+/** Finished catalogs that the school offers on its website, the newest first. */
+export function publicCatalogs(catalogs: readonly Catalog[], terms: readonly Term[], files: readonly AttachmentMeta[]): PublicCatalogFile[] {
+  return catalogs
+    .flatMap(c => {
+      const file = c.printed?.onWebsite ? files.find(f => f.id === c.printed!.attachmentId) : undefined;
+      return file ? [{ on: c.printed!.on, name: c.name, termId: c.termId, termName: terms.find(t => t.id === c.termId)?.name ?? null, key: file.blobKey, fileName: file.name, size: file.size }] : [];
+    })
+    .sort((a, b) => b.on.localeCompare(a.on) || a.name.localeCompare(b.name))
+    .map(({ on: _on, ...c }) => c);
 }
 
 /** Only the fields the public may send; anything else in the request is ignored. */
@@ -963,19 +979,30 @@ export function createLocalPublicApi(store: DataStore, opts: { today?: () => ISO
   };
   return {
     async schoolInfo() {
-      return toPublicSchoolInfo(await loadSettings());
+      const [settings, catalogs, terms, files] = await Promise.all([
+        loadSettings(), store.collection('catalogs').list(), store.collection('terms').list(), store.collection('attachments').list(),
+      ]);
+      return {
+        ...toPublicSchoolInfo(settings),
+        logoKey: files.find(f => f.id === settings.org.logoAttachmentId)?.blobKey ?? null,
+        catalogs: publicCatalogs(catalogs, terms, files),
+      };
+    },
+    async openFile(key) {
+      return (await store.blobs?.get(key)) ?? null;
     },
     async listOfferings() {
       const settings = await loadSettings();
-      const [offerings, terms, presenters, hosts, venues, enrollments] = await Promise.all([
+      const [offerings, terms, presenters, hosts, venues, enrollments, attachments] = await Promise.all([
         store.collection('offerings').list({ where: { status: 'published' } }),
         store.collection('terms').list(),
         store.collection('presenters').list(),
         store.collection('hosts').list(),
         store.collection('venues').list(),
         store.collection('enrollments').list({ where: { status: 'enrolled' } }),
+        store.collection('attachments').list(),
       ]);
-      const ctx = { settings, terms, presenters, hosts, venues, enrollments, today: today() };
+      const ctx = { settings, terms, presenters, hosts, venues, enrollments, today: today(), files: new Map(attachments.map(a => [a.id, a.blobKey])) };
       const byTerm = byTermTime(terms);
       return offerings
         .filter(o => terms.find(t => t.id === o.termId)?.status !== 'archived')

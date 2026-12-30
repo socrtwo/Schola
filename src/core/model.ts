@@ -312,6 +312,15 @@ export interface AwardsProgram {
   published: boolean;
 }
 
+/** A day, or several in a row, on which the school does not meet. */
+export interface DayOff {
+  id: ID;
+  name: string;
+  from: ISODate;
+  /** null = one day. */
+  to: ISODate | null;
+}
+
 export interface Settings extends BaseRecord {
   schemaVersion: 2;
   org: OrgProfile;
@@ -335,6 +344,8 @@ export interface Settings extends BaseRecord {
   positions?: Position[];
   finance?: FinanceRules;
   awardsProgram?: AwardsProgram;
+  /** Days on which the school does not meet. Public holidays are known without it (src/core/holidays.ts). */
+  daysOff?: DayOff[];
   timezone: string;
   currency: 'USD';
   /** 0 = Sunday, 1 = Monday. */
@@ -423,6 +434,14 @@ export type Schedule =
   | ({ kind: 'dates'; dates: ISODate[] } & TimeRange)
   | { kind: 'tba' };
 
+/** What one meeting of a course is about, and who speaks. */
+export interface MeetingTopic {
+  date: ISODate;
+  title: string;
+  text?: string;
+  speaker?: string;
+}
+
 export type OfferingStatus = 'draft' | 'published' | 'cancelled' | 'archived';
 
 export type RoomLayout = 'rows' | 'classroom' | 'tables' | 'u-shape' | 'circle' | 'open' | 'other';
@@ -468,8 +487,12 @@ export interface Offering extends BaseRecord {
   venueId: ID | null;
   locationNote?: string;
   schedule: Schedule;
+  /** For courses with another subject at each meeting. */
+  topics?: MeetingTopic[];
   /** null = no enrollment limit. */
   capacity: number | null;
+  /** The fewest people it is held for; absent or null = not decided. */
+  minimum?: number | null;
   feeCents: Cents;
   /** Member price; null = same as feeCents. */
   memberFeeCents: Cents | null;
@@ -869,6 +892,21 @@ export interface Message extends BaseRecord {
   error?: string;
 }
 
+/** The catalog of one term: its sections, its cover, and the copy that was printed. */
+export interface Catalog extends BaseRecord {
+  termId: ID | null;
+  /** e.g. "Spring 2027 catalog". */
+  name: string;
+  /** 'final' = finished and printed; opened again before anything is changed. */
+  status: 'draft' | 'final';
+  look: import('./catalog/types').CatalogLook;
+  /** In the order of the pages. Empty = only the cover was begun. Read them with readSections (catalog/sections.ts). */
+  sections: import('./catalog/types').CatalogSection[];
+  /** null = nobody has made one: a plain one is printed. */
+  cover: import('./catalog/types').CoverDesign | null;
+  printed: import('./catalog/types').PrintedCopy | null;
+}
+
 /** The council's approval of what an account may do. Counts only for the roles it lists. */
 export interface AccessApproval {
   roles: import('./roles').Role[];
@@ -890,6 +928,8 @@ export interface AppUser extends BaseRecord {
   lastSignInAt: Timestamp | null;
   /** Absent = the council has not approved this account's access yet. */
   accessApproval?: AccessApproval | null;
+  /** For the 'catalog-editor' role: the parts of the catalog they may change. Absent or null = all of it. */
+  catalogLimits?: import('./catalog/types').CatalogLimits | null;
 }
 
 /** A report somebody made and kept. */
@@ -921,7 +961,7 @@ export interface AttachmentMeta extends BaseRecord {
   name: string;
   mimeType: string;
   size: number;
-  purpose: 'image' | 'material' | 'cover' | 'logo' | 'other';
+  purpose: 'image' | 'material' | 'cover' | 'logo' | 'catalog' | 'other';
   offeringId: ID | null;
   presenterId: ID | null;
   /** Key of the bytes in the store's BlobStore. */
@@ -957,6 +997,7 @@ export interface RecordTypes {
   awards: Award;
   videos: Video;
   savedReports: SavedReport;
+  catalogs: Catalog;
 }
 
 export type CollectionName = keyof RecordTypes;
@@ -965,7 +1006,7 @@ export type CollectionName = keyof RecordTypes;
 export const COLLECTIONS: readonly CollectionName[] = [
   'settings', 'users', 'terms', 'series', 'presenters', 'hosts', 'venues', 'attachments',
   'offerings', 'people', 'registrations', 'enrollments', 'batches', 'payments', 'expenses',
-  'sessions', 'attendance', 'bookings', 'documents', 'awards', 'videos', 'savedReports', 'messages', 'audit',
+  'sessions', 'attendance', 'bookings', 'documents', 'awards', 'videos', 'savedReports', 'catalogs', 'messages', 'audit',
 ] as const;
 
 /** What a caller supplies to create a record; the store fills in the rest. */

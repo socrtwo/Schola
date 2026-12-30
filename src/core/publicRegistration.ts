@@ -7,7 +7,7 @@
  *    applies the registration rules (docs/ARCHITECTURE.md).
  */
 import type {
-  Cents, CustomFieldDef, CustomValues, DirectoryRules, ID, ISODate, OfferingKind, OrgProfile, PolicyPage,
+  Cents, CustomFieldDef, CustomValues, DirectoryRules, ID, ISODate, MeetingTopic, OfferingKind, OrgProfile, PolicyPage,
   RegistrationRules, Schedule,
 } from './model';
 import type { WindowStatus } from './deadlines';
@@ -26,7 +26,7 @@ export interface PublicOffering {
   kind: string;
   category: string;
   presenterNames: string[];
-  presenterBios: { name: string; bio: string; photoUrl?: string }[];
+  presenterBios: { name: string; bio: string; photoUrl?: string; /** A kept file, see openFile(). */ photoKey?: string }[];
   hostName: string | null;
   venueName: string | null;
   venueAddress: string | null;
@@ -39,7 +39,21 @@ export interface PublicOffering {
   waitlistAvailable: boolean;
   window: { status: WindowStatus; canRegister: boolean; closesOn: ISODate | null; lateFeeCents: Cents; message: string };
   imageUrl?: string;
+  /** A kept file, see openFile(). */
+  imageKey?: string;
+  /** What each meeting is about. */
+  topics?: MeetingTopic[];
   featured?: boolean;
+}
+
+/** A printed catalog the school offers for download. */
+export interface PublicCatalogFile {
+  name: string;
+  termId: ID | null;
+  termName: string | null;
+  key: string;
+  fileName: string;
+  size: number;
 }
 
 /** Registering by finding yourself in the school's list (DirectoryRules without what only staff need). */
@@ -58,6 +72,10 @@ export interface PublicSchoolInfo {
   timezone: string | null;
   /** null = everyone fills in the ordinary form. */
   directory: PublicDirectory | null;
+  /** The school's logo, a kept file. */
+  logoKey?: string | null;
+  /** The newest first. */
+  catalogs?: PublicCatalogFile[];
 }
 
 /** First and last name, or building and unit (or all four). */
@@ -148,6 +166,8 @@ export interface PublicRegistrationResult {
 }
 
 export interface PublicRegistrationApi {
+  /** A picture or catalog that visitors may see, by its key; null = not there (any more). */
+  openFile?(key: string): Promise<Blob | null>;
   schoolInfo(): Promise<PublicSchoolInfo>;
   listOfferings(): Promise<PublicOffering[]>;
   /** The website's own pages, places, recordings and classes called off. */

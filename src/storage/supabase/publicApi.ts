@@ -16,16 +16,17 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { registrationWindow } from '../../core/deadlines';
 import { DomainError, ValidationError } from '../../core/errors';
 import type {
-  CustomFieldDef, ID, ISODate, Offering, OfferingKind, OrgProfile, PolicyPage, RegistrationRules, Schedule,
+  CustomFieldDef, ID, ISODate, MeetingTopic, Offering, OfferingKind, OrgProfile, PolicyPage, RegistrationRules, Schedule,
   Settings, Term,
 } from '../../core/model';
 import { sortPlaces } from '../../core/directory';
 import type {
-  FindPersonQuery, FoundPerson, OfferingOutcome, PersonPlaces, PublicDirectory, PublicOffering, PublicRegistrationApi,
+  FindPersonQuery, FoundPerson, OfferingOutcome, PersonPlaces, PublicCatalogFile, PublicDirectory, PublicOffering, PublicRegistrationApi,
   PublicRegistrationInput, PublicRegistrationResult, PublicSchoolInfo,
 } from '../../core/publicRegistration';
 import { EMPTY_SITE, type PublicSite } from '../../core/site';
 import { byTermTime } from '../../core/termOrder';
+import { ATTACHMENTS_BUCKET, blobObjectName } from './store';
 import { fromThrown, toScholaError, type SupabaseErrorLike } from './errors';
 
 export const NOT_SET_UP_MESSAGE = 'Registration is not available yet: the school has not been set up.';
@@ -36,10 +37,10 @@ export interface ListedOffering {
     id: ID; termId: ID | null; number: string; title: string; subtitle?: string; description: string;
     catalogBlurb?: string; kind: string; category: string; status: Offering['status']; schedule: Schedule;
     capacity: number | null; feeCents: number; memberFeeCents: number | null; doorPriceCents: number | null;
-    imageUrl?: string; featured?: boolean; catalogOrder?: number; registrationCloses?: ISODate | null;
+    imageUrl?: string; imageKey?: string | null; topics?: MeetingTopic[] | null; featured?: boolean; catalogOrder?: number; registrationCloses?: ISODate | null;
   };
   term: { id: ID; name: string; sequence: number; status: Term['status']; registrationOpens: ISODate | null; registrationCloses: ISODate | null } | null;
-  presenters: { name: string; bio: string; photoUrl?: string }[];
+  presenters: { name: string; bio: string; photoUrl?: string; photoKey?: string | null }[];
   host: { name: string } | null;
   venue: { name?: string; room?: string; street?: string; city?: string; state?: string; zip?: string } | null;
   enrolled: number;
@@ -83,7 +84,7 @@ export function toPublicOffering(item: ListedOffering, catalog: Pick<ListedCatal
     kind: o.kind,
     category: o.category,
     presenterNames: item.presenters.map(p => p.name),
-    presenterBios: item.presenters.map(p => ({ name: p.name, bio: p.bio, ...(p.photoUrl ? { photoUrl: p.photoUrl } : {}) })),
+    presenterBios: item.presenters.map(p => ({ name: p.name, bio: p.bio, ...(p.photoUrl ? { photoUrl: p.photoUrl } : {}), ...(p.photoKey ? { photoKey: p.photoKey } : {}) })),
     hostName: item.host?.name ?? null,
     venueName: venue ? [venue.name, venue.room].filter(Boolean).join(', ') : null,
     venueAddress: venueAddress(venue),
@@ -95,6 +96,8 @@ export function toPublicOffering(item: ListedOffering, catalog: Pick<ListedCatal
     waitlistAvailable: Boolean(catalog.registration?.waitlistEnabled) && left === 0,
     window: { status: w.status, canRegister: w.canRegister, closesOn: w.closesOn, lateFeeCents: w.lateFeeCents, message: w.message },
     ...(o.imageUrl ? { imageUrl: o.imageUrl } : {}),
+    ...(o.imageKey ? { imageKey: o.imageKey } : {}),
+    ...(o.topics?.length ? { topics: o.topics } : {}),
     ...(o.featured ? { featured: true } : {}),
   };
 }
@@ -121,6 +124,8 @@ interface SchoolInfoRow {
   currentTermId?: ID | null;
   timezone?: string | null;
   directory?: PublicDirectory | null;
+  logoKey?: string | null;
+  catalogs?: PublicCatalogFile[] | null;
 }
 
 type Refused =
@@ -173,7 +178,15 @@ export class SupabasePublicApi implements PublicRegistrationApi {
       currentTermId: info.currentTermId ?? null,
       timezone: info.timezone || null,
       directory: info.directory ?? null,
+      logoKey: info.logoKey ?? null,
+      catalogs: info.catalogs ?? [],
     };
+  }
+
+  /** The storage rule lets visitors open only what a published offering, the website or a catalog shows. */
+  async openFile(key: string): Promise<Blob | null> {
+    const { data, error } = await this.client.storage.from(ATTACHMENTS_BUCKET).download(blobObjectName(key));
+    return error ? null : data;
   }
 
   async listOfferings(): Promise<PublicOffering[]> {

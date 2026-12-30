@@ -12,9 +12,9 @@ export const DEFAULT_DB_NAME = 'schola2';
 /**
  * Goes up whenever COLLECTIONS grows, so that devices with an older database
  * get the new object stores (openDatabase adds what is missing, keeping the
- * rest). 2: bookings, documents, awards, videos. 3: savedReports.
+ * rest). 2: bookings, documents, awards, videos. 3: savedReports. 4: catalogs.
  */
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 /** Object store holding attachment bytes (BlobStore); keys are blob keys. */
 export const BLOB_STORE = 'blobs';
 

@@ -15,7 +15,7 @@ import { offeringGridRows, type OfferingGridRow } from '../offeringGrid';
 import { termsByTime } from '../termOrder';
 import type { Viewer } from './types';
 
-export type ReportCollection = Exclude<CollectionName, 'settings' | 'series' | 'attachments' | 'savedReports'>;
+export type ReportCollection = Exclude<CollectionName, 'settings' | 'series' | 'attachments' | 'savedReports' | 'catalogs'>;
 /** A collection that is missing was not needed, or this person may not see it. */
 export type ReportRecords = { [K in ReportCollection]?: readonly RecordTypes[K][] };
 

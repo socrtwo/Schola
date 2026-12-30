@@ -158,7 +158,7 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
   },
   'catalog-editor': {
     label: 'Catalog editor',
-    description: 'Catalog text, policy pages, offering titles, descriptions and pictures, and the catalog layout.',
+    description: 'The catalog: its sections and layout, and the titles, descriptions and pictures of the offerings. An administrator can limit an editor to some parts.',
     permissions: ['offerings.view', 'catalog.edit', 'presenters.edit'],
   },
   'catalog-details': {
@@ -169,7 +169,7 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
   },
   'cover-editor': {
     label: 'Catalog cover editor',
-    description: 'The catalog cover only (manual editor and cover wizard).',
+    description: 'The front and back cover of the catalog, by hand or with the cover wizard.',
     permissions: ['offerings.view', 'catalog.cover.edit'],
   },
   publicity: {
@@ -225,7 +225,7 @@ export const ROLE_INFO: Record<Role, RoleInfo> = {
  * checks that the two lists agree).
  */
 export const CATALOG_OFFERING_FIELDS = [
-  'title', 'subtitle', 'description', 'catalogBlurb', 'imageUrl', 'imageAttachmentId', 'imageCredit', 'catalogOrder', 'featured',
+  'title', 'subtitle', 'description', 'catalogBlurb', 'imageUrl', 'imageAttachmentId', 'imageCredit', 'catalogOrder', 'featured', 'topics',
 ] as const;
 export type CatalogOfferingField = typeof CATALOG_OFFERING_FIELDS[number];
 
@@ -240,7 +240,7 @@ export type CatalogOfferingField = typeof CATALOG_OFFERING_FIELDS[number];
  * need offerings.edit (the program chair).
  */
 export const CATALOG_DETAIL_FIELDS = [
-  'number', 'schedule', 'capacity', 'feeCents', 'memberFeeCents', 'doorPriceCents',
+  'number', 'schedule', 'capacity', 'minimum', 'feeCents', 'memberFeeCents', 'doorPriceCents',
 ] as const;
 export type CatalogDetailField = typeof CATALOG_DETAIL_FIELDS[number];
 
