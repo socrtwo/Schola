@@ -67,7 +67,7 @@ export function SectionsTab({ catalog, read, settings, layout, limits, canEdit, 
           const where = pagesOf(layout, s.id);
           return (
             <li key={s.id} className={`card py-3 flex flex-wrap items-center gap-x-4 gap-y-2 ${s.include ? '' : 'bg-gray-50'}`}>
-              <div className="min-w-[14rem] flex-1">
+              <div className="min-w-[min(100%,14rem)] flex-1">
                 <p className="text-lg font-semibold text-gray-900">{name}{!may && open && <Lock className="inline w-4 h-4 ml-2" aria-label="Not yours to change" />}</p>
                 <p className="text-base text-gray-700">
                   {[SECTION_INFO[s.type].label !== name && SECTION_INFO[s.type].label, s.include ? where || (layout ? 'Nothing to print yet' : '') : 'Not printed'].filter(Boolean).join(' · ')}

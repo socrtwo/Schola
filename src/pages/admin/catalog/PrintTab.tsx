@@ -110,7 +110,7 @@ export function PrintTab({ catalog, read, records, all, registerUrl, pictures, c
               <button type="button" className={f.edition === 'normal' ? 'btn-primary' : 'btn-secondary'} disabled={busy !== null} onClick={() => void download(f.edition, f.end)}>
                 {f.edition === 'booklet' ? <BookOpen className="w-5 h-5" aria-hidden="true" /> : <Download className="w-5 h-5" aria-hidden="true" />}{busy === f.edition ? 'Making the PDF…' : f.label}
               </button>
-              <span className="text-base text-gray-800 flex-1 min-w-[14rem]">{f.about}</span>
+              <span className="text-base text-gray-800 flex-1 min-w-[min(100%,14rem)]">{f.about}</span>
             </li>
           ))}
         </ul>

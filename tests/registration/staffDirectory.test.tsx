@@ -140,7 +140,7 @@ describe('student IDs, buildings and units', () => {
     await user.click(await screen.findByRole('button', { name: /^(Change|Edit)/ }));
     await user.click(screen.getByLabelText('Leave out of the online registration list'));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Save/ }));
-    expect(await screen.findByText('Left out, as they asked')).toBeInTheDocument();
+    expect(await screen.findByText('Not on it: they register with staff')).toBeInTheDocument();
     expect(await api.findPeople({ firstName: 'Pat', lastName: 'Sample' })).toEqual([]);
     const twin = await store.collection('people').insert(person({ firstName: 'Pat', lastName: 'Sample', email: 'pat@example.org' }));
     await mergePeople(store, null, { keepId: twin.id, otherId: seeded.pat.id });

@@ -3,6 +3,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom';
 import { CloudSnow, ExternalLink, GraduationCap, HeartHandshake, LogIn, Menu, PencilLine } from 'lucide-react';
 import { formatShortDate, formatTime } from '../core/schedule';
 import type { CalledOffMeeting } from '../core/site';
+import { PublicPicture } from '../pages/public/PublicFiles';
 import { DisplaySettingsButton } from './DisplaySettings';
 import { useFocusMainOnNavigate, usePageTitle } from './pageChrome';
 import { hasHome, homePage, PublicSiteProvider, siteMenu, usePublicSite } from './publicSite';
@@ -30,10 +31,10 @@ const menuLink = 'inline-flex items-center min-h-[44px] px-3 rounded-lg font-sem
 /** Pages for the public and for signing in: the school's name, the offerings, and the way in for staff. */
 export function PublicLayout() {
   const school = usePublicSchool();
-  return <PublicSiteProvider when={school.state === 'ready'}><Shell schoolName={school.name} /></PublicSiteProvider>;
+  return <PublicSiteProvider when={school.state === 'ready'}><Shell schoolName={school.name} logoKey={school.state === 'ready' ? school.logoKey : null} /></PublicSiteProvider>;
 }
 
-function Shell({ schoolName }: { schoolName: string | null }) {
+function Shell({ schoolName, logoKey }: { schoolName: string | null; logoKey: string | null }) {
   const { pathname } = useLocation();
   const { site } = usePublicSite();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -56,7 +57,9 @@ function Shell({ schoolName }: { schoolName: string | null }) {
       <header className="bg-schola-navy text-white print:hidden" style={{ paddingTop: 'var(--sat)' }}>
         <div className="max-w-5xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <Link to="/" className="flex items-center gap-3 min-h-[44px] rounded-lg focus:outline-none focus-visible:ring-4 focus-visible:ring-white/70">
-            <GraduationCap className="w-8 h-8 shrink-0" aria-hidden="true" />
+            {logoKey
+              ? <PublicPicture fileKey={logoKey} alt="" className="h-12 max-w-[9rem] shrink-0 rounded-md bg-white p-1 object-contain" />
+              : <GraduationCap className="w-8 h-8 shrink-0" aria-hidden="true" />}
             <span className="leading-tight">
               <span className="block text-xl font-bold">{name}</span>
               {tagline && <span className="block text-sm font-medium text-white/90">{tagline}</span>}

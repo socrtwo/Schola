@@ -10,7 +10,7 @@ import { usePublicApi, useSettings, useStore } from '../core/react';
 
 export type SchoolStatus =
   | { state: 'loading'; name: null }
-  | { state: 'ready'; name: string }
+  | { state: 'ready'; name: string; logoKey: string | null }
   | { state: 'not-set-up'; name: string | null }
   | { state: 'error'; name: null; message: string; retry: () => void };
 
@@ -31,10 +31,20 @@ export function usePublicSchool(): SchoolStatus {
   const settings = useSettings();
   const askApi = store.capabilities.enforcesPermissions && !!api && !settings.loading && !settings.data;
   const [fromApi, setFromApi] = useState<
-    { state: 'loading' } | { state: 'ready'; name: string } | { state: 'not-set-up' } | { state: 'error'; message: string }
+    { state: 'loading' } | { state: 'ready'; name: string; logoKey: string | null } | { state: 'not-set-up' } | { state: 'error'; message: string }
   >({ state: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => { setAttempt(a => a + 1); settings.refresh(); }, [settings.refresh]);
+
+  // Where the settings can be read, only the file behind the logo is still to be found.
+  const logoId = settings.data?.org?.logoAttachmentId ?? null;
+  const [logoKey, setLogoKey] = useState<string | null>(null);
+  useEffect(() => {
+    if (!logoId || !api) { setLogoKey(null); return; }
+    let live = true;
+    api.schoolInfo().then(info => { if (live) setLogoKey(info.logoKey ?? null); }, () => {});
+    return () => { live = false; };
+  }, [logoId, api]);
 
   useEffect(() => {
     if (!askApi || !api) return;
@@ -44,7 +54,7 @@ export function usePublicSchool(): SchoolStatus {
       info => {
         if (!live) return;
         const name = info.org?.name?.trim();
-        setFromApi(name ? { state: 'ready', name } : { state: 'not-set-up' });
+        setFromApi(name ? { state: 'ready', name, logoKey: info.logoKey ?? null } : { state: 'not-set-up' });
       },
       err => {
         if (!live) return;
@@ -60,11 +70,11 @@ export function usePublicSchool(): SchoolStatus {
   if (settings.data) {
     const name = settings.data.org?.name?.trim() || null;
     if (!settings.data.setupCompletedAt) return { state: 'not-set-up', name };
-    return { state: 'ready', name: name ?? 'Schola' };
+    return { state: 'ready', name: name ?? 'Schola', logoKey };
   }
   if (askApi) {
     if (fromApi.state === 'loading') return { state: 'loading', name: null };
-    if (fromApi.state === 'ready') return { state: 'ready', name: fromApi.name };
+    if (fromApi.state === 'ready') return { state: 'ready', name: fromApi.name, logoKey: fromApi.logoKey };
     if (fromApi.state === 'not-set-up') return { state: 'not-set-up', name: null };
     return { state: 'error', name: null, message: fromApi.message, retry };
   }

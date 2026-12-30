@@ -32,14 +32,14 @@ function decodeJwtPayload(token: string): Record<string, unknown> | null {
 
 export const SECRET_KEY_MESSAGE =
   'This is the service_role (secret) key. Never put it into Schola: it skips every permission check, so anyone ' +
-  'using Schola could read and change everything. In Supabase, open Project Settings → API and copy the anon ' +
-  '(public) key, or a publishable key, instead.';
+  'using Schola could read and change everything. In Supabase, open Project Settings → API Keys and copy the ' +
+  'publishable (public) key instead.';
 
 /** Checks the Project URL and key before they are saved or used. Never accepts a secret key. */
 export function checkSettings(s: Partial<SupabaseSettings> | null | undefined): CheckResult {
   const url = normalizeUrl(s?.url ?? '');
   const anonKey = String(s?.anonKey ?? '').trim();
-  if (!url) return { ok: false, message: 'Enter the Project URL from Supabase (Project Settings → API). It looks like https://abcdefghijklmnop.supabase.co.' };
+  if (!url) return { ok: false, message: 'Enter the Project URL from Supabase (choose Connect at the top of your project). It looks like https://abcdefghijklmnop.supabase.co.' };
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -50,16 +50,16 @@ export function checkSettings(s: Partial<SupabaseSettings> | null | undefined): 
   if (parsed.protocol !== 'https:' && !(local && parsed.protocol === 'http:')) {
     return { ok: false, message: 'The Project URL should start with https://, for example https://abcdefghijklmnop.supabase.co.' };
   }
-  if (!anonKey) return { ok: false, message: 'Enter the project\'s anon (public) key from Supabase (Project Settings → API).' };
+  if (!anonKey) return { ok: false, message: 'Enter the project\'s publishable (public) key from Supabase (choose Connect at the top of your project).' };
   if (/^sb_secret_/i.test(anonKey)) return { ok: false, message: SECRET_KEY_MESSAGE };
   if (/^sb_publishable_/i.test(anonKey)) return { ok: true, url, anonKey };
   const payload = decodeJwtPayload(anonKey);
   if (!payload) {
-    return { ok: false, message: 'That does not look like a Supabase API key. Copy the anon (public) key again from Project Settings → API; it is a long text in three parts separated by dots.' };
+    return { ok: false, message: 'That does not look like a Supabase API key. Copy the publishable (public) key again: it starts with sb_publishable_. In older projects it is the “anon public” key, a long text in three parts separated by dots.' };
   }
   if (payload.role === 'service_role' || payload.role === 'supabase_admin') return { ok: false, message: SECRET_KEY_MESSAGE };
   if (payload.role !== 'anon') {
-    return { ok: false, message: 'That key is not the anon (public) key. Copy the anon (public) key from Project Settings → API.' };
+    return { ok: false, message: 'That key is not the public one. Copy the publishable (or “anon public”) key from Project Settings → API Keys.' };
   }
   return { ok: true, url, anonKey };
 }

@@ -317,7 +317,7 @@ describe('Data, backup and storage page', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
 
     await user.type(screen.getByLabelText(/Project address/), 'https://example-project.example.org');
-    await user.type(screen.getByLabelText(/Public \(anon\) key/), 'public-example-key');
+    await user.type(screen.getByLabelText(/Publishable key/), 'public-example-key');
     // The online database checks who is signed in, so the move also asks for an administrator account there.
     await user.type(screen.getByLabelText(/^Email address/), 'admin@example.org');
     await user.type(screen.getByLabelText(/^Password/), 'an example pass phrase');

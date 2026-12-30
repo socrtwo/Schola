@@ -288,7 +288,7 @@ export function SwitchSection({ reload, reloadDelayMs, loadChoices = loadSwitchC
                 disabled={moving}
               />
               <TextField
-                label="Public (anon) key"
+                label="Publishable key"
                 help="Also from the API settings. This key is meant to be public; never enter the service role key here."
                 autoComplete="off"
                 spellCheck={false}

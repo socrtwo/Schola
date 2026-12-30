@@ -52,7 +52,7 @@ export default function CoverPage() {
   const letters = useTypefaces(NO_FACES);
 
   const id = catalogIdFor(termId);
-  const tools = useDraft(id);
+  const tools = useDraft(store, `${user?.userId ?? ''}|${id}`);
   const { draft } = tools;
   const [side, setSide] = useState<SideName>('front');
   const [selected, setSelected] = useState<string | null>(null);

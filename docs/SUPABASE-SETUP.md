@@ -164,11 +164,10 @@ admin-users --no-verify-jwt`).
 ## Part 5. Connect Schola to the project
 
 15. In the dashboard, find the **Project URL** and the **public key**. Choose
-    **Connect** at the top of the project page, or look in **Project Settings
-    → API** (newer dashboards: **Data API** for the URL and **API Keys** for
-    the keys). The public key is called the **anon** key or, in newer
-    projects, the **publishable** key (it starts with `sb_publishable_`).
-    Schola accepts either.
+    **Connect** at the top of the project page, or look in **Project Settings**
+    (**Data API** for the URL and **API Keys** for the keys). The public key
+    is called the **publishable** key (it starts with `sb_publishable_`) or,
+    in older projects, the **anon** key. Schola accepts either.
 
     > **Never** use the **service_role** key or a **secret** key (starting with
     > `sb_secret_`). They bypass every protection. Schola refuses them, and
@@ -188,7 +187,7 @@ admin-users --no-verify-jwt`).
 17. In the setup wizard choose **Guide me step by step**. On the step "Where to
     keep the school's records" choose **Supabase (online, several staff, public
     online registration)**, paste the Project URL into **Project URL** and the
-    public key into **Anon public key**, and choose **Test connection**.
+    public key into **Publishable key**, and choose **Test connection**.
     - "Connected. Schola's tables are installed. Next, create the first
       administrator account." means all is well.
     - "...does not have Schola's tables yet..." means Part 2 is not done (or
@@ -293,7 +292,7 @@ records where they are now are only read, never changed or removed.
     finished setting up yet": choose **Finish setting up (staff)** to open the
     setup wizard. Choose **Guide me step by step**, then **Supabase (online,
     several staff, public online registration)**, enter the same **Project URL** and
-    **Anon public key**, and choose **Next**. Schola restarts, says **This
+    **Publishable key**, and choose **Next**. Schola restarts, says **This
     school is already set up**, and offers **Sign in**: the person signs in
     with their own account. (If a device already holds Schola records of its
     own, ask for help instead: moving them there would replace the online

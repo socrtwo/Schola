@@ -54,7 +54,7 @@ export function PreviewTab({ whole, read, pictures, at, onAt, mayEdit, onEdit }:
       <div className="flex flex-wrap items-end gap-3">
         <button type="button" className="btn-secondary" onClick={() => go((pairs ? left : page) - step)} disabled={shown[0] <= 0}><ChevronLeft className="w-5 h-5" aria-hidden="true" />Back</button>
         <button type="button" className="btn-secondary" onClick={() => go((pairs ? Math.max(left, 0) : page) + step)} disabled={shown[shown.length - 1] >= last}>Next<ChevronRight className="w-5 h-5" aria-hidden="true" /></button>
-        <SelectField className="min-w-[14rem]" label="Go to" value="" onChange={e => { if (e.target.value) go(Number(e.target.value)); }}>
+        <SelectField className="min-w-[min(100%,14rem)] max-w-full" label="Go to" value="" onChange={e => { if (e.target.value) go(Number(e.target.value)); }}>
           <option value="">{shown.map(label).join('  |  ')}</option>
           <option value="0">Front cover</option>
           {layout.sections.map(s => { const r = read.sections.find(x => x.id === s.id); return r ? <option key={s.id} value={s.first + offset}>{sectionName(r)}{layout.numbers[s.first] ? ` (page ${layout.numbers[s.first]})` : ''}</option> : null; })}

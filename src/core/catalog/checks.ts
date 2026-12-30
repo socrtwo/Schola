@@ -138,10 +138,13 @@ export function checkCatalog(input: CheckInput): CatalogCheck[] {
   }
 
   // ── Pictures and letters ───────────────────────────────────────────────────
-  const withPictures = printed.some(s => s.type === 'offerings' && s.show.picture);
+  // A few without a picture were probably forgotten; if none has one, the school prints none.
+  const bare = printed.some(s => s.type === 'offerings' && s.show.picture) ? offerings.filter(o => !pictureKey(pictureOf(o))) : [];
+  if (bare.length * 2 <= offerings.length) for (const o of bare) add('pictures', 'look', 'none', named(o), 'Has no picture.', at(o));
+  else if (bare.length < offerings.length) add('pictures', 'look', 'none', 'Offerings', `${bare.length} of ${offerings.length} have no picture.`);
   for (const o of offerings) {
     const key = pictureKey(pictureOf(o));
-    if (!key) { if (withPictures) add('pictures', 'look', 'none', named(o), 'Has no picture.', at(o)); continue; }
+    if (!key) continue;
     if (unprintable.has(key)) add('pictures', 'fix', 'web', named(o), 'Its picture is on another website that does not let Schola copy it, so it cannot be printed. Download it there and upload it here.', at(o));
     else if (layout?.missingPictures.has(key)) add('pictures', 'fix', 'gone', named(o), 'Its picture cannot be found.', at(o));
   }

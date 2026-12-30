@@ -21,7 +21,7 @@ export function ChecksTab({ checks, mayOpen, onOpen }: { checks: readonly Catalo
               {list.map(c => (
                 <li key={c.key} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2">
                   {c.level === 'fix' ? <AlertTriangle className="w-5 h-5 shrink-0 text-amber-800" aria-label="Put right" /> : <Info className="w-5 h-5 shrink-0 text-blue-800" aria-label="Look at" />}
-                  <p className="flex-1 min-w-[14rem] text-base"><strong>{c.what}</strong>: {c.problem}</p>
+                  <p className="flex-1 min-w-[min(100%,14rem)] text-base"><strong>{c.what}</strong>: {c.problem}</p>
                   {c.open && (c.open.kind === 'venue'
                     ? mayOpen(c.open) && <Link className="btn-ghost" to="/admin/hosts-venues">Open the venues</Link>
                     : mayOpen(c.open) && <button type="button" className="btn-ghost" onClick={() => onOpen(c.open!)}>Open<span className="sr-only"> {c.what}</span></button>)}
