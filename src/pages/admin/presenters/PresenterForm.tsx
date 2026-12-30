@@ -7,9 +7,10 @@ import { centsToDecimal, parseMoney } from '../../../core/money';
 import { useAuth, usePermission, useStore } from '../../../core/react';
 import { isValidEmail } from '../../../core/text';
 import {
-  CheckboxField, ConfirmDialog, Modal, MoneyField, Notice, TextAreaField, TextField, useSave,
+  CheckboxField, ConfirmDialog, Modal, MoneyField, Notice, PictureField, TextAreaField, TextField, saveWithPicture, useSave,
 } from '../../../ui';
 import { CustomFieldInputs, customDraft, customFieldsFor, customFromDraft, type CustomDraft } from '../offerings/customFields';
+import { photoFields, photoOfPresenter } from '../offerings/picture';
 import { datesText, isWebAddress, STATUS_SHORT } from '../offerings/shared';
 
 interface Draft {
@@ -63,6 +64,8 @@ export function PresenterForm({ presenter, settings, offerings, terms, onClose }
   const [formError, setFormError] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [photo, setPhoto] = useState(() => photoOfPresenter(presenter));
+  const [preparing, setPreparing] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
@@ -105,11 +108,13 @@ export function PresenterForm({ presenter, settings, offerings, terms, onClose }
     const out = await save(async () => {
       try {
         if (base) {
-          const saved = await store.collection('presenters').update(base.id, record, { expectedVersion: base.version });
+          const saved = await saveWithPicture(store, photo, { purpose: 'image', presenterId: base.id }, base.photoAttachmentId,
+            at => store.collection('presenters').update(base.id, { ...record, ...photoFields(at, base) }, { expectedVersion: base.version }));
           await recordAudit(store, user, { action: 'update', collection: 'presenters', recordId: saved.id, summary: `Edited presenter ${saved.name}.` });
           return saved;
         }
-        const saved = await store.collection('presenters').insert(record);
+        const saved = await saveWithPicture(store, photo, { purpose: 'image' }, null,
+          at => store.collection('presenters').insert({ ...record, ...photoFields(at, null) }));
         await recordAudit(store, user, { action: 'create', collection: 'presenters', recordId: saved.id, summary: `Added presenter ${saved.name}.` });
         return saved;
       } catch (err) {
@@ -129,10 +134,10 @@ export function PresenterForm({ presenter, settings, offerings, terms, onClose }
     const latest = await store.collection('presenters').get(base.id).catch(() => null);
     if (!latest) { setFormError('This presenter could not be loaded again. They may have been deleted by someone else.'); setConflict(false); return; }
     const fresh = toDraft(latest, customDraft(customDefs, latest.custom));
-    setBase(latest); setStart(fresh); setDraft(fresh); setConflict(false); setFormError(null); setErrors({});
+    setBase(latest); setPhoto(photoOfPresenter(latest)); setStart(fresh); setDraft(fresh); setConflict(false); setFormError(null); setErrors({});
   };
 
-  const dirty = JSON.stringify(draft) !== JSON.stringify(start);
+  const dirty = !!photo.file || photo.attachmentId !== (base?.photoAttachmentId ?? null) || JSON.stringify(draft) !== JSON.stringify(start);
   const requestClose = () => { if (saving) return; if (dirty) setConfirmDiscard(true); else onClose(); };
   const title = base ? `Edit ${base.name}` : 'Add a presenter';
 
@@ -146,7 +151,7 @@ export function PresenterForm({ presenter, settings, offerings, terms, onClose }
         footer={
           <>
             <button type="button" className="btn-secondary" onClick={requestClose} disabled={saving}>Cancel</button>
-            <button type="submit" form={formId} className="btn-primary" disabled={saving}>{saving ? 'Saving…' : base ? 'Save changes' : 'Add presenter'}</button>
+            <button type="submit" form={formId} className="btn-primary" disabled={saving || preparing}>{saving ? 'Saving…' : preparing ? 'Preparing the photo…' : base ? 'Save changes' : 'Add presenter'}</button>
           </>
         }
       >
@@ -169,7 +174,8 @@ export function PresenterForm({ presenter, settings, offerings, terms, onClose }
             <TextField label="Name for sorting" optional help="For alphabetical lists, e.g. Example, Robin." value={draft.sortName} onChange={text('sortName')} autoComplete="off" />
           </div>
           <TextAreaField label="Biography" optional rows={5} help="Printed in the catalog and the offerings grid." value={draft.bio} onChange={text('bio')} />
-          <TextField label="Photo address" optional help="A web address starting with https://." type="url" value={draft.photoUrl} onChange={text('photoUrl')} error={errors.photoUrl} autoComplete="off" />
+          <PictureField label="Photo" urlLabel="Photo address" draft={photo} onChange={p => { setPhoto(p); set('photoUrl', p.url); }} urlError={errors.photoUrl} busy={setPreparing}
+            help="Printed beside the biography and on posters. Ask the presenter whether the school may use it." />
           <fieldset className="border border-gray-300 rounded-xl p-4">
             <legend className="px-1 text-base font-semibold text-gray-900">How to reach them</legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

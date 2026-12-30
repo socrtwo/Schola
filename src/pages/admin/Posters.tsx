@@ -5,19 +5,22 @@
  *
  * One US Letter poster per one-off offering (kinds that do not recur:
  * lectures, workshops, trips…), for the coming week or a whole term, printed
- * all at once (one per page) or one at a time. PDF files come from the print
- * window's "Save as PDF" for now; sending posters to a printer by email is
- * planned for a later version and the screen says so.
+ * all at once (one per page) or one at a time, or saved as PDF files
+ * (posters/posterFiles.ts). Sending posters to a printer by email is planned
+ * for a later version and the screen says so.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Image as ImageIcon, Printer } from 'lucide-react';
+import { Download, FolderArchive, Image as ImageIcon, Printer } from 'lucide-react';
+import { describeError } from '../../core/errors';
 import type { ID, Offering } from '../../core/model';
 import { usePermission, useQuery, useSettings, useStore } from '../../core/react';
 import { weekContaining } from '../../core/schedule';
-import { isISODate, localISODate } from '../../core/text';
+import { fileSlug, isISODate, localISODate } from '../../core/text';
 import { defaultEmailWeek, weekLabel } from '../../core/weekly';
-import { EmptyState, Notice, PageHeader, SelectField, TextField } from '../../ui';
+import { EmptyState, Notice, PageHeader, SelectField, TextField, useToast } from '../../ui';
+import { PDF_TYPE, useSaveFile } from '../../ui/download';
 import { Poster, POSTER_THEMES, PosterFrameStyles, type PosterTheme } from './posters/Poster';
+import { posterFile, ZIP_TYPE } from './posters/posterFiles';
 import { PosterStatus } from './posters/PosterStatus';
 import { registerAddress } from './posters/registerAddress';
 import { postersForTerm, postersForWeek } from './posters/select';
@@ -47,6 +50,9 @@ export default function Posters() {
   const [theme, setTheme] = useState<PosterTheme>('plain');
   const [only, setOnly] = useState<ID | null>(null);
   const [printFailed, setPrintFailed] = useState(false);
+  const [making, setMaking] = useState<string | null>(null);
+  const saveFile = useSaveFile();
+  const toast = useToast();
 
   const kinds = s?.offeringKinds ?? [];
   const week = weekDay && isISODate(weekDay) ? weekContaining(weekDay, weekStartsOn) : coming;
@@ -96,6 +102,16 @@ export default function Posters() {
     register,
     theme,
   });
+  const savePdf = async (which: Offering[], kind: 'one' | 'zip') => {
+    setMaking(which.length === 1 ? which[0].id : kind);
+    const title = which.length === 1 ? `Poster for ${which[0].title}` : `Posters for ${what}`;
+    try {
+      const { bytes, missing } = await posterFile(store, which.map(posterProps), kind, title);
+      await saveFile(`${fileSlug(title, 'posters')}.${kind === 'zip' ? 'zip' : 'pdf'}`, bytes, kind === 'zip' ? ZIP_TYPE : PDF_TYPE);
+      if (missing) toast.error(`${missing === 1 ? 'One picture is' : `${missing} pictures are`} not in the file: it could not be opened, or its website does not let Schola copy it. Upload it on the offering's or presenter's page instead.`);
+    } catch (err) { toast.error(`The PDF could not be made: ${describeError(err)}`); }
+    setMaking(null);
+  };
   const what = range === 'week' ? `the week of ${weekLabel(week)}` : termName(terms.data, termKey);
 
   return (
@@ -106,16 +122,27 @@ export default function Posters() {
         title="Posters"
         description="A poster for each one-off offering (lectures, workshops, trips and other single events), ready to print on US Letter paper."
         actions={list.length > 0 && (
-          <button type="button" className="btn-primary" onClick={() => print(null)}>
-            <Printer className="w-5 h-5" aria-hidden="true" />Print all {list.length} {list.length === 1 ? 'poster' : 'posters'}
-          </button>
+          <>
+            <button type="button" className="btn-primary" onClick={() => print(null)}>
+              <Printer className="w-5 h-5" aria-hidden="true" />Print all {list.length} {list.length === 1 ? 'poster' : 'posters'}
+            </button>
+            <button type="button" className="btn-secondary" disabled={making !== null} onClick={() => void savePdf(list, 'one')}>
+              <Download className="w-5 h-5" aria-hidden="true" />{making === 'one' ? 'Making the PDF…' : list.length === 1 ? 'Save it as a PDF' : 'Save all as one PDF'}
+            </button>
+            {list.length > 1 && (
+              <button type="button" className="btn-secondary" disabled={making !== null} onClick={() => void savePdf(list, 'zip')}>
+                <FolderArchive className="w-5 h-5" aria-hidden="true" />{making === 'zip' ? 'Making the PDFs…' : 'A PDF for each, in one zip file'}
+              </button>
+            )}
+          </>
         )}
       />
 
       <div className="print:hidden space-y-3">
         <Notice tone="info" title="PDF files and printing">
-          To make PDF files, press Print and choose “Save as PDF” (or “Microsoft Print to PDF”) as the printer. Each poster
-          is one page. Sending posters to a print shop by email automatically will come in a later version of Schola.
+          “Save all as one PDF” makes one file with a page for each poster, for this printer or a print shop. Each poster is
+          one page of US Letter paper. You can also press Print and choose “Save as PDF” as the printer. Sending posters to a
+          print shop by email automatically will come in a later version of Schola.
         </Notice>
         {register.reason && <Notice tone="info">{register.reason}</Notice>}
         {s && !s.org.name.trim() && <Notice tone="info">The posters do not name your school yet. Add its name and phone number in Settings.</Notice>}
@@ -171,9 +198,14 @@ export default function Posters() {
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-base font-semibold text-gray-900">{offeringLabel(o)}</p>
-                      <button type="button" className="btn-secondary" onClick={() => print(o.id)} aria-label={`Print only the poster for ${o.title}`}>
-                        <Printer className="w-5 h-5" aria-hidden="true" />Print this one
-                      </button>
+                      <span className="flex flex-wrap gap-2">
+                        <button type="button" className="btn-secondary" onClick={() => print(o.id)} aria-label={`Print only the poster for ${o.title}`}>
+                          <Printer className="w-5 h-5" aria-hidden="true" />Print this one
+                        </button>
+                        <button type="button" className="btn-ghost" disabled={making !== null} onClick={() => void savePdf([o], 'one')} aria-label={`Save the poster for ${o.title} as a PDF`}>
+                          <Download className="w-5 h-5" aria-hidden="true" />{making === o.id ? 'Making…' : 'PDF'}
+                        </button>
+                      </span>
                     </div>
                     <PosterStatus offering={o} mayAsk={mayMake} mayApprove={mayApprove} />
                   </li>

@@ -15,7 +15,7 @@ import { ConflictError } from '../../../core/errors';
 import type { Offering, RecordPatch, Settings } from '../../../core/model';
 import { useAuth, usePermission, useStore } from '../../../core/react';
 import {
-  CheckboxField, ConfirmDialog, Modal, MoneyField, Notice, TextAreaField, TextField, useSave, useToast,
+  CheckboxField, ConfirmDialog, Modal, MoneyField, Notice, PictureField, TextAreaField, TextField, saveWithPicture, useSave, useToast,
 } from '../../../ui';
 import { offeringLabel } from './actions';
 import {
@@ -23,7 +23,9 @@ import {
   type CatalogDraft, type DetailsDraft, type OfferingErrors,
 } from './formModel';
 import { RoomClashNotice } from './RoomClashNotice';
+import { pictureFields, pictureOfOffering } from './picture';
 import { ScheduleEditor } from './ScheduleEditor';
+import { TopicsEditor } from './TopicsEditor';
 import { scheduleFromDraft, type ScheduleErrors } from './scheduleDraft';
 import { datesText, kindLabel, STATUS_SHORT } from './shared';
 
@@ -34,7 +36,7 @@ function formDraft(o: Offering): FormDraft {
   const d = draftFromOffering(o, []);
   return {
     title: d.title, subtitle: d.subtitle, description: d.description, catalogBlurb: d.catalogBlurb,
-    imageUrl: d.imageUrl, imageCredit: d.imageCredit, catalogOrder: d.catalogOrder, featured: d.featured,
+    imageUrl: d.imageUrl, imageCredit: d.imageCredit, catalogOrder: d.catalogOrder, featured: d.featured, topics: d.topics,
     ...detailsDraft(o),
   };
 }
@@ -65,11 +67,14 @@ export function CatalogTextForm({ offering, settings, offerings, enrolled, onClo
   const [conflict, setConflict] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [picture, setPicture] = useState(() => pictureOfOffering(offering));
+  const [preparing, setPreparing] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const set = <K extends keyof FormDraft>(key: K, value: FormDraft[K]) => setDraft(d => ({ ...d, [key]: value }));
-  const text = (key: Exclude<keyof FormDraft, 'featured' | 'schedule'>) => (e: { target: { value: string } }) => set(key, e.target.value);
-  const dirty = JSON.stringify(draft) !== JSON.stringify(start);
+  const text = (key: Exclude<keyof FormDraft, 'featured' | 'schedule' | 'topics'>) => (e: { target: { value: string } }) => set(key, e.target.value);
+  const newPicture = !!picture.file || picture.attachmentId !== (base.imageAttachmentId ?? null);
+  const dirty = newPicture || JSON.stringify(draft) !== JSON.stringify(start);
 
   // After a refused save, put the cursor on the first box with a problem.
   useEffect(() => {
@@ -90,8 +95,8 @@ export function CatalogTextForm({ offering, settings, offerings, enrolled, onClo
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (saving) return;
-    const words = catalogPatchFromDraft(draft, base);
     const details = canEditDetails ? detailsPatchFromDraft(draft, base, offerings) : { patch: {}, errors: {}, scheduleErrors: {} };
+    const words = catalogPatchFromDraft(draft, base, details.patch?.schedule);
     setErrors({ ...words.errors, ...details.errors });
     setScheduleErrors(details.scheduleErrors);
     if (!words.patch || !details.patch) {
@@ -101,7 +106,7 @@ export function CatalogTextForm({ offering, settings, offerings, enrolled, onClo
     }
     const patch: RecordPatch<Offering> = { ...words.patch, ...details.patch };
     const changes = detailsChangeText(base, details.patch);
-    if (Object.keys(patch).length === 0) {
+    if (Object.keys(patch).length === 0 && !newPicture) {
       toast.info('Nothing was changed, so there was nothing to save.');
       onClose();
       return;
@@ -112,7 +117,10 @@ export function CatalogTextForm({ offering, settings, offerings, enrolled, onClo
     let isConflict = false;
     const out = await save(async () => {
       try {
-        const saved = await store.collection('offerings').update(base.id, patch, { expectedVersion: base.version });
+        const saved = newPicture
+          ? await saveWithPicture(store, picture, { purpose: 'image', offeringId: base.id }, base.imageAttachmentId,
+            at => store.collection('offerings').update(base.id, { ...patch, ...pictureFields(at, base) }, { expectedVersion: base.version }))
+          : await store.collection('offerings').update(base.id, patch, { expectedVersion: base.version });
         await recordAudit(store, user, {
           action: 'update', collection: 'offerings', recordId: saved.id,
           summary: `Edited the ${what} of offering ${offeringLabel(saved)}${changes ? ` (${changes})` : ''}.`,
@@ -144,6 +152,7 @@ export function CatalogTextForm({ offering, settings, offerings, enrolled, onClo
     }
     const fresh = formDraft(latest);
     setBase(latest);
+    setPicture(pictureOfOffering(latest));
     setStart(fresh);
     setDraft(fresh);
     setConflict(false);
@@ -171,7 +180,7 @@ export function CatalogTextForm({ offering, settings, offerings, enrolled, onClo
         footer={
           <>
             <button type="button" className="btn-secondary" onClick={requestClose} disabled={saving}>Cancel</button>
-            <button type="submit" form={formId} className="btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save changes'}</button>
+            <button type="submit" form={formId} className="btn-primary" disabled={saving || preparing}>{saving ? 'Saving…' : preparing ? 'Preparing the picture…' : 'Save changes'}</button>
           </>
         }
       >
@@ -233,7 +242,7 @@ export function CatalogTextForm({ offering, settings, offerings, enrolled, onClo
 
           {canEditDetails && (
             <>
-              <ScheduleEditor draft={draft.schedule} onChange={s => set('schedule', s)} errors={scheduleErrors} />
+              <ScheduleEditor draft={draft.schedule} onChange={s => set('schedule', s)} errors={scheduleErrors} daysOff={settings?.daysOff} />
               <RoomClashNotice candidate={moved} offerings={offerings}
                 advice="You can still save, but check with the program chair, who can change the venue." />
               <fieldset className="border border-gray-300 rounded-xl p-4">
@@ -245,6 +254,7 @@ export function CatalogTextForm({ offering, settings, offerings, enrolled, onClo
                     {belowEnrolled && <p className="text-base text-amber-900 mt-1">{enrolled} people are already enrolled, more than this limit. Nobody is removed; new registrations will wait.</p>}
                     {enrolled === null && <p className="text-base text-gray-800 mt-1">Your account does not show how many are enrolled. Before lowering this, ask the registrar.</p>}
                   </div>
+                  <TextField label="Fewest people it is held for" optional help="Leave blank if it is held anyway." inputMode="numeric" autoComplete="off" value={draft.minimum} onChange={text('minimum')} error={errors.minimum} />
                   <MoneyField label="Fee" help="Enter 0 if it is free." value={draft.fee} onChange={text('fee')} error={errors.fee} />
                   <MoneyField label="Member fee" optional help="Leave blank to charge members the same fee." value={draft.memberFee} onChange={text('memberFee')} error={errors.memberFee} />
                   <MoneyField label="Price at the door" optional help="Leave blank if people cannot pay at the door." value={draft.doorPrice} onChange={text('doorPrice')} error={errors.doorPrice} />
@@ -253,10 +263,15 @@ export function CatalogTextForm({ offering, settings, offerings, enrolled, onClo
             </>
           )}
 
+          <TopicsEditor schedule={canEditDetails ? preview : base.schedule} topics={draft.topics} onChange={t => set('topics', t)} />
+
           <fieldset className="border border-gray-300 rounded-xl p-4">
             <legend className="px-1 text-base font-semibold text-gray-900">Picture and place in the catalog</legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <TextField label="Picture address" optional help="A web address starting with https://." type="url" value={draft.imageUrl} onChange={text('imageUrl')} error={errors.imageUrl} autoComplete="off" />
+              <div className="sm:col-span-2">
+                <PictureField draft={picture} onChange={p => { setPicture(p); set('imageUrl', p.url); }} urlError={errors.imageUrl} busy={setPreparing}
+                  help="Printed in the catalog and on the poster, and shown on the website." />
+              </div>
               <TextField label="Picture credit" optional help="For example “Photo: A. Example”." value={draft.imageCredit} onChange={text('imageCredit')} autoComplete="off" />
               <TextField label="Position in the catalog" optional help="1 comes first. Leave blank to sort by number." inputMode="numeric" value={draft.catalogOrder} onChange={text('catalogOrder')} error={errors.catalogOrder} autoComplete="off" />
               <div className="sm:pt-8">

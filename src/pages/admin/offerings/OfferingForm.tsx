@@ -16,7 +16,7 @@ import { useAuth, usePermission, useStore } from '../../../core/react';
 import { addDays, firstSessionDate, formatShortDate } from '../../../core/schedule';
 import { termsByTime } from '../../../core/termOrder';
 import {
-  CheckboxField, ConfirmDialog, Modal, MoneyField, Notice, SelectField, TextAreaField, TextField, useSave, useToast,
+  CheckboxField, ConfirmDialog, Modal, MoneyField, Notice, PictureField, SelectField, TextAreaField, TextField, saveWithPicture, useSave, useToast,
 } from '../../../ui';
 import { offeringLabel, statusChangeText } from './actions';
 import { CustomFieldInputs, customFieldsFor } from './customFields';
@@ -25,7 +25,9 @@ import {
 } from './formModel';
 import { PresenterPicker } from './PresenterPicker';
 import { RoomClashNotice } from './RoomClashNotice';
+import { pictureFields, pictureOfOffering } from './picture';
 import { ScheduleEditor } from './ScheduleEditor';
+import { TopicsEditor } from './TopicsEditor';
 import type { ScheduleErrors } from './scheduleDraft';
 import { scheduleFromDraft } from './scheduleDraft';
 import { EnrolledWarning } from './StatusDialog';
@@ -105,6 +107,8 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
   const [conflict, setConflict] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [picture, setPicture] = useState(() => pictureOfOffering(mode.kind === 'edit' ? mode.offering : null));
+  const [preparing, setPreparing] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
 
@@ -156,7 +160,7 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
 
   const firstPresenter = data.presenters.find(p => p.id === draft.presenterIds[0]);
   const statusChoices: OfferingStatus[] = base ? [base.status, ...STATUS_NEXT[base.status]] : ['draft', 'published'];
-  const dirty = draftChanged(draft, start);
+  const dirty = draftChanged(draft, start) || !!picture.file || picture.attachmentId !== (base?.imageAttachmentId ?? null);
 
   const doSave = async () => {
     const result = offeringFromDraft(draft, { customDefs, offerings: data.offerings, existing: base });
@@ -170,14 +174,16 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
     const out = await save(async () => {
       try {
         if (base) {
-          const saved = await store.collection('offerings').update(base.id, record, { expectedVersion: base.version });
+          const saved = await saveWithPicture(store, picture, { purpose: 'image', offeringId: base.id }, base.imageAttachmentId,
+            at => store.collection('offerings').update(base.id, { ...record, ...pictureFields(at, base) }, { expectedVersion: base.version }));
           await recordAudit(store, user, {
             action: 'update', collection: 'offerings', recordId: saved.id,
             summary: `Edited offering ${offeringLabel(saved)}${statusChanged ? ` (${statusChangeText(base.status, saved.status)})` : ''}.`,
           });
           return saved;
         }
-        const saved = await store.collection('offerings').insert(record);
+        const saved = await saveWithPicture(store, picture, { purpose: 'image' }, null,
+          at => store.collection('offerings').insert({ ...record, ...pictureFields(at, null) }));
         await recordAudit(store, user, {
           action: 'create', collection: 'offerings', recordId: saved.id, summary: `Added offering ${offeringLabel(saved)}.`,
         });
@@ -230,6 +236,7 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
     }
     const fresh = draftFromOffering(latest, customDefs);
     setBase(latest);
+    setPicture(pictureOfOffering(latest));
     setStart(fresh);
     setDraft(fresh);
     setConflict(false);
@@ -257,8 +264,8 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
         footer={
           <>
             <button type="button" className="btn-secondary" onClick={requestClose} disabled={saving}>Cancel</button>
-            <button type="submit" form={formId} className="btn-primary" disabled={saving}>
-              {saving ? 'Saving…' : base ? 'Save changes' : 'Add offering'}
+            <button type="submit" form={formId} className="btn-primary" disabled={saving || preparing}>
+              {saving ? 'Saving…' : preparing ? 'Preparing the picture…' : base ? 'Save changes' : 'Add offering'}
             </button>
           </>
         }
@@ -358,7 +365,8 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
             <TextField label="Where to go" optional help="For example “Meet at the front gate”." value={draft.locationNote} onChange={text('locationNote')} autoComplete="off" />
           </div>
 
-          <ScheduleEditor draft={draft.schedule} onChange={s => set('schedule', s)} errors={scheduleErrors} />
+          <ScheduleEditor draft={draft.schedule} onChange={s => set('schedule', s)} errors={scheduleErrors} daysOff={settings?.daysOff} />
+          <TopicsEditor schedule={preview} topics={draft.topics} onChange={t => set('topics', t)} />
 
           <RoomClashNotice candidate={candidate} offerings={data.offerings}
             advice="You can still save; change the venue or the time if this is a mistake." />
@@ -371,6 +379,7 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
                 {belowEnrolled && <p className="text-base text-amber-900 mt-1">{enrolled} people are already enrolled, more than this limit. Nobody is removed; new registrations will wait.</p>}
                 {roomTooSmall && <p className="text-base text-amber-900 mt-1">The venue holds {roomTooSmall} people.</p>}
               </div>
+              <TextField label="Fewest people it is held for" optional help="Leave blank if it is held anyway." inputMode="numeric" autoComplete="off" value={draft.minimum} onChange={text('minimum')} error={errors.minimum} />
               <MoneyField label="Fee" help="Enter 0 if it is free." value={draft.fee} onChange={text('fee')} error={errors.fee} />
               <MoneyField label="Member fee" optional help="Leave blank to charge members the same fee." value={draft.memberFee} onChange={text('memberFee')} error={errors.memberFee} />
               <MoneyField label="Price at the door" optional help="Leave blank if people cannot pay at the door." value={draft.doorPrice} onChange={text('doorPrice')} error={errors.doorPrice} />
@@ -404,7 +413,10 @@ export function OfferingForm({ mode, data, onClose, onSaved }: {
           <fieldset className="border border-gray-300 rounded-xl p-4">
             <legend className="px-1 text-base font-semibold text-gray-900">Catalog</legend>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <TextField label="Picture address" optional help="A web address starting with https://." type="url" value={draft.imageUrl} onChange={text('imageUrl')} error={errors.imageUrl} autoComplete="off" />
+              <div className="sm:col-span-2">
+                <PictureField draft={picture} onChange={p => { setPicture(p); set('imageUrl', p.url); }} urlError={errors.imageUrl} busy={setPreparing}
+                  help="Printed in the catalog and on the poster, and shown on the website." />
+              </div>
               <TextField label="Picture credit" optional help="For example “Photo: A. Example”." value={draft.imageCredit} onChange={text('imageCredit')} autoComplete="off" />
               <TextField label="Position in the catalog" optional help="1 comes first. Leave blank to sort by number." inputMode="numeric" value={draft.catalogOrder} onChange={text('catalogOrder')} error={errors.catalogOrder} autoComplete="off" />
               <div className="sm:pt-8">

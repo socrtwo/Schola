@@ -17,6 +17,7 @@ import { CheckInput } from '../shared/registration/fields';
 import { PaperSheet } from '../shared/registration/PaperSheet';
 import { availabilityOf, availabilityText, feeText, WEEKDAY_NAMES, weekdaysOf } from '../shared/registration/text';
 import { Loading, PublicLayout, Unavailable, useBasket, useFallbackOrg, usePublicCatalog } from './publicShared';
+import { CatalogDownloads, PublicPicture } from './PublicFiles';
 
 export default function PublicCatalog() {
   const { state, reload } = usePublicCatalog();
@@ -123,9 +124,12 @@ function Catalog({ info, offerings, onPrintForm }: { info: PublicSchoolInfo; off
               ? 'Choose what you would like to attend with “Add to my registration”, then press “Register”.'
               : 'Online registration is closed for now. You can still register with the mail-in form.'}
           </p>
-          <button type="button" className="mt-3 btn-xl-secondary" onClick={onPrintForm}>
-            <Printer className="w-5 h-5" aria-hidden="true" />{online ? 'Prefer paper? Print a mail-in form' : 'Print a mail-in form'}
-          </button>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <button type="button" className="btn-xl-secondary" onClick={onPrintForm}>
+              <Printer className="w-5 h-5" aria-hidden="true" />{online ? 'Prefer paper? Print a mail-in form' : 'Print a mail-in form'}
+            </button>
+            <CatalogDownloads catalogs={info.catalogs} />
+          </div>
         </div>
 
         <form role="search" aria-label="Find classes and events" onSubmit={e => e.preventDefault()}
@@ -267,9 +271,7 @@ function OfferingCard({ o, info, chosen, online, onToggle, onDetails, kindLabel 
   return (
     <article aria-labelledby={headingId}
       className={`h-full bg-white rounded-2xl border-2 ${chosen ? 'border-blue-700' : 'border-gray-200'} overflow-hidden flex flex-col`}>
-      {o.imageUrl && (
-        <img src={o.imageUrl} alt="" loading="lazy" className="w-full h-44 object-cover bg-gray-100" />
-      )}
+      <PublicPicture url={o.imageUrl} fileKey={o.imageKey} alt="" className="w-full h-44 object-cover bg-gray-100" />
       <div className="p-5 flex-1 flex flex-col gap-3">
         <p className="text-base text-gray-700">
           <span className="font-bold text-gray-900">No. {o.number}</span> · {kindLabel}{o.category ? ` · ${o.category}` : ''}
@@ -282,8 +284,8 @@ function OfferingCard({ o, info, chosen, online, onToggle, onDetails, kindLabel 
         {o.presenterBios.length > 0 && (
           <div className="flex items-center gap-3">
             <div className="flex -space-x-2 shrink-0">
-              {o.presenterBios.map(p => p.photoUrl
-                ? <img key={p.name} src={p.photoUrl} alt={p.name} className="w-11 h-11 rounded-full object-cover border-2 border-white bg-gray-100" />
+              {o.presenterBios.map(p => p.photoUrl || p.photoKey
+                ? <PublicPicture key={p.name} url={p.photoUrl} fileKey={p.photoKey} alt={p.name} className="w-11 h-11 rounded-full object-cover border-2 border-white bg-gray-100" />
                 : <span key={p.name} className="w-11 h-11 rounded-full bg-gray-200 border-2 border-white flex items-center justify-center" aria-hidden="true"><User className="w-5 h-5 text-gray-600" /></span>)}
             </div>
             <p className="text-lg">With {o.presenterNames.join(' and ')}</p>
@@ -329,7 +331,7 @@ function OfferingDetails({ o, info, chosen, online, kindLabel, onToggle, onClose
       }
     >
       <div className="space-y-4 text-lg text-gray-900">
-        {o.imageUrl && <img src={o.imageUrl} alt="" className="w-full max-h-72 object-cover rounded-xl bg-gray-100" />}
+        <PublicPicture url={o.imageUrl} fileKey={o.imageKey} alt="" className="w-full max-h-72 object-cover rounded-xl bg-gray-100" />
         <p className="text-base text-gray-700"><span className="font-bold text-gray-900">No. {o.number}</span> · {kindLabel}{o.category ? ` · ${o.category}` : ''}{o.termName ? ` · ${o.termName}` : ''}</p>
         {o.subtitle && <p className="text-xl">{o.subtitle}</p>}
         <Paragraphs text={o.description || o.catalogBlurb || ''} />
@@ -343,6 +345,19 @@ function OfferingDetails({ o, info, chosen, online, kindLabel, onToggle, onClose
             </details>
           )}
         </section>
+        {!!o.topics?.length && (
+          <section>
+            <h3 className="text-xl font-bold">What each meeting is about</h3>
+            <ol className="mt-1 space-y-2">
+              {o.topics.map(t => (
+                <li key={t.date}>
+                  <span className="font-semibold">{formatShortDate(t.date)}:</span> {t.title}{t.speaker ? `${t.title ? ', with ' : 'With '}${t.speaker}` : ''}
+                  {t.text && <span className="block text-gray-800">{t.text}</span>}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
         {(o.venueName || o.venueAddress) && (
           <section>
             <h3 className="text-xl font-bold">Where</h3>
@@ -361,7 +376,7 @@ function OfferingDetails({ o, info, chosen, online, kindLabel, onToggle, onClose
             <ul className="space-y-4 mt-2">
               {o.presenterBios.map(p => (
                 <li key={p.name} className="flex gap-4 items-start">
-                  {p.photoUrl && <img src={p.photoUrl} alt={p.name} className="w-20 h-20 rounded-xl object-cover shrink-0 bg-gray-100" />}
+                  <PublicPicture url={p.photoUrl} fileKey={p.photoKey} alt={p.name} className="w-20 h-20 rounded-xl object-cover shrink-0 bg-gray-100" />
                   <div>
                     <p className="font-bold">{p.name}</p>
                     {p.bio && <Paragraphs text={p.bio} />}

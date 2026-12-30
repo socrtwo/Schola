@@ -21,7 +21,9 @@ import {
 } from '../../core/settingsRules';
 import { TERM_SYSTEMS, termSystemLabel } from '../../core/termTemplates';
 import { termsByTime } from '../../core/termOrder';
-import { ConfirmDialog, Notice, PageHeader, SelectField, TabPanel, Tabs, useToast, type TabDef } from '../../ui';
+import {
+  ConfirmDialog, Notice, PageHeader, pictureDraft, PictureField, saveWithPicture, SelectField, TabPanel, Tabs, useToast, type TabDef,
+} from '../../ui';
 import { clearWizardProgress } from '../setup/wizardDraft';
 import { CustomFieldsEditor } from './settings/CustomFieldsEditor';
 import { DirectoryFields } from './settings/DirectoryFields';
@@ -143,13 +145,17 @@ function SettingsEditor({ latest }: { latest: SettingsRecord }) {
   const [confirmRerun, setConfirmRerun] = useState(false);
 
   const changes = useMemo(() => changedSections(draft, base), [draft, base]);
-  const dirty = changes.length > 0;
+  const [logo, setLogo] = useState(() => pictureDraft({ attachmentId: latest.org.logoAttachmentId ?? undefined }));
+  const [preparing, setPreparing] = useState(false);
+  const newLogo = !!logo.file || logo.attachmentId !== (base.org.logoAttachmentId ?? null);
+  const dirty = changes.length > 0 || newLogo;
 
   // Someone else saved and this form has nothing unsaved: show their version.
   useEffect(() => {
     if (latest.version !== base.version && !dirty && !busy) {
       setBase(latest);
       setDraft(latest);
+      setLogo(pictureDraft({ attachmentId: latest.org.logoAttachmentId ?? undefined }));
       setFormKey(k => k + 1);
     }
   }, [latest, base.version, dirty, busy]);
@@ -161,6 +167,7 @@ function SettingsEditor({ latest }: { latest: SettingsRecord }) {
     if (fresh) {
       setBase(fresh);
       setDraft(fresh);
+      setLogo(pictureDraft({ attachmentId: fresh.org.logoAttachmentId ?? undefined }));
       setFormKey(k => k + 1);
     }
     setConflict(false);
@@ -177,7 +184,10 @@ function SettingsEditor({ latest }: { latest: SettingsRecord }) {
     for (const s of changes) (patch as Record<string, unknown>)[s.key] = draft[s.key];
     setBusy(true);
     const r = await saveWith(
-      () => store.collection('settings').update(SETTINGS_ID, patch, { expectedVersion: base.version }),
+      () => (newLogo
+        ? saveWithPicture(store, logo, { purpose: 'logo' }, base.org.logoAttachmentId, at => store.collection('settings')
+          .update(SETTINGS_ID, { ...patch, org: { ...draft.org, logoAttachmentId: at.attachmentId } }, { expectedVersion: base.version }))
+        : store.collection('settings').update(SETTINGS_ID, patch, { expectedVersion: base.version })),
       'Settings saved.',
     );
     setBusy(false);
@@ -185,9 +195,10 @@ function SettingsEditor({ latest }: { latest: SettingsRecord }) {
     if (r.ok && r.value) {
       setBase(r.value);
       setDraft(r.value);
+      setLogo(pictureDraft({ attachmentId: r.value.org.logoAttachmentId ?? undefined }));
       await recordAudit(store, user, {
         action: 'settings', collection: 'settings', recordId: SETTINGS_ID,
-        summary: `Changed settings: ${changes.map(s => s.label).join(', ')}`,
+        summary: `Changed settings: ${[...changes.map(s => s.label as string), ...(newLogo ? ['logo'] : [])].join(', ')}`,
       });
     }
   };
@@ -244,6 +255,8 @@ function SettingsEditor({ latest }: { latest: SettingsRecord }) {
         {panel('profile', (
           <>
             <OrgProfileFields value={draft.org} onChange={org => set('org', org)} errors={sub(errors, 'org')} />
+            <PictureField label="Logo" draft={logo} onChange={setLogo} busy={setPreparing} filesOnly
+              help="Printed in the catalog and on posters, and shown on the public website." />
             <TimeAndWeekFields
               timezone={draft.timezone}
               weekStartsOn={draft.weekStartsOn}
@@ -319,11 +332,11 @@ function SettingsEditor({ latest }: { latest: SettingsRecord }) {
 
       {(!listTab || dirty) && (
         <div className="sticky bottom-0 bg-gray-50/95 border-t border-gray-300 py-3 flex flex-wrap items-center gap-3 print:hidden">
-          <button type="button" className="btn-primary" onClick={saveAll} disabled={busy}>
+          <button type="button" className="btn-primary" onClick={saveAll} disabled={busy || preparing}>
             <Save className="w-5 h-5" aria-hidden="true" /> {busy ? 'Saving…' : 'Save settings'}
           </button>
           <p className="text-base text-gray-800" aria-live="polite">
-            {dirty ? `Not saved yet: ${changes.map(s => s.label).join(', ')}.` : 'All changes are saved.'}
+            {dirty ? `Not saved yet: ${[...changes.map(s => s.label as string), ...(newLogo ? ['logo'] : [])].join(', ')}.` : 'All changes are saved.'}
           </p>
         </div>
       )}

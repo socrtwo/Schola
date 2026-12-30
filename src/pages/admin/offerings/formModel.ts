@@ -3,11 +3,12 @@
  * to a stored Offering. Pure, so the rules can be tested without a screen.
  */
 import type {
-  CustomFieldDef, ID, NewRecord, Offering, OfferingStatus, RecordPatch, Schedule,
+  CustomFieldDef, ID, MeetingTopic, NewRecord, Offering, OfferingStatus, RecordPatch, Schedule,
 } from '../../../core/model';
 import type { CatalogDetailField, CatalogOfferingField } from '../../../core/roles';
 import { centsToDecimal, formatCents, parseMoney } from '../../../core/money';
 import { numberTaken } from '../../../core/numbering';
+import { sessionDates } from '../../../core/schedule';
 import { isISODate } from '../../../core/text';
 import { customDraft, customFromDraft, type CustomDraft } from './customFields';
 import {
@@ -33,7 +34,9 @@ export interface OfferingDraft {
   venueId: string;
   locationNote: string;
   schedule: ScheduleDraft;
+  topics: MeetingTopic[];
   capacity: string;
+  minimum: string;
   fee: string;
   memberFee: string;
   doorPrice: string;
@@ -49,7 +52,7 @@ export interface OfferingDraft {
 }
 
 export type OfferingField =
-  | 'termId' | 'number' | 'title' | 'kind' | 'capacity' | 'fee' | 'memberFee' | 'doorPrice' | 'presenterFee'
+  | 'termId' | 'number' | 'title' | 'kind' | 'capacity' | 'minimum' | 'fee' | 'memberFee' | 'doorPrice' | 'presenterFee'
   | 'otherCost' | 'closesOn' | 'imageUrl' | 'catalogOrder';
 export type OfferingErrors = Partial<Record<OfferingField, string>>;
 
@@ -71,7 +74,9 @@ export function draftFromOffering(o: Offering, customDefs: readonly CustomFieldD
     venueId: o.venueId ?? '',
     locationNote: o.locationNote ?? '',
     schedule: draftFromSchedule(o.schedule),
+    topics: (o.topics ?? []).map(t => ({ ...t })),
     capacity: o.capacity === null ? '' : String(o.capacity),
+    minimum: o.minimum ? String(o.minimum) : '',
     fee: money(o.feeCents),
     memberFee: money(o.memberFeeCents),
     doorPrice: money(o.doorPriceCents),
@@ -98,7 +103,7 @@ export function newOfferingDraft(opts: {
     termId: opts.termId ?? '', number: opts.number, title: '', subtitle: '', description: '', catalogBlurb: '',
     kind: opts.kind, category: '', status: 'draft', presenterIds: [], hostId: '', venueId: '', locationNote: '',
     schedule: emptyScheduleDraft(opts.recurring ? 'weekly' : 'single'),
-    capacity: '', fee: '', memberFee: '', doorPrice: '', presenterFee: '', otherCost: '',
+    topics: [], capacity: '', minimum: '', fee: '', memberFee: '', doorPrice: '', presenterFee: '', otherCost: '',
     closesMode: 'follow', closesOn: '', imageUrl: '', imageCredit: '', catalogOrder: '', featured: false,
     custom: customDraft(opts.customDefs, {}),
   };
@@ -133,13 +138,23 @@ function moneyBox(text: string, opts: { required?: string; label: string }, erro
   return cents;
 }
 
+/** The topics worth keeping: of meetings that take place, with something written down. */
+export function topicsFrom(topics: readonly MeetingTopic[], schedule: Schedule): MeetingTopic[] {
+  const dates = new Set(sessionDates(schedule));
+  return topics.flatMap(t => {
+    const [title, text, speaker] = [t.title.trim(), t.text?.trim(), t.speaker?.trim()];
+    return dates.has(t.date) && (title || text || speaker) ? [{ date: t.date, title, ...(text ? { text } : {}), ...(speaker ? { speaker } : {}) }] : [];
+  }).sort((a, b) => a.date.localeCompare(b.date));
+}
+
 /** The boxes for the number, meeting dates, class size and prices (CATALOG_DETAIL_FIELDS). */
-export type DetailsDraft = Pick<OfferingDraft, 'number' | 'schedule' | 'capacity' | 'fee' | 'memberFee' | 'doorPrice'>;
+export type DetailsDraft = Pick<OfferingDraft, 'number' | 'schedule' | 'capacity' | 'minimum' | 'fee' | 'memberFee' | 'doorPrice'>;
 
 interface DetailsResult {
   number: string;
   schedule: Schedule | null;
   capacity: number | null;
+  minimum: number | null;
   /** undefined = there is a problem with the box (see errors); the same for the two below. */
   fee: number | null | undefined;
   memberFee: number | null | undefined;
@@ -163,18 +178,25 @@ function detailsFromDraft(d: DetailsDraft, ctx: { termId: ID | null; offerings: 
     if (n === null || n < 1) errors.capacity = 'Enter the most people who can enroll, a whole number such as 20, or leave it blank for no limit.';
     else capacity = n;
   }
+  let minimum: number | null = null;
+  if (d.minimum.trim()) {
+    const n = parseWhole(d.minimum);
+    if (n === null || n < 1) errors.minimum = 'Enter the fewest people it is held for, a whole number such as 5, or leave it blank.';
+    else if (capacity !== null && n > capacity) errors.minimum = `That is more than the ${capacity} who can enroll.`;
+    else minimum = n;
+  }
 
   const fee = moneyBox(d.fee, { required: 'Enter the fee. Enter 0 if it is free.', label: 'fee' }, errors, 'fee');
   const memberFee = moneyBox(d.memberFee, { label: 'member fee' }, errors, 'memberFee');
   const doorPrice = moneyBox(d.doorPrice, { label: 'door price' }, errors, 'doorPrice');
   const { schedule, errors: scheduleErrors } = scheduleFromDraft(d.schedule);
-  return { number, schedule, capacity, fee, memberFee, doorPrice, errors, scheduleErrors };
+  return { number, schedule, capacity, minimum, fee, memberFee, doorPrice, errors, scheduleErrors };
 }
 
 /** The record to save, or the problems to show beside each box. */
 export function offeringFromDraft(d: OfferingDraft, ctx: DraftContext): DraftResult {
   const termId = d.termId || null;
-  const { number, schedule, capacity, fee, memberFee, doorPrice, errors, scheduleErrors } = detailsFromDraft(
+  const { number, schedule, capacity, minimum, fee, memberFee, doorPrice, errors, scheduleErrors } = detailsFromDraft(
     d, { termId, offerings: ctx.offerings, existingId: ctx.existing?.id },
   );
   const title = d.title.trim();
@@ -237,6 +259,10 @@ export function offeringFromDraft(d: OfferingDraft, ctx: DraftContext): DraftRes
     featured: d.featured,
     custom,
   };
+  // Written only when there is something to write, or something to take away.
+  const topics = topicsFrom(d.topics, schedule!);
+  if (topics.length || ctx.existing?.topics?.length) record.topics = topics;
+  if (minimum !== null || ctx.existing?.minimum) record.minimum = minimum;
   if (ctx.existing && ctx.existing.imageAttachmentId !== undefined) record.imageAttachmentId = ctx.existing.imageAttachmentId;
   return { record, errors, scheduleErrors, customErrors };
 }
@@ -247,7 +273,7 @@ export function draftChanged(a: OfferingDraft, b: OfferingDraft): boolean {
 }
 
 /** The catalog boxes of the form: what a catalog editor may change (CATALOG_OFFERING_FIELDS). */
-export type CatalogDraft = Pick<OfferingDraft, 'title' | 'subtitle' | 'description' | 'catalogBlurb' | 'imageUrl' | 'imageCredit' | 'catalogOrder' | 'featured'>;
+export type CatalogDraft = Pick<OfferingDraft, 'title' | 'subtitle' | 'description' | 'catalogBlurb' | 'imageUrl' | 'imageCredit' | 'catalogOrder' | 'featured' | 'topics'>;
 
 export interface CatalogResult {
   /** Only the catalog fields that changed; null when a box has a problem. */
@@ -262,7 +288,7 @@ const blankToUndefined = (v: string | undefined) => (v === undefined || v === ''
  * from the stored offering, and nothing else, so that prices, places, dates,
  * numbering, status, venue and host are never written.
  */
-export function catalogPatchFromDraft(d: CatalogDraft, existing: Offering): CatalogResult {
+export function catalogPatchFromDraft(d: CatalogDraft, existing: Offering, schedule: Schedule = existing.schedule): CatalogResult {
   const errors: OfferingErrors = {};
   const title = d.title.trim();
   if (!title) errors.title = 'Enter a title for the offering.';
@@ -292,6 +318,8 @@ export function catalogPatchFromDraft(d: CatalogDraft, existing: Offering): Cata
   optionalText('imageCredit', d.imageCredit.trim());
   if (catalogOrder !== (existing.catalogOrder ?? undefined)) patch.catalogOrder = catalogOrder;
   if (d.featured !== !!existing.featured) patch.featured = d.featured;
+  const topics = topicsFrom(d.topics, schedule);
+  if (JSON.stringify(topics) !== JSON.stringify(topicsFrom(existing.topics ?? [], schedule))) patch.topics = topics;
   return { patch: patch as RecordPatch<Offering>, errors };
 }
 
@@ -301,6 +329,7 @@ export function detailsDraft(o: Offering): DetailsDraft {
     number: o.number,
     schedule: draftFromSchedule(o.schedule),
     capacity: o.capacity === null ? '' : String(o.capacity),
+    minimum: o.minimum ? String(o.minimum) : '',
     fee: money(o.feeCents),
     memberFee: money(o.memberFeeCents),
     doorPrice: money(o.doorPriceCents),
@@ -326,7 +355,7 @@ export function detailsPatchFromDraft(d: DetailsDraft, existing: Offering, offer
   const r = detailsFromDraft(d, { termId: existing.termId, offerings, existingId: existing.id });
 
   const errors: OfferingErrors = {};
-  for (const key of ['number', 'capacity', 'fee', 'memberFee', 'doorPrice'] as const) {
+  for (const key of ['number', 'capacity', 'minimum', 'fee', 'memberFee', 'doorPrice'] as const) {
     if (touched(key) && r.errors[key]) errors[key] = r.errors[key];
   }
   const scheduleErrors = touched('schedule') ? r.scheduleErrors : {};
@@ -338,6 +367,7 @@ export function detailsPatchFromDraft(d: DetailsDraft, existing: Offering, offer
     patch.schedule = r.schedule;
   }
   if (touched('capacity') && r.capacity !== existing.capacity) patch.capacity = r.capacity;
+  if (touched('minimum') && r.minimum !== (existing.minimum ?? null)) patch.minimum = r.minimum;
   if (touched('fee') && r.fee !== existing.feeCents) patch.feeCents = r.fee;
   if (touched('memberFee') && r.memberFee !== (existing.memberFeeCents ?? null)) patch.memberFeeCents = r.memberFee;
   if (touched('doorPrice') && r.doorPrice !== (existing.doorPriceCents ?? null)) patch.doorPriceCents = r.doorPrice;
@@ -352,6 +382,7 @@ export function detailsChangeText(before: Offering, patch: RecordPatch<Offering>
   if ('number' in patch) out.push(`number from ${before.number || 'none'} to ${patch.number || 'none'}`);
   if ('schedule' in patch) out.push('dates and times');
   if ('capacity' in patch) out.push(`class size from ${places(before.capacity)} to ${places(patch.capacity)}`);
+  if ('minimum' in patch) out.push(`fewest people from ${before.minimum ?? 'none'} to ${patch.minimum ?? 'none'}`);
   if ('feeCents' in patch) out.push(`fee from ${cash(before.feeCents)} to ${cash(patch.feeCents)}`);
   if ('memberFeeCents' in patch) out.push(`member fee from ${cash(before.memberFeeCents)} to ${cash(patch.memberFeeCents)}`);
   if ('doorPriceCents' in patch) out.push(`price at the door from ${cash(before.doorPriceCents)} to ${cash(patch.doorPriceCents)}`);

@@ -10,6 +10,8 @@ import { DomainError } from '../../core/errors';
 import type { Presenter } from '../../core/model';
 import { formatCents } from '../../core/money';
 import { useAuth, usePermission, useQuery, useSettings, useStore } from '../../core/react';
+import { withinPresenters } from '../../core/catalog/limits';
+import { useCatalogLimits } from '../../core/catalog/useLimits';
 import { formatPhone, normalizeName } from '../../core/text';
 import { CheckboxField, ConfirmDialog, EmptyState, Notice, PageHeader, TableBox, useSave } from '../../ui';
 import { PresenterForm } from './presenters/PresenterForm';
@@ -19,6 +21,9 @@ export default function Presenters() {
   const { user } = useAuth();
   const save = useSave();
   const canEdit = usePermission('presenters.edit');
+  // A catalog editor with limits corrects only the presenters of the offerings they look after.
+  const { limits, loading: limitsLoading } = useCatalogLimits('presenters.edit');
+  const whole = !limits && !limitsLoading;
   const settingsQ = useSettings();
   const presentersQ = useQuery('presenters');
   const offeringsQ = useQuery('offerings');
@@ -72,8 +77,9 @@ export default function Presenters() {
       <PageHeader
         title="Presenters"
         description="The people who teach, lecture and lead trips. Their biography and photo appear in the catalog."
-        actions={<button type="button" className="btn-primary" onClick={() => setEditing({ presenter: null })}><Plus className="w-5 h-5" aria-hidden="true" />Add a presenter</button>}
+        actions={whole && <button type="button" className="btn-primary" onClick={() => setEditing({ presenter: null })}><Plus className="w-5 h-5" aria-hidden="true" />Add a presenter</button>}
       />
+      {limits && <Notice title="You may change some of the presenters">Those of the offerings an administrator chose for you. The others are here to read.</Notice>}
       <div className="card flex flex-col sm:flex-row sm:items-end gap-4">
         <div className="flex-1">
           <label htmlFor="presenters-search" className="field-label">Search</label>
@@ -92,8 +98,8 @@ export default function Presenters() {
         <p role="status" className="text-base text-gray-800">Loading presenters…</p>
       ) : shown.length === 0 ? (
         <EmptyState icon={<Mic className="w-10 h-10" />} title={search ? 'No presenter matches your search.' : 'No presenters yet.'}
-          action={!search && <button type="button" className="btn-primary" onClick={() => setEditing({ presenter: null })}>Add a presenter</button>}>
-          {!search && 'Add the people who present your offerings. You can then choose them on each offering.'}
+          action={!search && whole && <button type="button" className="btn-primary" onClick={() => setEditing({ presenter: null })}>Add a presenter</button>}>
+          {!search && whole && 'Add the people who present your offerings. You can then choose them on each offering.'}
         </EmptyState>
       ) : (
         <TableBox className="card p-0">
@@ -124,8 +130,8 @@ export default function Presenters() {
                   <td className="px-4 py-3 tabular-nums">{countBy.get(p.id) ?? 0}</td>
                   <td className="px-2 py-1">
                     <div className="flex flex-wrap gap-1 justify-end">
-                      <button type="button" className="btn-ghost" onClick={() => setEditing({ presenter: p })} aria-label={`Edit ${p.name}`}>Edit</button>
-                      <button type="button" className="btn-ghost text-red-800" onClick={() => setDeleting(p)} aria-label={`Delete ${p.name}`}>Delete</button>
+                      {!limitsLoading && withinPresenters(limits, p.id, offeringsQ.data) && <button type="button" className="btn-ghost" onClick={() => setEditing({ presenter: p })} aria-label={`Edit ${p.name}`}>Edit</button>}
+                      {whole && <button type="button" className="btn-ghost text-red-800" onClick={() => setDeleting(p)} aria-label={`Delete ${p.name}`}>Delete</button>}
                     </div>
                   </td>
                 </tr>

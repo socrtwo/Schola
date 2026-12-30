@@ -1,5 +1,8 @@
 import type { ISODate, Offering, OfferingKind } from '../../../core/model';
+import { isSafeImageUrl } from '../../../core/pictures';
 import { firstSessionDate, sessionsBetween, type WeekRange } from '../../../core/schedule';
+
+export { isSafeImageUrl };
 
 /**
  * A one-off offering gets a poster of its own: its kind is marked as not
@@ -24,13 +27,6 @@ export function postersForWeek(offerings: readonly Offering[], kinds: readonly O
 /** Published one-off offerings in a term (inTerm decides membership), in date order. */
 export function postersForTerm(offerings: readonly Offering[], kinds: readonly OfferingKind[], inTerm: (o: Offering) => boolean): Offering[] {
   return offerings.filter(o => o.status === 'published' && inTerm(o) && isOneOff(o, kinds)).sort(byFirstDate);
-}
-
-/** Picture addresses that are safe to put on a poster: https web addresses and embedded images. */
-export function isSafeImageUrl(url: string | undefined | null): url is string {
-  if (!url) return false;
-  const u = url.trim();
-  return /^https:\/\/[^\s]+$/i.test(u) || /^data:image\/(png|jpe?g|gif|webp);base64,[A-Za-z0-9+/=]+$/i.test(u);
 }
 
 /** The dates an offering meets on, for a poster: "Tuesday, September 8, 2026". */
