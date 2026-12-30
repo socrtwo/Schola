@@ -13,7 +13,7 @@
  * the database.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { registrationWindow } from '../../core/deadlines';
+import { listedForVisitors, registrationWindow } from '../../core/deadlines';
 import { DomainError, ValidationError } from '../../core/errors';
 import type {
   CustomFieldDef, ID, ISODate, MeetingTopic, Offering, OfferingKind, OrgProfile, PolicyPage, RegistrationRules, Schedule,
@@ -106,15 +106,14 @@ export function toPublicOffering(item: ListedOffering, catalog: Pick<ListedCatal
 export function assembleCatalog(catalog: ListedCatalog): PublicOffering[] {
   const max = Number.MAX_SAFE_INTEGER;
   const byTerm = byTermTime(catalog.offerings.flatMap(item => (item.term ? [item.term] : [])));
-  return catalog.offerings
+  return listedForVisitors(catalog.offerings
     .filter(item => item.term?.status !== 'archived' && item.offering.status === 'published')
     .map(item => ({ item, p: toPublicOffering(item, catalog) }))
-    .filter(({ p }) => p.window.status !== 'ended' && p.window.status !== 'not-offered')
     .sort((a, b) => byTerm(a.item.term?.id ?? null, b.item.term?.id ?? null)
       || (a.item.offering.catalogOrder ?? max) - (b.item.offering.catalogOrder ?? max)
       || compareOfferingNumbers(a.item.offering.number, b.item.offering.number)
       || a.item.offering.title.localeCompare(b.item.offering.title))
-    .map(({ p }) => p);
+    .map(({ p }) => p));
 }
 
 interface SchoolInfoRow {

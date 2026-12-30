@@ -10,8 +10,8 @@
  * when allowLateRegistration is on. Registration always ends after the last
  * meeting. Capacity is checked separately (src/core/enrollment rules).
  */
-import type { Cents, ISODate, Offering, Settings, Term } from './model';
-import { addDays, firstSessionDate, formatShortDate, lastSessionDate } from './schedule';
+import type { Cents, ID, ISODate, Offering, Schedule, Settings, Term } from './model';
+import { addDays, firstSessionDate, formatShortDate, lastSessionDate, noMeetings } from './schedule';
 
 export type WindowStatus = 'not-offered' | 'not-yet-open' | 'open' | 'late' | 'closed' | 'ended';
 
@@ -71,4 +71,15 @@ export function registrationWindow(
     ...base, status: 'open', canRegister: true,
     message: closesOn ? `Register by ${formatShortDate(closesOn)}.` : 'Registration is open.',
   };
+}
+
+/**
+ * What the website lists: nothing that is over. A textbook has no last meeting,
+ * so it goes when registration closes, or where late registration is allowed,
+ * when nothing else of its term is listed any more.
+ */
+export function listedForVisitors<T extends { schedule: Schedule; termId: ID | null; window: Pick<RegistrationWindow, 'status'> }>(offerings: readonly T[]): T[] {
+  const current = offerings.filter(o => o.window.status !== 'ended' && o.window.status !== 'not-offered');
+  const terms = new Set(current.filter(o => !noMeetings(o.schedule)).map(o => o.termId));
+  return current.filter(o => !noMeetings(o.schedule) || (o.window.status === 'late' ? terms.has(o.termId) : o.window.status !== 'closed'));
 }
