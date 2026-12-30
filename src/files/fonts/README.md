@@ -1,13 +1,26 @@
-# Inter, for PDF files
+# Typefaces for PDF files, the catalog and its cover
 
-The PDF format needs the typeface as TrueType files inside each document, so
-that names with accents print correctly on every computer. These are the
-regular and bold weights of [Inter](https://github.com/rsms/inter) 4.001, taken
-from the npm package `@expo-google-fonts/inter` 0.4.3 and cut down to Latin
-(with Vietnamese), Greek and Cyrillic letters, punctuation and a few signs. The
-license is in `OFL.txt` (SIL Open Font License 1.1).
+The PDF format needs a typeface as TrueType files inside each document, so
+that names with accents print correctly on every computer. The catalog, its
+cover and the posters show the same files on the screen, so that a line ends
+at the same word on the screen and on paper.
 
-Made with fonttools:
+| Files | Typeface | Used for | From the npm package |
+|---|---|---|---|
+| `Inter-*` | [Inter](https://github.com/rsms/inter) 4.001 | reports, labels, posters, catalogs without serifs | `@expo-google-fonts/inter` 0.4.3 |
+| `Tinos-*` | [Tinos](https://github.com/googlefonts/tinos), as wide as Times New Roman | catalogs | `@expo-google-fonts/tinos` 0.4.2 |
+| `Fraunces-*` | [Fraunces](https://github.com/undercasetype/Fraunces) | covers | `@expo-google-fonts/fraunces` 0.4.3 |
+| `Oswald-*` | [Oswald](https://github.com/googlefonts/OswaldFont) (Bold is its 600 weight) | covers | `@expo-google-fonts/oswald` 0.4.2 |
+| `Caveat-*` | [Caveat](https://github.com/googlefonts/caveat) | covers | `@expo-google-fonts/caveat` 0.4.2 |
+
+All are under the SIL Open Font License 1.1 (`OFL.txt`), without a reserved
+font name, so they may be cut down. Inter and Tinos keep Latin (with
+Vietnamese), Greek and Cyrillic letters, punctuation and a few signs; the
+others keep Latin letters and punctuation. Before adding a typeface, look for
+the words "Reserved Font Name" in its license: with them, a cut-down copy
+would need another name.
+
+Made with fonttools (Inter and Tinos):
 
 ```
 pyftsubset Inter_400Regular.ttf --output-file=Inter-Regular.ttf \
@@ -16,4 +29,5 @@ pyftsubset Inter_400Regular.ttf --output-file=Inter-Regular.ttf \
   --drop-tables+=GDEF,GPOS,GSUB,STAT,gasp
 ```
 
-and the same for `Inter_700Bold.ttf`.
+and the others with
+`--unicodes="U+0020-007E,U+00A0-017F,U+0218-021B,U+2010-2015,U+2018-201E,U+2022,U+2026,U+2032-2033,U+2039-203A,U+20AC,U+2122,U+2212"`.
