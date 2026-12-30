@@ -20,8 +20,8 @@ access**.
 | Treasurer, Assistant Treasurer | Treasurer | *Payments*, *Deposit batches*, *Expenses* (with the date of the invoice), *Treasurer's report*: funds, budget, moves between funds; file the report for the council |
 | Registrar | Registrar | *Registrations*, *Enter paper form*, *People* (with *Address labels*), *Payments*, *Rosters & attendance* (with *Name tags*), *Reports* (with *Things to check*) |
 | Assistant Registrar | Assistant registrar | *Enter paper form* and the payment that came with it |
-| Catalog editors | Catalog editor, and *Catalog prices and dates* where allowed | Titles, texts and pictures of the offerings |
-| Cover designer | Catalog cover editor | The catalog cover (screen still to come) |
+| Catalog editors | Catalog editor, and *Catalog prices and dates* where allowed | *Catalog*: its sections, order, pages, things to check, PDF and finished copy; titles, texts and pictures of the offerings and presenters. An administrator can limit each editor to certain sections and kinds of offerings |
+| Cover designer | Catalog cover editor | *Catalog cover*: the front and the back, by hand or with the cover wizard |
 | Publicity committee, photographer | Publicity | *Posters* (ask for approval), *Mealtime announcements*, *Weekly email* |
 | Information manager, information committee | Information manager | *Website* (pages, officers, recordings, pictures), *Users & roles* (not administrators), *Settings*, *Terms & numbering*, *Room setups*, *Rosters & attendance*, *Mealtime announcements*, *Posters*, *Reports* without money |
 | Whoever keeps backups and the storage | Administrator | Everything, including *Data & storage* |
@@ -63,6 +63,7 @@ sign-in is a lock on the screens only, and Schola says so.
 - Paying by card or PayPal on the website; the page shown after registering says
   how to pay.
 - Applying for an award on the website; the committee enters applications.
-- Uploading pictures and recordings. The website shows recordings and pictures
-  kept elsewhere, by their web address.
-- The catalog cover editor and the catalog builder.
+- Uploading recordings. The website shows those kept elsewhere, by their web
+  address.
+- Emailing a poster or the catalog to the printer. Save the PDF and attach it
+  to an email.

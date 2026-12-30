@@ -46,11 +46,11 @@ export function CatalogLimitsField({ value, onChange }: { value: CatalogLimits |
         <div className="grid gap-4 sm:grid-cols-2">
           <fieldset>
             <legend className="field-label">The texts and pictures of these offerings, and of their presenters</legend>
-            {kinds.map(k => <CheckboxField key={k.key} label={k.label} checked={value.kinds.includes(k.key)} onChange={e => toggle('kinds', k.key, e.target.checked)} />)}
+            <div className="space-y-5 py-2">{kinds.map(k => <CheckboxField key={k.key} label={k.label} checked={value.kinds.includes(k.key)} onChange={e => toggle('kinds', k.key, e.target.checked)} />)}</div>
           </fieldset>
           <fieldset>
             <legend className="field-label">These sections of the catalog</legend>
-            {sections.map(s => <CheckboxField key={s.key} label={s.name} checked={value.sections.includes(s.key)} onChange={e => toggle('sections', s.key, e.target.checked)} />)}
+            <div className="space-y-5 py-2">{sections.map(s => <CheckboxField key={s.key} label={s.name} checked={value.sections.includes(s.key)} onChange={e => toggle('sections', s.key, e.target.checked)} />)}</div>
           </fieldset>
         </div>
       )}
