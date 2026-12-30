@@ -31,7 +31,8 @@ describe('the program', () => {
   });
   it('finds what is missing, numbers given twice and more places than chairs, but not in what is over', () => {
     const none = { schedule: { kind: 'tba' }, venueId: null, presenterIds: [], description: ' ' };
-    const out = found({ offerings: [off('1', none), off('2', { capacity: 30, schedule: single('2026-11-02') }), off('9', { number: ' 2', schedule: single('2026-11-03') }), off('4', { schedule: single('2026-09-01'), venueId: null, number: '2' })] });
+    const book = { ...none, schedule: { kind: 'tba', never: true }, description: 'The textbook for number 1.' };
+    const out = found({ offerings: [off('1', none), off('5', book), off('2', { capacity: 30, schedule: single('2026-11-02') }), off('9', { number: ' 2', schedule: single('2026-11-03') }), off('4', { schedule: single('2026-09-01'), venueId: null, number: '2' })] });
     expect(out).toEqual({
       missing: ['1 · Class 1 | Without the dates, the place, the presenter and the description'],
       numbers: ['Number 2 | Class 2, Class 9'],

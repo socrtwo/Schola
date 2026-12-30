@@ -11,7 +11,7 @@ import type {
 import { personName, personSortKey } from '../people';
 import { ROLE_INFO, type Permission } from '../roles';
 import { LAYOUT_LABELS, SETUP_STATUS_LABELS } from '../rooms';
-import { describeSchedule, firstSessionDate, lastSessionDate, sessionDates, toDayNumber, weekdayOf } from '../schedule';
+import { describeSchedule, firstSessionDate, lastSessionDate, noMeetings, sessionDates, toDayNumber, weekdayOf } from '../schedule';
 import { formatDate, formatPhone } from '../text';
 import { localDay, type ReportContext } from './context';
 import { entity, words, type Choice, type FieldDef, type FieldMap } from './field';
@@ -215,7 +215,7 @@ export const OFFERING = entity<Offering>({
   presenters: { label: 'Presenters', type: 'text', needs: ['presenters'], get: (o, cx) => list(o.presenterIds.map(id => cx.find('presenters', id)?.name)) },
   presenterBios: { label: 'Presenters’ biographies', type: 'longtext', needs: GRID, get: (o, cx) => cx.grid(o.id)?.presenterBios || null },
   schedule: { label: 'When it meets', type: 'text', get: o => describeSchedule(o.schedule) },
-  scheduleKind: { label: 'How often it meets', type: 'choice', choices: words(SCHEDULE_WORDS), get: o => o.schedule.kind },
+  scheduleKind: { label: 'How often it meets', type: 'choice', choices: words(SCHEDULE_WORDS), get: o => (noMeetings(o.schedule) ? 'none' : o.schedule.kind) },
   firstMeeting: { label: 'First meeting', type: 'date', get: o => firstSessionDate(o.schedule) },
   lastMeeting: { label: 'Last meeting', type: 'date', get: o => lastSessionDate(o.schedule) },
   meetings: { label: 'Meetings planned', type: 'count', adds: true, get: o => sessionDates(o.schedule).length },

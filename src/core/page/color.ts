@@ -5,7 +5,8 @@ export const isColor = (c: unknown): c is string => typeof c === 'string' && /^#
 export const toRgb = (hex: string): Rgb => (isColor(hex) ? [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)) as Rgb : [0, 0, 0]);
 export const toHex = (rgb: readonly number[]): string => `#${rgb.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('')}`;
 
-function light(hex: string): number {
+/** Brightness as the eye sees it, 0–1. */
+export function light(hex: string): number {
   const [r, g, b] = toRgb(hex).map(v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }

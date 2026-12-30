@@ -8,7 +8,7 @@
 import type { ID, OfferingKind } from '../../../core/model';
 import { formatCents } from '../../../core/money';
 import type { PublicDirectory } from '../../../core/publicRegistration';
-import { canTick, passBlockedBy, passFee, passRows, type ListRow, type RegistrationList } from '../../../core/directory';
+import { canTick, passBlockedBy, passFee, passRows, passTitle, type ListRow, type RegistrationList } from '../../../core/directory';
 import { priceFor } from '../../../core/registration';
 import { describeSchedule, firstSessionDate, formatShortDate, formatTime, sessionDates } from '../../../core/schedule';
 import { PolicyText } from '../../shared/registration/PolicyText';
@@ -42,7 +42,7 @@ const HEAD = [
 
 function when(r: ListRow): string {
   const s = r.offering.schedule;
-  if (s.kind === 'tba') return 'To be announced';
+  if (s.kind === 'tba') return s.never ? 'No meetings' : 'To be announced';
   const days = sessionDates(s);
   if (days.length > 1) return `${days.length} days`;
   const day = firstSessionDate(s);
@@ -130,7 +130,7 @@ export function CourseList({ list, kinds, directory, isMember, ticked, onTicked,
               <td className={`${cell} narrow:hidden`}>{p.number}</td>
               <td className={`${cell} narrow:hidden`}>{count(rowsOf.length)}</td>
               <td className={`${cell} break-words`}>
-                <label htmlFor={id} className={note ? '' : 'cursor-pointer'}><span className="wide:hidden">{p.number} · </span>{p.title}</label>
+                <label htmlFor={id} className={note ? '' : 'cursor-pointer'}><span className="wide:hidden">{p.number} · </span>{passTitle(p, all.filter(r => p.kinds.includes(r.offering.kind)).length)}</label>
                 <span className="block wide:hidden text-base">{count(rowsOf.length)} · {priceText(passFee(p, all, isMember))}</span>
                 {note && <span className="block wide:hidden text-base">{note}</span>}
               </td>

@@ -4,6 +4,7 @@
  * Only what the school has set is printed; nothing is invented.
  */
 import type { ReactNode } from 'react';
+import { passTitle } from '../../../core/directory';
 import type { Cents, CustomFieldDef, OfferingKind, OrgProfile, PolicyPage, RegistrationRules } from '../../../core/model';
 import { formatCents } from '../../../core/money';
 import type { PublicDirectory } from '../../../core/publicRegistration';
@@ -217,7 +218,7 @@ function Sheet({ org, termName, rows, formFields, rules, membership, policies, k
               <tbody>
                 {passes.map(p => {
                   const mine = rows.filter(r => p.kinds.includes(r.kind));
-                  return line({ id: p.id, number: p.number, title: p.title, when: '', feeCents: sum(mine, r => r.feeCents), memberFeeCents: sum(mine, r => r.memberFeeCents ?? r.feeCents) }, true);
+                  return line({ id: p.id, number: p.number, title: passTitle(p, mine.length), when: '', feeCents: sum(mine, r => r.feeCents), memberFeeCents: sum(mine, r => r.memberFeeCents ?? r.feeCents) }, true);
                 })}
                 {classes.length > 0 && events.length > 0 && heading('Events')}
                 {events.map(r => line(r))}

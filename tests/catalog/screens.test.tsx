@@ -138,6 +138,20 @@ describe('Catalog cover', () => {
     expect(screen.getByRole('button', { name: 'Text: Come and learn' })).toBeInTheDocument();
   });
 
+  it('gives the whole cover new colors in one step', async () => {
+    const { store } = await renderPage(<Cover />, { roles: ['cover-editor'], seed, settings });
+    await userEvent.click(await screen.findByRole('button', { name: 'Begin with the plain cover' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save the cover' }));
+    await screen.findByText('The cover is saved.');
+    const before = (await theCatalog(store)).cover!;
+    await userEvent.click(within(screen.getByRole('region', { name: 'New colors for the whole cover' })).getByRole('button', { name: 'Forest' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save the cover' }));
+    await waitFor(async () => expect((await theCatalog(store)).cover).not.toEqual(before));
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save the cover' }));
+    await waitFor(async () => expect((await theCatalog(store)).cover).toEqual(before));
+  });
+
   it('says so, and keeps both apart, when somebody else changed the cover meanwhile', async () => {
     const { store } = await renderPage(<Cover />, { roles: ['cover-editor'], seed, settings });
     await userEvent.click(await screen.findByRole('button', { name: 'Begin with the plain cover' }));

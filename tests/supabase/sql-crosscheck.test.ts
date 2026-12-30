@@ -25,6 +25,7 @@ function sqlMap<I, O>(inputs: I[], expr: (input: I) => string): O[] {
 
 const schedules: Schedule[] = [
   { kind: 'tba' } as Schedule,
+  { kind: 'tba', never: true } as Schedule,
   { kind: 'single', date: '2026-03-04', start: '10:00', end: '12:00' } as Schedule,
   { kind: 'dates', dates: ['2026-05-02', '2026-04-01', '2026-05-02', '2026-01-31'] } as Schedule,
   { kind: 'weekly', firstDate: '2026-01-05', everyNWeeks: 1, count: 6, until: null, skipDates: ['2026-01-19'], start: '18:30', end: null } as Schedule,

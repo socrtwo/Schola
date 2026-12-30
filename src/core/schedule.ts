@@ -164,11 +164,14 @@ function timeText(s: { start: string | null; end: string | null }): string {
 
 const ORDINAL_WORDS: Record<number, string> = { 1: 'first', 2: 'second', 3: 'third', 4: 'fourth', [-1]: 'last' };
 
+/** A book or another item: people register and pay for it, but there is nothing to come to. */
+export const noMeetings = (s: Schedule): boolean => s.kind === 'tba' && !!s.never;
+
 /** Plain-language description, e.g. "Tuesdays, 10:00 AM–12:00 PM, 6 meetings from Sep 8, 2026". */
 export function describeSchedule(s: Schedule): string {
   switch (s.kind) {
     case 'tba':
-      return 'Dates to be announced';
+      return s.never ? 'No meetings' : 'Dates to be announced';
     case 'single':
       return `${WEEKDAYS[weekdayOf(s.date)]}, ${formatShortDate(s.date)}${timeText(s)}`;
     case 'dates': {

@@ -2,7 +2,7 @@
  * Makes the pages of a catalog from its sections and the records of the term.
  * The result is the same on the screen and in the PDF.
  */
-import { directoryRules } from '../directory';
+import { directoryRules, passTitle } from '../directory';
 import type { Catalog, Host, ID, Offering, Presenter, Settings, Term, Venue } from '../model';
 import { formatPrice } from '../money';
 import { mailingAddress, payableTo } from '../org';
@@ -12,11 +12,11 @@ import { breakLines, plainSpaces, withoutMarks } from '../page/text';
 import { LETTER, pictureKey, type Mark, type Measure, type Page, type PictureRef, type PictureSizes, type TextStyle } from '../page/types';
 import { shorten, standsAt, Writer } from '../page/write';
 import { firstSessionDate, sessionDates, sessionsBetween } from '../schedule';
-import { offeringsOf, sortOfferings } from './sections';
+import { offeringsOf, sortOfferings, togetherAsPrinted } from './sections';
 import type {
   CatalogLook, CatalogSection, DirectionsSection, FormSection, OfferingParts, OfferingsSection, OfficersSection, PrintedOffering, TextSection, TitleSection,
 } from './types';
-import { datesInShort, MONTHS, printedDay, printedPlace, printedTimes, printedWhen, shortDay } from './when';
+import { datesInShort, MONTHS, printedDay, printedEvenings, printedPlace, printedTimes, printedWhen, shortDay } from './when';
 
 /** The records of the term the pages are made from. */
 export interface CatalogRecords {
@@ -310,12 +310,12 @@ class Printer {
     if (!list.length) return [];
     const head = s.heading.trim() ? [this.heading(s.heading)] : [];
     if (s.intro.trim()) head.push(this.writer().body(s.intro, this.text, { align: this.align }).block({ flows: true }));
-    const [first, ...rest] = list.map(o => this.offering(o, s.show, s.split));
+    const [first, ...rest] = togetherAsPrinted(list).map(same => this.offering(same, s.show, s.split));
     return [...head, { ...first, before: head.length > 1 ? 14 * this.k : 0 }, ...rest];
   }
 
   private offerings(s: OfferingsSection, blocks: Block[]) {
-    const list = this.listOf(s);
+    const list = togetherAsPrinted(this.listOf(s));
     const head = blocks.length - list.length;
     let items = blocks.slice(head);
     if (s.perPage > 0) {
@@ -330,21 +330,24 @@ class Printer {
     // Added together, so that a heading stays with the first offering.
     const all = [...blocks.slice(0, head), ...items];
     const starts = this.pages.add(all);
-    list.forEach((o, i) => this.begins.set(o.id, starts[head + i]));
+    list.forEach((same, i) => same.forEach(o => this.begins.set(o.id, starts[head + i])));
   }
 
-  private offering(o: Offering, show: OfferingParts, split: boolean): Block {
+  /** `same`: one offering, or the same event on several evenings. */
+  private offering(same: readonly Offering[], show: OfferingParts, split: boolean): Block {
+    const o = same[0];
     const { presenters, hosts, venues, settings } = this.r;
     const title = this.style(14, { bold: true, color: this.look.color });
     const top = this.writer();
-    const number = o.number.trim();
+    const number = same.map(x => x.number.trim()).join('/');
     const indent = number ? this.tools.measure(`${number}  `, title) : 0;
     if (number) top.add([{ kind: 'text', x: 0, y: standsAt(title.size, 1.18), text: number, ...title }]);
     top.text(o.title.trim() || 'Untitled', title, { indent, leading: 1.18 });
     if (o.subtitle?.trim()) top.text(o.subtitle.trim(), this.style(11.5, { italic: true }), { indent });
-    const when = printedWhen(o.schedule);
+    const when = printedEvenings(same) ?? printedWhen(o.schedule);
     const place = printedPlace(o, venues);
-    top.text([when.line, place].filter(Boolean).join(', '), this.style(11, { bold: true }), { before: 2 * this.k });
+    const where = [when.line, place].filter(Boolean).join(', ');
+    if (where) top.text(where, this.style(11, { bold: true }), { before: 2 * this.k });
     if (when.dates) top.text(when.dates, this.text);
     const people = o.presenterIds.map(id => presenters.get(id)).filter((p): p is Presenter => !!p);
     if (people.length) top.text(people.map(p => p.name).join(', '), this.style(11.5, { bold: true, italic: true }), { before: 2 * this.k });
@@ -371,7 +374,7 @@ class Printer {
     const facts: string[] = [];
     const host = o.hostId ? hosts.get(o.hostId)?.name : '';
     if (show.host && host) facts.push(`**Host:** ${host}`);
-    const numbers = [show.size && sizeText(o), show.fee && feeText(o, settings)].filter(Boolean).join(' · ');
+    const numbers = [show.size && sizeText(o), show.fee && `${feeText(o, settings)}${same.length > 1 ? ` (${same.length === 2 ? 'each of the two dates' : 'each date'})` : ''}`].filter(Boolean).join(' · ');
     if (numbers) facts.push(numbers);
     facts.forEach((f, i) => w.text(f, this.style(10.5), { before: (i ? 1 : 6) * this.k }));
     return stack([top.block({ withNext: true, breaks: [] }), w.block({ before: 3 * this.k })], { before: 20 * this.k, flows: split });
@@ -514,7 +517,7 @@ class Printer {
     const row = (o: Offering): Row => ({ number: o.number.trim(), date: datesInShort(o.schedule), title: withoutMarks(plainSpaces(o.title)), fee: price(o.feeCents), bold: !!kind(o)?.highlight });
     const passes: Row[] = (rules.enabled ? rules.passes : []).flatMap(p => {
       const mine = list.filter(o => p.kinds.includes(o.kind));
-      return mine.length ? [{ number: p.number, date: '', title: p.title, fee: price(mine.reduce((n, o) => n + o.feeCents, 0)), bold: true }] : [];
+      return mine.length ? [{ number: p.number, date: '', title: passTitle(p, mine.length), fee: price(mine.reduce((n, o) => n + o.feeCents, 0)), bold: true }] : [];
     });
     const events = list.filter(o => !kind(o)?.recurring);
     const classes = list.filter(o => kind(o)?.recurring);

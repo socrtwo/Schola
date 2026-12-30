@@ -74,7 +74,7 @@ export function posterPage(p: PosterInput, measure: Measure, sizes: PictureSizes
     facts.add([{ kind: 'text', x: 0, y: top + standsAt(1.35 * EM, 1.375), text: name, ...sans(1.35, { color: colors.accent, bold: true }) }]);
     lines.forEach((l, i) => facts.runs(parseRuns(l).map(r => ({ ...r, bold: r.bold || (name === 'Place' && i === 0 && lines.length > 1) })), sans(1.35), { indent: label, leading: 1.375 }));
   };
-  fact('Date', [posterDates(o)]);
+  if (posterDates(o)) fact('Date', [posterDates(o)]);
   const time = posterTime(o);
   if (time) fact('Time', [time]);
   const place = posterPlace(o, p.venue);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultSettings } from '../../src/core/defaults';
 import {
   canTick, checkedPerson, DEFAULT_DIRECTORY, findPeople, findProblems, maskEmail, maskPhone, maskUnit, nextStudentNumbers, passBlockedBy,
-  passFee, passRows, registrationList, studentNumberTaken, toPublicDirectory, validateDirectory,
+  passFee, passRows, passTitle, registrationList, studentNumberTaken, toPublicDirectory, validateDirectory,
 } from '../../src/core/directory';
 import { MemoryStore } from '../../src/core/memoryStore';
 import type { DirectoryRules, Person } from '../../src/core/model';
@@ -103,6 +103,13 @@ describe('the registration list', () => {
     expect(passBlockedBy(all, RULES.passes, ['lect'])?.id).toBe('lect');
     expect(passBlockedBy(perf, RULES.passes, ['lect'])).toBeNull();
     expect(passBlockedBy(all, RULES.passes, ['all'])).toBeNull();
+  });
+});
+
+describe('the number in the title of a line that ticks several events', () => {
+  it('follows the term, and only a short number in brackets at the end is one', () => {
+    expect(passTitle({ title: 'All evening performances (7)' }, 6)).toBe('All evening performances (6)');
+    for (const title of ['All evening lectures', 'All (7) evenings', 'All of the season (2027)']) expect(passTitle({ title }, 6)).toBe(title);
   });
 });
 

@@ -26,7 +26,7 @@ import { blankDetails, detailsToInput, orderedProblems, validateDetails, type De
 import { CheckInput, ErrorSummary, RadioGroup, SelectInput, TextArea, TextInput } from '../shared/registration/fields';
 import { OutcomeSummary } from '../shared/registration/OutcomeSummary';
 import { priceText, staffErrorMessage } from '../shared/registration/text';
-import { directoryRules, heldPlaces, passRows, registrationList } from '../../core/directory';
+import { directoryRules, heldPlaces, passRows, passTitle, registrationList } from '../../core/directory';
 import { newestTermsFirst } from '../../core/termOrder';
 import { parseOfferingNumbers, personCandidates, pickableOfferings, searchPeople, type Candidate } from './paper/entryModel';
 
@@ -112,7 +112,7 @@ export default function PaperEntry() {
     const list = registrationList(inTerm.map(o => toPublicOffering(o, ctx)), settings.offeringKinds, held);
     return directory.passes.map(p => {
       const ids = new Set(passRows(p, [...list.events, ...list.classes]).map(r => r.offering.id));
-      return { number: p.number, title: p.title, offerings: inTerm.filter(o => ids.has(o.id)) };
+      return { number: p.number, title: passTitle(p, inTerm.filter(o => p.kinds.includes(o.kind)).length), offerings: inTerm.filter(o => ids.has(o.id)) };
     });
   }, [settings, directory.passes, offeringsQ.data, terms.data, enrollmentsQ.data, effectiveTerm, chosenId, today]);
   const parsed = useMemo(() => parseOfferingNumbers(numbers, offeringsQ.data, effectiveTerm, passes), [numbers, offeringsQ.data, effectiveTerm, passes]);

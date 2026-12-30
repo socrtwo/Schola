@@ -29,8 +29,8 @@ export const MEMBER_WORDS: Words<MemberStatus> = {
   member: 'Member', 'non-member': 'Not a member', honorary: 'Honorary member', prospect: 'Prospective member',
 };
 export const TERM_STATUS_WORDS: Words<Term['status']> = { planning: 'Being planned', open: 'Open', closed: 'Finished', archived: 'Archived' };
-export const SCHEDULE_WORDS: Words<Schedule['kind']> = {
-  single: 'Once', weekly: 'Weekly', monthly: 'Monthly', dates: 'On certain dates', tba: 'To be announced',
+export const SCHEDULE_WORDS: Words<Schedule['kind'] | 'none'> = {
+  single: 'Once', weekly: 'Weekly', monthly: 'Monthly', dates: 'On certain dates', tba: 'To be announced', none: 'No meetings',
 };
 export const DOCUMENT_WORDS: Words<DocumentKind> = {
   minutes: 'Minutes', agenda: 'Agenda', notice: 'Notice', decision: 'Decision', bylaws: 'Bylaws', 'job-description': 'Job description',

@@ -43,7 +43,7 @@ export function DirectoryFields({ value, onChange, kinds, errors = {} }: {
       <section aria-labelledby="passes-heading" className="space-y-3">
         <h3 id="passes-heading" className="text-xl font-semibold text-gray-900">Lines that tick several events at once</h3>
         <p className="text-base text-gray-700">
-          For example “001 All evening lectures”. They stand at the top of the list and on the printed form, and cost what the events cost together. When you type in a paper form, 001 works too.
+          For example “001 All evening lectures”. They stand at the top of the list and on the printed form, and cost what the events cost together. When you type in a paper form, 001 works too. If the title ends with a number in brackets, for example “(7)”, Schola puts in how many events there are in the term.
         </p>
         <ul className="space-y-3">
           {value.passes.map((p, i) => (

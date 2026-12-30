@@ -8,6 +8,7 @@ import { DEFAULT_LOOK, newSection, offeringsLeftOut, readSections, sectionsAgain
 import type { CatalogSection, OfferingsSection, TextSection } from '../../src/core/catalog/types';
 import { printedDates, printedTimes, printedWhen } from '../../src/core/catalog/when';
 import { wholeCatalog } from '../../src/core/catalog/whole';
+import { directoryRules } from '../../src/core/directory';
 import { dayOffProblem, easterSunday, holidayOn, holidaysOf } from '../../src/core/holidays';
 import type { Offering } from '../../src/core/model';
 import { LETTER } from '../../src/core/page/types';
@@ -45,6 +46,40 @@ describe('the pages', () => {
     expect(events.kinds).toEqual(['lecture']);
     expect(classes.kinds).toEqual(['course']);
     expect(offeringsLeftOut(s, records.settings.offeringKinds, records.offerings)).toEqual([]);
+  });
+
+  it('prints the same event on two evenings once, with both numbers', () => {
+    const play = { title: 'Play readers', description: 'Scenes from comedies.', feeCents: 200 };
+    const at = (date: string) => ({ schedule: { kind: 'single' as const, date, start: '19:30', end: null } });
+    const two = [talk('a', { number: '124', ...play, ...at('2026-11-30') }), talk('b', { number: '125', ...play, ...at('2026-12-03') }), talk('c', { number: '126', ...play, feeCents: 500, ...at('2026-12-07') })];
+    const records = recordsOf(two);
+    const text = words(records, standard(records)).join(' ');
+    expect(text).toContain('124/125');
+    expect(text).toContain('Monday, November 30; Thursday, December 3, 7:30 pm');
+    expect(text.split('Scenes from comedies.')).toHaveLength(3);
+    const out = layoutCatalog({ look: DEFAULT_LOOK, sections: standard(records) }, records, tools);
+    expect(out.offeringPages.get('a')).toBe(out.offeringPages.get('b'));
+    expect(out.offeringPages.size).toBe(3);
+  });
+
+  it('puts the number of events of this term into the line that ticks them all', () => {
+    const s = settings();
+    const directory = { ...directoryRules(s), enabled: true, passes: [{ id: 'x', number: '001', title: 'All evening talks (7)', kinds: ['lecture'] }] };
+    const two = [talk('a', { number: '124' }), talk('b', { number: '126', title: 'Another talk' })];
+    const records = recordsOf(two, { ...s, directory });
+    const text = words(records, standard(records)).join(' ');
+    expect(text).toContain('All evening talks (2)');
+    expect(text).not.toContain('(7)');
+  });
+
+  it('prints and checks a textbook without asking for dates, a room or a presenter', () => {
+    const book = course('b', { number: '153', title: 'Great Books textbook', schedule: { kind: 'tba', never: true }, venueId: null, presenterIds: [] });
+    const records = recordsOf([book]);
+    const text = words(records, standard(records)).join(' ');
+    expect(text).toContain('Great Books textbook');
+    expect(text).not.toMatch(/announced/i);
+    const found = checkCatalog({ sections: standard(records), records, all: [book], daysOff: [], layout: null, sizes: new Map(), unprintable: new Set(), missingLetters });
+    expect(found.filter(f => /Without/.test(f.problem))).toEqual([]);
   });
 
   it('keeps everything on the paper, prints each offering once, and numbers the contents rightly', () => {

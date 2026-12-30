@@ -7,7 +7,7 @@ import { holidayOn, weekdayName } from '../holidays';
 import type { DayOff, ID, ISODate, Offering } from '../model';
 import { parseRuns } from '../page/text';
 import { pictureKey, printSharpness, type Page, type PictureSizes, type TextStyle } from '../page/types';
-import { formatShortDate, sessionDates, weekdayOf } from '../schedule';
+import { formatShortDate, noMeetings, sessionDates, weekdayOf } from '../schedule';
 import { pictureOf, presentersOf, venuesUsed, type CatalogPages, type CatalogRecords } from './layout';
 import { offeringsLeftOut, sectionName } from './sections';
 import type { CatalogSection } from './types';
@@ -96,9 +96,10 @@ export function checkCatalog(input: CheckInput): CatalogCheck[] {
   // ── Offerings ──────────────────────────────────────────────────────────────
   const numbers = new Map<string, Offering>();
   for (const o of offerings) {
+    const item = noMeetings(o.schedule);
     const gaps = [
-      !o.number.trim() && 'the number', o.schedule.kind === 'tba' && 'the dates', o.schedule.kind !== 'tba' && !o.schedule.start && 'the time',
-      !o.venueId && !o.locationNote?.trim() && 'the room', !o.presenterIds.length && 'the presenter', !(o.catalogBlurb?.trim() || o.description.trim()) && 'the text',
+      !o.number.trim() && 'the number', !item && o.schedule.kind === 'tba' && 'the dates', o.schedule.kind !== 'tba' && !o.schedule.start && 'the time',
+      !item && !o.venueId && !o.locationNote?.trim() && 'the room', !item && !o.presenterIds.length && 'the presenter', !(o.catalogBlurb?.trim() || o.description.trim()) && 'the text',
     ].filter((g): g is string => !!g);
     if (gaps.length) add('offerings', 'fix', 'gap', named(o), `Without ${gaps.length > 1 ? `${gaps.slice(0, -1).join(', ')} and ${gaps[gaps.length - 1]}` : gaps[0]}.`, at(o));
     const same = o.number.trim() ? numbers.get(o.number.trim().toLowerCase()) : undefined;

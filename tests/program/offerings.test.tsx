@@ -282,6 +282,10 @@ describe('Adding and editing offerings', () => {
     // To be announced.
     await user.click(within(dialog).getByRole('radio', { name: 'To be announced' }));
     expect(preview()).toContain('Dates to be announced');
+    // A textbook that is ordered with the form.
+    await user.click(within(dialog).getByRole('radio', { name: 'No meetings: a book or another item' }));
+    expect(preview()).toContain('No meetings');
+    expect(within(dialog).queryByLabelText(/Start time/)).toBeNull();
   });
 
   it('warns about a room clash before saving', async () => {

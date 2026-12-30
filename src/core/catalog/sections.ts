@@ -6,6 +6,24 @@ import { firstSessionDate } from '../schedule';
 import { fileSlug } from '../text';
 import type { CatalogLook, CatalogSection, OfferingParts, OfferingsSection, OfficersSection, SectionType, TextSection } from './types';
 
+/** The same event on several evenings, each with its own number: everything but the number and the date agrees. */
+function sameEvent(a: Offering, b: Offering): boolean {
+  const facts = (o: Offering) => JSON.stringify([
+    o.title.trim().toLowerCase(), o.subtitle?.trim() ?? '', o.catalogBlurb?.trim() || o.description.trim(), o.kind, o.presenterIds, o.hostId, o.venueId, o.locationNote?.trim() ?? '',
+    o.schedule.kind === 'single' && [o.schedule.start, o.schedule.end], o.capacity, o.minimum ?? null, o.feeCents, o.memberFeeCents, o.doorPriceCents, o.imageAttachmentId ?? '', o.imageUrl ?? '',
+  ]);
+  return a.schedule.kind === 'single' && b.schedule.kind === 'single' && !!a.number.trim() && !!b.number.trim() && !a.topics?.length && !b.topics?.length && facts(a) === facts(b);
+}
+/** Neighbours that are the same event are printed once, as "124/125". */
+export function togetherAsPrinted(list: readonly Offering[]): Offering[][] {
+  const out: Offering[][] = [];
+  for (const o of list) {
+    const last = out[out.length - 1];
+    if (last && sameEvent(last[0], o)) last.push(o); else out.push([o]);
+  }
+  return out;
+}
+
 export const SECTION_INFO: Record<SectionType, { label: string; about: string; once?: boolean }> = {
   title: { label: 'Title page', about: 'The school’s name, the term and a few lines of your own.', once: true },
   text: { label: 'Page of text', about: 'A welcome, a notice, the credo, a policy: any text, with a picture and a frame if you like.' },
