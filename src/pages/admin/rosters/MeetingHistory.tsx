@@ -1,7 +1,7 @@
 import { History } from 'lucide-react';
 import { formatRate, meetingAttendance, offeringAttendance } from '../../../core/attendance';
 import type { Attendance, ISODate, Offering, SessionLog } from '../../../core/model';
-import { sessionDates } from '../../../core/schedule';
+import { noMeetings, sessionDates } from '../../../core/schedule';
 import { TD, TD_NUM, TH, TH_NUM } from '../reports/shared';
 import { longDate } from './AttendanceForm';
 import { TableBox } from '../../../ui';
@@ -34,7 +34,7 @@ export function MeetingHistory({ offering, sessions, attendance, openDate, onOpe
         </p>
       </div>
       {dates.length === 0 ? (
-        <p className="px-6 py-4 text-base text-gray-800">This offering's dates are to be announced, so there are no meetings to list yet.</p>
+        <p className="px-6 py-4 text-base text-gray-800">{noMeetings(offering.schedule) ? 'This offering has no meetings.' : 'This offering’s dates are to be announced, so there are no meetings to list yet.'}</p>
       ) : (
         <TableBox>
           <table className="w-full">

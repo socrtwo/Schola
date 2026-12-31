@@ -197,6 +197,9 @@ export function passFee(pass: Pick<RegistrationPass, 'kinds'>, rows: readonly Li
   return passRows(pass, rows).reduce((sum, r) => sum + priceFor(r.offering, isMember), 0);
 }
 
+/** "All evening performances (7)": a number in brackets at the end is always how many events there are this term. */
+export const passTitle = (pass: Pick<RegistrationPass, 'title'>, events: number): string => pass.title.replace(/\(\d{1,3}\)\s*$/, `(${events})`);
+
 /** A pass that covers some of the same kinds is ticked already, so this one would count them twice. */
 export function passBlockedBy(pass: RegistrationPass, passes: readonly RegistrationPass[], ticked: readonly ID[]): RegistrationPass | null {
   return passes.find(p => p.id !== pass.id && ticked.includes(p.id) && p.kinds.some(k => pass.kinds.includes(k))) ?? null;

@@ -432,7 +432,8 @@ export type Schedule =
       skipDates: ISODate[];
     } & TimeRange)
   | ({ kind: 'dates'; dates: ISODate[] } & TimeRange)
-  | { kind: 'tba' };
+  /** Dates to be announced; `never`: there is nothing to come to, e.g. a textbook that is ordered with the form. */
+  | { kind: 'tba'; never?: boolean };
 
 /** What one meeting of a course is about, and who speaks. */
 export interface MeetingTopic {

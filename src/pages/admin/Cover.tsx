@@ -10,6 +10,7 @@ import { recordAudit } from '../../core/audit';
 import { copyOf, coverProblems, filesOf, itemName, reordered } from '../../core/catalog/arrange';
 import { changeCatalog, withPart } from '../../core/catalog/change';
 import { coverPictures, drawCover, type CoverRecords } from '../../core/catalog/cover';
+import { recolored } from '../../core/catalog/recolor';
 import { catalogIdFor, DEFAULT_LOOK, newCatalog } from '../../core/catalog/sections';
 import { backCover, codeItem, LETTERINGS, mosaicItem, PALETTES, paletteFrom, pictureItem, shapeItem, textItem, wordsItem } from '../../core/catalog/templates';
 import type { CoverDesign, CoverItem, CoverPage as Side } from '../../core/catalog/types';
@@ -31,6 +32,7 @@ import { useCatalogRecords } from './catalog/data';
 import { CoverCanvas } from './cover/CoverCanvas';
 import { CoverWizard } from './cover/CoverWizard';
 import { ItemPanel } from './cover/ItemPanel';
+import { NewColors } from './cover/NewColors';
 import { useDraft } from './cover/useDraft';
 import { LoadError, TERM_NONE, TermSelect } from './reports/shared';
 import { useSaveWithConflict } from './settings/saving';
@@ -282,6 +284,7 @@ export default function CoverPage() {
                     </ul>
                     {!locked && <ColorField label="Color of the paper" value={page.background} choices={colors} onChange={background => changeSide(s => ({ ...s, background }), `background:${side}`)} />}
                   </section>
+                  {!locked && <NewColors choices={[...(PALETTES.some(p => p.main === color) ? [] : [paletteFrom(color, 'The catalog’s color')]), ...PALETTES]} onChoose={p => change(d => recolored(d, p))} />}
                   {problems.length > 0 && (
                     <section aria-label="To look at" className="card space-y-2">
                       <h2 className="text-lg font-bold text-gray-900">To look at ({problems.length})</h2>

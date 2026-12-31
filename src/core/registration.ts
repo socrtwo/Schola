@@ -29,7 +29,7 @@
  */
 import type { SignedInUser } from './auth';
 import { recordAudit } from './audit';
-import { registrationWindow, type RegistrationWindow } from './deadlines';
+import { listedForVisitors, registrationWindow, type RegistrationWindow } from './deadlines';
 import { checkedPerson, directoryRules, findPeople, findProblems, heldPlaces, LOOKUP_OFF, toPublicDirectory } from './directory';
 import { DomainError, NotFoundError, StorageError, ValidationError } from './errors';
 import { confirmationCode as makeConfirmationCode, nowISO } from './ids';
@@ -1004,15 +1004,14 @@ export function createLocalPublicApi(store: DataStore, opts: { today?: () => ISO
       ]);
       const ctx = { settings, terms, presenters, hosts, venues, enrollments, today: today(), files: new Map(attachments.map(a => [a.id, a.blobKey])) };
       const byTerm = byTermTime(terms);
-      return offerings
+      return listedForVisitors(offerings
         .filter(o => terms.find(t => t.id === o.termId)?.status !== 'archived')
         .map(o => ({ o, p: toPublicOffering(o, ctx) }))
-        .filter(({ p }) => p.window.status !== 'ended' && p.window.status !== 'not-offered')
         .sort((a, b) => byTerm(a.o.termId, b.o.termId)
           || (a.o.catalogOrder ?? Number.MAX_SAFE_INTEGER) - (b.o.catalogOrder ?? Number.MAX_SAFE_INTEGER)
           || compareOfferingNumbers(a.o.number, b.o.number)
           || a.o.title.localeCompare(b.o.title))
-        .map(({ p }) => p);
+        .map(({ p }) => p));
     },
     async site() {
       const settings = await loadSettings();

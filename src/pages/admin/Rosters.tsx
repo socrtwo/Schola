@@ -18,7 +18,7 @@ import { ClipboardCheck, ClipboardList, Printer, Users } from 'lucide-react';
 import { defaultMeetingDate } from '../../core/attendance';
 import type { ID, ISODate, Offering } from '../../core/model';
 import { useAuth, useCanSeeEmail, usePermission, useQuery, useSettings } from '../../core/react';
-import { describeSchedule, sessionDates } from '../../core/schedule';
+import { describeSchedule, noMeetings, sessionDates } from '../../core/schedule';
 import { localISODate } from '../../core/text';
 import { ConfirmDialog, EmptyState, Notice, PageHeader, SelectField, TabPanel, Tabs, type TabDef } from '../../ui';
 import { AttendanceForm, longDate } from './rosters/AttendanceForm';
@@ -158,9 +158,9 @@ export default function Rosters() {
               value={date ?? ''}
               onChange={e => { const v = e.target.value; guard(() => { setDateChoice(v); setDirty(false); }); }}
               disabled={allDates.length === 0}
-              help={allDates.length === 0 ? 'Dates to be announced' : undefined}
+              help={allDates.length === 0 ? (offering && noMeetings(offering.schedule) ? 'No meetings' : 'Dates to be announced') : undefined}
             >
-              {allDates.length === 0 && <option value="">No dates yet</option>}
+              {allDates.length === 0 && <option value="">{offering && noMeetings(offering.schedule) ? 'No meetings' : 'No dates yet'}</option>}
               {allDates.map(d => {
                 const n = scheduled.indexOf(d) + 1;
                 return (
@@ -217,7 +217,7 @@ export default function Rosters() {
                           />
                         )}
                         {canRecord && !date && (
-                          <Notice tone="info">This offering's dates are to be announced, so attendance cannot be taken yet.</Notice>
+                          <Notice tone="info">{offering && noMeetings(offering.schedule) ? 'This offering has no meetings, so there is no attendance to take.' : 'This offering’s dates are to be announced, so attendance cannot be taken yet.'}</Notice>
                         )}
                         {(sessions.error || attendance.error) && (
                           <LoadError what="the attendance saved so far" error={(sessions.error ?? attendance.error)!} />

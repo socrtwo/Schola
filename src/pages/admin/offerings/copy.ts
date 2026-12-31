@@ -2,7 +2,7 @@
 import type { ID, NewRecord, NumberingSeries, Offering, Schedule, Term } from '../../../core/model';
 import { nextNumber, numberTaken, seriesForKind, usedNumbers } from '../../../core/numbering';
 import { changeNumber, type NumberChange } from '../../../core/renumber';
-import { addDays, sessionDates, toDayNumber } from '../../../core/schedule';
+import { addDays, noMeetings, sessionDates, toDayNumber } from '../../../core/schedule';
 
 export type DatesChoice = 'shift' | 'keep' | 'tba';
 
@@ -121,5 +121,5 @@ export function termCopies(
   sources: readonly Offering[], target: Term, series: readonly NumberingSeries[], offerings: readonly Offering[], weeks: number | null, change: NumberChange | null = null,
 ): NewRecord<Offering>[] {
   const numbers = newNumbers(sources, target, series, offerings, change);
-  return sources.map((o, i) => copiedOffering(o, target.id, numbers[i].number, weeks === null ? { kind: 'tba' } : shiftSchedule(o.schedule, weeks)));
+  return sources.map((o, i) => copiedOffering(o, target.id, numbers[i].number, weeks === null && !noMeetings(o.schedule) ? { kind: 'tba' } : shiftSchedule(o.schedule, weeks ?? 0)));
 }

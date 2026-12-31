@@ -2,7 +2,7 @@
 import type { SignedInUser } from '../../../core/auth';
 import type { ID, Offering, OfferingKind, OfferingStatus, Settings, Term } from '../../../core/model';
 import { ROLE_INFO } from '../../../core/roles';
-import { firstSessionDate, formatShortDate, lastSessionDate } from '../../../core/schedule';
+import { firstSessionDate, formatShortDate, lastSessionDate, noMeetings } from '../../../core/schedule';
 import { newestTermsFirst } from '../../../core/termOrder';
 
 export const STATUS_LABELS: Record<OfferingStatus, string> = {
@@ -64,7 +64,7 @@ export function kindLabel(kind: string, kinds: readonly OfferingKind[] | undefin
 export function datesText(o: Pick<Offering, 'schedule'>): string {
   const first = firstSessionDate(o.schedule);
   const last = lastSessionDate(o.schedule);
-  if (!first || !last) return 'Dates to be announced';
+  if (!first || !last) return noMeetings(o.schedule) ? 'No meetings' : 'Dates to be announced';
   if (first === last) return formatShortDate(first);
   const [fy] = first.split('-');
   const [ly] = last.split('-');

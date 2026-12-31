@@ -172,7 +172,10 @@ shape, line, QR code) at places in points. `PageView` draws it on the screen as 
   and `schola_guard_presenters()` check the same online.
 - `checks.ts` lists what is probably wrong. A new kind of problem belongs there.
 - `templates.ts` holds the wizard's covers. `hardToRead()` must find nothing on any of them
-  (`tests/catalog/cover.test.ts`).
+  (`tests/catalog/cover.test.ts`). `recolor.ts` gives a finished cover other colors and keeps
+  the brightness of each one.
+- An offering without meetings, such as a textbook, is `{ kind: 'tba', never: true }`; ask
+  `noMeetings()` before saying that dates are still to be announced.
 - A picture is an attachment or a web address (`PictureRef`). Use `PictureField` and
   `saveWithPicture` (`src/ui`), which store the file, save the record and take the old file
   away in an order that never leaves a record without its picture. Pictures are made smaller,

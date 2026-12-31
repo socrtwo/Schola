@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { CalendarDays, Clock, DollarSign, MapPin } from 'lucide-react';
 import type { Offering, OrgProfile, Presenter, Venue } from '../../../core/model';
 import { formatPrice } from '../../../core/money';
-import { describeSchedule, formatTime, sessionDates } from '../../../core/schedule';
+import { describeSchedule, formatTime, noMeetings, sessionDates } from '../../../core/schedule';
 import { formatPhone } from '../../../core/text';
 import type { RegisterAddress } from './registerAddress';
 import { longPosterDate } from './select';
@@ -26,7 +26,7 @@ export function feeText(o: Pick<Offering, 'feeCents' | 'memberFeeCents' | 'doorP
 
 export function posterDates(o: Offering): string {
   const dates = sessionDates(o.schedule);
-  if (dates.length === 0) return 'Date to be announced';
+  if (dates.length === 0) return noMeetings(o.schedule) ? '' : 'Date to be announced';
   if (dates.length === 1) return longPosterDate(dates[0]);
   if (dates.length <= 3) return dates.map(longPosterDate).join('; ');
   return describeSchedule(o.schedule);
@@ -111,7 +111,7 @@ export function Poster({ offering: o, org, kindLabel, presenters, venue, registe
       <div className="flex-1" />
 
       <dl className="mx-[2.5em] mt-[1em] grid grid-cols-1 gap-y-[0.6em] rounded-[0.6em] border-[0.15em] border-black p-[1.1em] text-[1.35em] leading-snug">
-        <Fact icon={<CalendarDays style={ICON} aria-hidden="true" />} label="Date">{posterDates(o)}</Fact>
+        {posterDates(o) && <Fact icon={<CalendarDays style={ICON} aria-hidden="true" />} label="Date">{posterDates(o)}</Fact>}
         {time && <Fact icon={<Clock style={ICON} aria-hidden="true" />} label="Time">{time}</Fact>}
         {place.length > 0 && (
           <Fact icon={<MapPin style={ICON} aria-hidden="true" />} label="Place">

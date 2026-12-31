@@ -4,9 +4,11 @@
  */
 import { clockMinutes } from '../../../core/conflicts';
 import type { ISODate, Schedule } from '../../../core/model';
+import { noMeetings } from '../../../core/schedule';
 import { isISODate } from '../../../core/text';
 
-export type ScheduleKind = Schedule['kind'];
+/** 'none' = no meetings at all, stored as a kind of 'tba'. */
+export type ScheduleKind = Schedule['kind'] | 'none';
 export type Ordinal = '1' | '2' | '3' | '4' | '-1';
 
 export interface ScheduleDraft {
@@ -36,6 +38,7 @@ export const SCHEDULE_KIND_LABELS: Record<ScheduleKind, string> = {
   monthly: 'Once a month (for example, the second Tuesday)',
   dates: 'A list of dates',
   tba: 'To be announced',
+  none: 'No meetings: a book or another item',
 };
 
 export const ORDINAL_LABELS: Record<Ordinal, string> = {
@@ -50,7 +53,7 @@ export function emptyScheduleDraft(kind: ScheduleKind = 'single'): ScheduleDraft
 }
 
 export function draftFromSchedule(s: Schedule): ScheduleDraft {
-  const d = emptyScheduleDraft(s.kind);
+  const d = emptyScheduleDraft(noMeetings(s) ? 'none' : s.kind);
   if (s.kind === 'tba') return d;
   d.start = s.start ?? '';
   d.end = s.end ?? '';
@@ -86,6 +89,7 @@ function wholeIn(text: string, min: number, max: number): number | null {
 export function scheduleFromDraft(d: ScheduleDraft): { schedule: Schedule | null; errors: ScheduleErrors } {
   const errors: ScheduleErrors = {};
   if (d.kind === 'tba') return { schedule: { kind: 'tba' }, errors };
+  if (d.kind === 'none') return { schedule: { kind: 'tba', never: true }, errors };
 
   const start = d.start.trim();
   const end = d.end.trim();

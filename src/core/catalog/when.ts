@@ -1,6 +1,6 @@
 /** When and where an offering meets, in the words of a printed catalog. */
 import type { ISODate, ISOTime, Offering, Schedule, Venue } from '../model';
-import { sessionDates, weekdayOf } from '../schedule';
+import { noMeetings, sessionDates, weekdayOf } from '../schedule';
 import { weekdayName } from '../holidays';
 
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -48,6 +48,7 @@ const ORDINALS: Record<string, string> = { 1: 'first', 2: 'second', 3: 'third', 
 /** "Monday, February 2, 7:30 pm", or "Five third Tuesdays, 2:00–3:30 pm" with the list of the dates. */
 export function printedWhen(s: Schedule): { line: string; dates: string } {
   const dates = sessionDates(s);
+  if (noMeetings(s)) return { line: '', dates: '' };
   if (s.kind === 'tba' || !dates.length) return { line: 'Dates to be announced', dates: '' };
   const times = printedTimes(s.start, s.end);
   const withTime = (text: string) => (times ? `${text}, ${times}` : text);
@@ -56,6 +57,14 @@ export function printedWhen(s: Schedule): { line: string; dates: string } {
   const sameDay = dates.every(d => weekdayOf(d) === weekdayOf(dates[0]));
   const days = sameDay ? `${s.kind === 'monthly' ? `${ORDINALS[s.ordinal]} ` : ''}${weekdayName(dates[0])}s` : 'meetings';
   return { line: withTime(`${count} ${days}`), dates: printedDates(dates) };
+}
+
+/** "Monday, November 30; Thursday, December 3, 7:30 pm" for the same event on several evenings; null for one offering. */
+export function printedEvenings(same: readonly Pick<Offering, 'schedule'>[]): { line: string; dates: string } | null {
+  if (same.length < 2) return null;
+  const s = same[0].schedule;
+  const days = same.flatMap(o => sessionDates(o.schedule)).map(printedDay).join('; ');
+  return { line: [days, s.kind === 'single' && printedTimes(s.start, s.end)].filter(Boolean).join(', '), dates: '' };
 }
 
 /** Where it meets; empty when nobody has decided. */

@@ -10,7 +10,8 @@ import { termWords, wordCloud } from '../../src/core/catalog/wordCloud';
 import { plainCover } from '../../src/core/catalog/whole';
 import { ConflictError } from '../../src/core/errors';
 import { MemoryStore } from '../../src/core/memoryStore';
-import { contrast } from '../../src/core/page/color';
+import { newColors, recolored } from '../../src/core/catalog/recolor';
+import { contrast, light, toHsl } from '../../src/core/page/color';
 import { LETTER, type TextMark } from '../../src/core/page/types';
 import { loadTypefaces, measure } from '../../src/files/typefaces';
 import { fall, recordsOf, talk } from './records';
@@ -112,6 +113,35 @@ describe('the wizard’s covers', () => {
   it('has a plain cover for a school that has made none', () => {
     const page = drawCover(plainCover(records, '#1e3a5f').front, records, measure, new Map());
     expect(page.marks.some(m => m.kind === 'text' && /Example/.test(m.text))).toBe(true);
+  });
+});
+
+describe('new colors for a cover that is used again', () => {
+  const every = (d: CoverDesign) => [d.front, d.back!].flatMap(p => [p.background, ...p.items.flatMap(i => (i.kind === 'text' || i.kind === 'code' ? [i.color] : i.kind === 'shape' ? [i.fill, i.stroke] : i.kind === 'words' ? i.colors : []))]).filter((c): c is string => !!c);
+  it('keeps the brightness of every color, so that nothing becomes harder to read', () => {
+    for (const motif of ['words', 'plain'] as const) for (const p of proposals(plan(motif), 'address', 0)) for (const to of PALETTES) {
+      const next = recolored(p.design, to);
+      const [a, b] = [every(p.design), every(next)];
+      expect(b).toHaveLength(a.length);
+      a.forEach((c, i) => expect(Math.abs(light(c) - light(b[i]))).toBeLessThan(0.02));
+      expect([...hardToRead(next.front), ...hardToRead(next.back!)].map(t => t.id)).toEqual([...hardToRead(p.design.front), ...hardToRead(p.design.back!)].map(t => t.id));
+    }
+  });
+  it('takes over the hues of the new colors, and leaves white, black, gray and pictures alone', () => {
+    const green = PALETTES.find(p => p.name === 'Forest')!;
+    const design: CoverDesign = {
+      front: { background: '#ffffff', items: [
+        shapeItem([0, 0, 612, 300], { fill: PALETTES[0].main }), textItem([0, 0, 200, 40], 'x', { color: PALETTES[0].accent }), textItem([0, 60, 200, 40], 'y', { color: '#16202c' }),
+        shapeItem([0, 400, 100, 9], { fill: null, stroke: '#808080', strokeWidth: 1 }), pictureItem([0, 500, 90, 90], { attachmentId: 'f1' }),
+      ] },
+      back: null,
+    };
+    const map = newColors(design, green);
+    const hue = (c: string) => toHsl(map.get(c)!)[0];
+    expect(Math.abs(hue(PALETTES[0].main) - toHsl(green.main)[0])).toBeLessThan(4);
+    expect(Math.abs(hue(PALETTES[0].accent) - toHsl(green.accent)[0])).toBeLessThan(4);
+    for (const c of ['#ffffff', '#16202c', '#808080']) expect(map.has(c)).toBe(false);
+    expect(recolored(design, green).front.items[4]).toEqual(design.front.items[4]);
   });
 });
 

@@ -85,7 +85,8 @@ Linux desktop app, and on Android and iOS.
   website, and Schola lists what changed since.
 - **Catalog cover** – an editor for the front and the back (text, pictures,
   shapes, a cloud of words, many pictures, QR codes), and a wizard that proposes
-  covers to choose from and change.
+  covers to choose from and change. Last term's cover can be taken over in new
+  colors.
 - **Pictures** for offerings, presenters, the logo and the cover, uploaded or by
   their web address.
 - **Publicity** – a poster for each one-time event, for the coming week or the

@@ -261,6 +261,7 @@ describe('createLocalPublicApi', () => {
     await store.collection('offerings').update(painting.id, { presenterIds: [presenter.id], venueId: venue.id, imageUrl: 'https://example.org/p.jpg' });
     await store.collection('offerings').insert({ ...painting, id: undefined, number: '103', title: 'Draft', status: 'draft' } as never);
     await store.collection('offerings').insert({ ...painting, id: undefined, number: '104', title: 'Over', schedule: { kind: 'single', date: '2026-08-01', start: null, end: null } } as never);
+    await store.collection('offerings').insert({ ...painting, id: undefined, number: '105', title: 'Textbook of last term', schedule: { kind: 'tba', never: true }, termId: null, registrationCloses: '2026-01-02' } as never);
     await fillSeats(store, painting.id, 2);
     const list = await createLocalPublicApi(store, { today: () => TODAY }).listOfferings();
     expect(list.map(o => o.number)).toEqual(['101', '102']);

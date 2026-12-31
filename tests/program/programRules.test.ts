@@ -22,6 +22,7 @@ describe('schedule drafts', () => {
     { kind: 'monthly', firstDate: '2026-09-08', ordinal: -1, count: 5, until: null, skipDates: [], start: null, end: null },
     { kind: 'dates', dates: ['2026-10-05', '2026-10-01'], start: '18:00', end: '20:00' },
     { kind: 'tba' },
+    { kind: 'tba', never: true },
   ];
   it('round-trips every kind of schedule', () => {
     for (const s of schedules) {
@@ -171,6 +172,7 @@ describe('who sees which offerings', () => {
   it('describes date spans', () => {
     expect(datesText(mkOffering({ id: 'a' }))).toBe('Sep 8 – Oct 13, 2026');
     expect(datesText(mkOffering({ id: 'a', schedule: { kind: 'tba' } }))).toBe('Dates to be announced');
+    expect(datesText(mkOffering({ id: 'a', schedule: { kind: 'tba', never: true } }))).toBe('No meetings');
     expect(datesText(mkOffering({ id: 'a', schedule: { kind: 'dates', dates: ['2026-12-30', '2027-01-06'], start: null, end: null } }))).toBe('Dec 30, 2026 – Jan 6, 2027');
   });
 });

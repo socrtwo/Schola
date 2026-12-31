@@ -71,6 +71,19 @@ describe('Supabase public catalog assembly', () => {
     ]));
     expect(list.map(o => o.id)).toEqual(['first', 'b9', 'b10', 'later-term', 'no-term']);
   });
+
+  it('takes a textbook off the list when registration closes, and not what still has to be scheduled', () => {
+    const book = { schedule: { kind: 'tba', never: true } as never };
+    const list = assembleCatalog({ ...catalog([
+      item({ id: 'over', ...book, registrationCloses: '2026-04-20' }),
+      item({ id: 'open', ...book, registrationCloses: '2026-06-20' }),
+      item({ id: 'no-date-yet', schedule: { kind: 'tba' } as never, registrationCloses: '2026-04-20' }),
+    ]), registration: { ...RULES, allowLateRegistration: false } });
+    expect(list.map(o => o.id).sort()).toEqual(['no-date-yet', 'open']);
+    // Late registration allowed: as long as something else of its term is still to come.
+    const late = (date: string) => assembleCatalog(catalog([item({ id: 'class', schedule: { kind: 'single', date, start: null, end: null } as never }), item({ id: 'over', ...book, registrationCloses: '2026-04-20' })]));
+    expect([late('2026-05-20').length, late('2026-04-28').length]).toEqual([2, 0]);
+  });
 });
 
 function fakeRpc(answers: Record<string, { data?: unknown; error?: unknown; status?: number }>) {

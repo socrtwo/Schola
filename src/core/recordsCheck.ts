@@ -10,7 +10,7 @@ import type { Enrollment, ID, ISODate, Offering, Payment } from './model';
 import { formatCents } from './money';
 import { personName } from './people';
 import type { ReportCollection, ReportRecords } from './reports/context';
-import { addDays, formatShortDate, formatTime, lastSessionDate, sessionDates } from './schedule';
+import { addDays, formatShortDate, formatTime, lastSessionDate, noMeetings, sessionDates } from './schedule';
 
 export interface CheckItem {
   /** The record it is about. */
@@ -89,10 +89,11 @@ export function checkRecords(records: ReportRecords, today: ISODate, reads: (c: 
   check(['offerings'], {
     key: 'missing', group: 'Program', title: 'Published, but something is missing', why: 'The public can already see these classes.',
   }, () => ahead.flatMap(o => {
+    const item = noMeetings(o.schedule);
     const gaps = [
-      o.schedule.kind === 'tba' ? 'the dates' : !o.schedule.start ? 'the time' : '',
-      !o.venueId && !o.locationNote?.trim() ? 'the place' : '',
-      !o.presenterIds.length ? 'the presenter' : '',
+      item ? '' : o.schedule.kind === 'tba' ? 'the dates' : !o.schedule.start ? 'the time' : '',
+      !item && !o.venueId && !o.locationNote?.trim() ? 'the place' : '',
+      !item && !o.presenterIds.length ? 'the presenter' : '',
       !(o.description.trim() || o.catalogBlurb?.trim()) ? 'the description' : '',
       !o.number.trim() ? 'the number' : '',
     ].filter(Boolean);

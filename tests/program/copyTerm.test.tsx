@@ -144,6 +144,9 @@ describe('Copy a whole term', () => {
     const target = { id: 't2', version: 1, createdAt: '', updatedAt: '', name: 'Next', code: 'N', sequence: 5, startDate: null, endDate: null, registrationOpens: null, registrationCloses: null, status: 'planning' as const };
     const os = ['A', 'B', 'C'].map((title, i) => ({ ...offering({ termId: 't1', number: `10${i}`, title, kind: 'lecture' }), id: title, version: 1, createdAt: '', updatedAt: '' }));
     expect(termCopies(os, target as never, series as never, os, null).map(c => [c.number, c.schedule.kind])).toEqual([['501', 'tba'], ['502', 'tba'], ['503', 'tba']]);
+    // A textbook stays without meetings.
+    const book = { ...os[0], schedule: { kind: 'tba' as const, never: true } };
+    for (const weeks of [null, 20]) expect(termCopies([book], target as never, series as never, os, weeks)[0].schedule).toEqual({ kind: 'tba', never: true });
   });
 
   it('goes to the next term in time, also when its number is lower, and gives the numbers of that season', async () => {

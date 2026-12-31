@@ -224,7 +224,7 @@ export function ScheduleEditor({ draft, onChange, errors, daysOff }: {
         />
       )}
 
-      {draft.kind !== 'tba' && (
+      {draft.kind !== 'tba' && draft.kind !== 'none' && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <TextField label="Start time" optional type="time" value={draft.start} onChange={e => set('start', e.target.value)} error={errors.start} />
           <TextField label="End time" optional type="time" value={draft.end} onChange={e => set('end', e.target.value)} error={errors.end} />
