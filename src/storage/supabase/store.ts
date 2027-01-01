@@ -48,6 +48,11 @@ export interface SupabaseStoreOptions {
   realtime?: boolean;
   /** How often to look for changes when Realtime is not working, in ms (default 30 s; 0 = never). */
   pollIntervalMs?: number;
+  /**
+   * For Schola's functions inside Supabase, which use the project's secret key and are nobody's sign-in:
+   * read the tables, not the views that show each person what their roles allow.
+   */
+  server?: boolean;
 }
 
 async function run<D>(request: PromiseLike<Result<D>>, ctx: ErrorContext): Promise<Result<D>> {
@@ -66,7 +71,7 @@ class SupabaseCollection<T extends BaseRecord> implements Collection<T> {
   private readonly cols: string;
 
   constructor(readonly name: CollectionName, private readonly store: SupabaseStore) {
-    this.spec = TABLE_SPECS[name];
+    this.spec = store.server ? { ...TABLE_SPECS[name], readFrom: TABLE_SPECS[name].table } : TABLE_SPECS[name];
     this.cols = selectList(this.spec);
   }
 
@@ -336,12 +341,14 @@ export class SupabaseStore implements DataStore {
   private readonly watches = new Map<CollectionName, Watch>();
   private readonly realtime: boolean;
   private readonly pollIntervalMs: number;
+  readonly server: boolean;
   private closed = false;
 
   constructor(readonly client: SupabaseClient, options: SupabaseStoreOptions = {}) {
     this.label = options.label ?? 'Supabase (online database)';
     this.realtime = options.realtime ?? true;
     this.pollIntervalMs = options.pollIntervalMs ?? 30_000;
+    this.server = options.server ?? false;
     this.blobs = new SupabaseBlobs(this);
   }
 

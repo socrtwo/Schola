@@ -11,6 +11,7 @@ import { SupabaseAuth } from './auth';
 import { checkSettings, getClient, makeTestClient, type SupabaseSettings } from './client';
 import { NOT_INSTALLED_MESSAGE, PAUSED_MESSAGE, isNetworkFailure, looksPaused, type SupabaseErrorLike } from './errors';
 import { SupabasePublicApi } from './publicApi';
+import { SupabaseMail } from './mail';
 import { OUTDATED_MESSAGE, SCHEMA_VERSION } from './schemaVersion';
 import { SupabaseStore } from './store';
 
@@ -76,5 +77,6 @@ export const connector: ConnectorModule = {
     ? new SupabaseAuth(store.client, { onAccountChange: () => store.accountChanged() })
     : new SupabaseAuth(getClient(settingsFrom(config))),
   createPublicApi: (config, store) => new SupabasePublicApi(store instanceof SupabaseStore ? store.client : getClient(settingsFrom(config))),
+  createMail: (config, store) => new SupabaseMail(store instanceof SupabaseStore ? store.client : getClient(settingsFrom(config))),
   testConnection: testSupabaseConnection,
 };

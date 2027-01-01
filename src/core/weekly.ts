@@ -1,8 +1,8 @@
 /**
  * The weekly email ("This week at <school>"): which week it covers, what it
- * lists and who it goes to. Pure functions only; the Weekly email screen
- * shows the result and staff send it from their own email program (automatic
- * sending needs a storage mode with scheduled jobs and comes later).
+ * lists and who it goes to. Pure functions only: the Emails screen shows the
+ * result; the server sends it by itself (src/core/mail/engine.ts) or staff
+ * send it from their own email program.
  *
  * Every meeting in the week is listed, including each meeting of a repeating
  * course, with its number, title, time, place and presenter. Draft and
@@ -103,6 +103,8 @@ export interface WeeklyEmailInput {
   registerUrl?: string | null;
   /** A short note from staff, put under the heading. */
   intro?: string;
+  /** Where somebody can leave the mailing list with one click; without it they are asked to reply. */
+  unsubscribeUrl?: string | null;
 }
 
 function venueText(o: Offering, venues: ReadonlyMap<ID, Venue>): string {
@@ -160,7 +162,7 @@ export function buildWeeklyEmail(input: WeeklyEmailInput): WeeklyEmail {
   const subject = `This week at ${name}: ${weekLabel(input.week)}`;
   const listed = items.filter(i => !i.cancelled);
   const offeringIds = [...new Set(items.map(i => i.offeringId))];
-  const footer = footerFor(input.org, input.registerUrl ?? null);
+  const footer = footerFor(input.org, input.registerUrl ?? null, input.unsubscribeUrl ?? null);
   return {
     week: input.week,
     subject,
@@ -182,14 +184,20 @@ interface Footer {
   phone: string;
   email: string;
   unsubscribe: string;
+  unsubscribeUrl: string | null;
 }
 
-function footerFor(org: OrgProfile, registerUrl: string | null): Footer {
+/** The last line of everything that is sent to the mailing list. */
+export const leaveWords = (url: string | null): string =>
+  `You receive this email because you asked to hear from us. ${url ? `To stop it, open ${url}` : 'If you would rather not, reply and we will take you off the list.'}`;
+
+function footerFor(org: OrgProfile, registerUrl: string | null, unsubscribeUrl: string | null): Footer {
   return {
     registerUrl: registerUrl && /^https?:\/\//i.test(registerUrl) ? registerUrl : null,
     phone: org.phone?.trim() ? formatPhone(org.phone) : '',
     email: org.email?.trim() ?? '',
-    unsubscribe: 'You receive this email because you asked to hear from us. If you would rather not, reply and we will take you off the list.',
+    unsubscribe: leaveWords(unsubscribeUrl),
+    unsubscribeUrl,
   };
 }
 
@@ -255,7 +263,8 @@ function htmlVersion(name: string, week: WeekRange, days: WeeklyDay[], intro: st
     out.push(`<p style="margin:0 0 8px">To register, ${how}.</p>`);
   }
   out.push(`<p style="margin:0 0 8px">${h(questionsSentence(footer))}</p>`);
-  out.push(`<p style="margin:16px 0 0;font-size:15px;color:#374151">${h(footer.unsubscribe)}</p>`);
+  out.push(`<p style="margin:16px 0 0;font-size:15px;color:#374151">${footer.unsubscribeUrl
+    ? h(footer.unsubscribe).replace(h(footer.unsubscribeUrl), url => `<a href="${url}" style="color:#1d4ed8">${url}</a>`) : h(footer.unsubscribe)}</p>`);
   out.push('</div>');
   return out.join('\n');
 }
@@ -280,7 +289,7 @@ export interface RecipientSummary {
 
 /**
  * Everyone who should get the weekly email: people with a usable email
- * address who allow email contact. Records merged into another are left
+ * address who allow email contact and did not leave the mailing list. Records merged into another are left
  * out (the kept record stands for them). An address shared by several
  * people gets one copy.
  */
@@ -293,7 +302,7 @@ export function weeklyRecipients(people: readonly Person[]): RecipientSummary {
     const email = p.email?.trim() ?? '';
     if (!email) { skipped.noEmail += 1; continue; }
     if (!isValidEmail(email)) { skipped.invalidEmail += 1; continue; }
-    if (!p.contactPrefs?.email) { skipped.optedOut += 1; continue; }
+    if (!p.contactPrefs?.email || p.contactPrefs.weekly === false) { skipped.optedOut += 1; continue; }
     const key = normalizeEmail(email);
     const existing = byEmail.get(key);
     if (existing) { existing.sharedWith.push(personName(p)); continue; }

@@ -57,6 +57,7 @@ export const UPDATES: readonly { version: number; migrations: readonly string[] 
   { version: 3, migrations: ['20261227000001_find_yourself.sql'] },
   { version: 4, migrations: ['20261228000001_saved_reports.sql', '20261228000002_role_permissions.sql'] },
   { version: 5, migrations: ['20261230000001_catalogs.sql'] },
+  { version: 6, migrations: ['20270101000001_mail.sql'] },
 ];
 
 export const updateFileName = (version: number) => `schola-update-${version}.sql`;

@@ -39,7 +39,7 @@
     "check:screens": "node scripts/check-screens.mjs",
     "test:electron": "node --test electron/policy.test.cjs",
     "test:supabase-db": "bash tests/supabase/run-db-tests.sh",
-    "gen:supabase": "node scripts/gen-supabase-permissions.mjs",
+    "gen:supabase": "node scripts/gen-supabase-permissions.mjs && node scripts/gen-mail-function.mjs",
     "electron:pack": "npm run build && electron-builder --dir --publish never"
   },
   "dependencies": {
@@ -75,8 +75,10 @@
     "autoprefixer": "^10.7.1",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.3.0",
+    "nodemailer": "11.4.1",
     "playwright-core": "^1.66.1",
     "postcss": "^8.5.35",
     "tailwindcss": "^3.4.19",

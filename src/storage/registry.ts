@@ -4,6 +4,7 @@
  * `connector` (see ConnectorModule); this file only maps kinds to folders.
  */
 import type { AuthProvider } from '../core/auth';
+import type { MailService } from '../core/mail/types';
 import type { PublicRegistrationApi } from '../core/publicRegistration';
 import type { DataStore, StorageConfig, StorageKind } from '../core/store';
 
@@ -17,6 +18,8 @@ export interface ConnectorModule {
   createAuth(config: StorageConfig, store: DataStore): AuthProvider;
   /** The public catalog/registration API for this mode (null if none). */
   createPublicApi(config: StorageConfig, store: DataStore): PublicRegistrationApi | null;
+  /** Sends the school's emails; absent where there is no server to do it. */
+  createMail?(config: StorageConfig, store: DataStore): MailService;
   /** Checks settings before they are saved (e.g. Supabase URL and key). */
   testConnection?(config: StorageConfig): Promise<{ ok: boolean; message: string }>;
 }

@@ -5,7 +5,7 @@ begin
   raise notice 'ok - %', label;
 end;
 $$;
-select pg_temp.ok((public.schola_status() ->> 'schemaVersion')::int = 5 and (public.schola_status() ->> 'hasAdmin')::boolean, 'the updates set version 5 and keep the administrator');
+select pg_temp.ok((public.schola_status() ->> 'schemaVersion')::int = 6 and (public.schola_status() ->> 'hasAdmin')::boolean, 'the updates set version 6 and keep the administrator');
 select pg_temp.ok((select count(*) from public.people) = 1 and (select count(*) from public.offerings) = 1
   and (select amount_cents = 5000 and fund is null and thanked_on is null from public.payments)
   and (select held and walk_in_count = 3 from public.sessions)

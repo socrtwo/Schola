@@ -109,9 +109,11 @@ describe('Supabase schema matches the field tables', () => {
     /** The tables of every loop that does this, over all migrations: each exactly once. */
     const tablesWith = (what: string) => loops.filter(m => m[2].includes(what)).flatMap(m => [...m[1].matchAll(/'([a-z_]+)'/g)].map(x => x[1])).sort();
     const tables = COLLECTIONS.map(c => TABLE_SPECS[c].table).sort();
-    for (const what of ['schola_00_extra', 'schola_90_stamp', 'enable row level security', 'revoke all on table']) {
-      expect(tablesWith(what), what).toEqual(tables);
-    }
+    for (const what of ['schola_00_extra', 'schola_90_stamp']) expect(tablesWith(what), what).toEqual(tables);
+    // The emails on their way are not records of the school: only the server reaches them.
+    const server = ['schola_deliveries', 'schola_mail_links', 'schola_mail_state', 'schola_mailings'];
+    for (const what of ['enable row level security', 'revoke all on table']) expect(tablesWith(what), what).toEqual([...tables, ...server].sort());
+    for (const t of server) expect(allSql, t).not.toMatch(new RegExp(`on public\\.${t} for (select|insert|update|delete|all)`));
     for (const t of tables) {
       for (const op of ['select', 'insert', 'update', 'delete']) {
         expect(allSql, `${t} ${op} policy`).toMatch(new RegExp(`create policy "[^"]+" on public\\.${t} for ${op} to authenticated`));
@@ -123,7 +125,7 @@ describe('Supabase schema matches the field tables', () => {
     const grants = [...allSql.matchAll(/grant execute on function([\s\S]*?)to ([a-z_, ]+);/g)]
       .filter(m => /\banon\b/.test(m[2]))
       .flatMap(m => [...m[1].matchAll(/public\.([a-z_]+)\(/g)].map(x => x[1]));
-    expect([...new Set(grants)].sort()).toEqual(['public_find_people', 'public_list_offerings', 'public_person_places', 'public_school_info', 'public_site', 'schola_is_public_file', 'schola_status', 'submit_public_registration']);
+    expect([...new Set(grants)].sort()).toEqual(['public_find_people', 'public_leave_list', 'public_list_offerings', 'public_person_places', 'public_school_info', 'public_site', 'schola_is_public_file', 'schola_status', 'submit_public_registration']);
   });
 
   it('SECURITY DEFINER functions fix their search_path', () => {

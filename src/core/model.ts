@@ -142,6 +142,28 @@ export interface CommunicationSettings {
   weeklyEmailEnabled: boolean;
   fromName?: string;
   replyTo?: string;
+  /** Put on top of the weekly email about this week, when Schola sends it by itself. */
+  weeklyNote?: { week: ISODate; text: string };
+  /**
+   * What Schola sends by itself once an administrator has switched sending on
+   * (src/core/mail). The switch is kept by the server, not here, so that a
+   * restored backup never starts sending.
+   */
+  /** An email to everyone who registers, also on paper or by phone. Absent = yes. */
+  confirmations?: boolean;
+  /** With the confirmation, a file that puts the classes into a calendar. Absent = yes. */
+  confirmationCalendar?: boolean;
+  /** The school's own words under the list of classes, in emails and letters. */
+  confirmationNote?: string;
+  /** Under the letters, e.g. "Ana Rivera, Registrar". */
+  signedBy?: string;
+  /** Remind people this many days before a class; absent or 0 = no reminders. */
+  remindDaysBefore?: number;
+  /** The most emails a day; absent = DAILY_LIMIT. */
+  dailyLimit?: number;
+  /** Who prints the posters and the catalog. */
+  printerName?: string;
+  printerEmail?: string;
 }
 
 /**
@@ -572,6 +594,8 @@ export interface ContactPrefs {
   email: boolean;
   sms: boolean;
   mail: boolean;
+  /** false = no weekly email and news, though emails about their own registrations. Absent = as `email`. */
+  weekly?: boolean;
 }
 
 /**
