@@ -21,7 +21,7 @@ import { emailProblem, sendableAddress } from './needs';
 import { calledOffEmail, cancelledEmail, placeEmail, printerEmail, reminderEmail, testEmail } from './notices';
 import type { Claimed, NewMailing, Queue, Settled } from './queue';
 import type { SendResult } from './smtp';
-import { DAILY_LIMIT, type CannotEmail, type MailContent, type MailKind, type MailRequest, type SendOutcome } from './types';
+import { DAILY_LIMIT, daysForNews, reserve, type CannotEmail, type MailContent, type MailKind, type MailRequest, type SendOutcome } from './types';
 
 export interface OutgoingMail {
   to: { name: string; email: string };
@@ -62,8 +62,6 @@ const AT_ONCE = 5;
 const AGAIN_MINUTES = [5, 30, 180];
 
 export const dailyLimit = (s: Pick<Settings, 'communications'>): number => Math.max(1, Math.floor(s.communications.dailyLimit ?? DAILY_LIMIT));
-/** Kept free of news, so that a long mailing list never holds up a confirmation. */
-export const reserve = (limit: number): number => Math.min(50, Math.ceil(limit / 10));
 
 /** A request names its ids in its web address, which may not be too long: a large class is read in parts. */
 async function among<K extends CollectionName>(store: DataStore, name: K, field: string, ids: readonly (ID | null)[]): Promise<RecordTypes[K][]> {
@@ -150,8 +148,10 @@ const registerUrl = (settings: Settings, siteUrl: string | null) => (siteUrl && 
 async function weeklyMailing(d: MailDeps, settings: Settings, siteUrl: string | null, weekStart: ISODate, note: string, key: string, userId: ID | null, now: Date) {
   const email = await weeklyContent({ store: d.store, settings, weekStart, note, registerUrl: registerUrl(settings, siteUrl), unsubscribe: !!siteUrl });
   const { to } = groupOf({ who: 'news' }, { people: await d.store.collection('people').list(), enrollments: [], offerings: [], presenters: [] });
+  // After two days it is old news; but a list that is longer than the daily limit allows needs its days.
+  const days = Math.min(6, 1 + daysForNews(to.length, dailyLimit(settings)));
   const mailing: NewMailing = {
-    key, kind: 'weekly', content: { subject: email.subject, text: email.text, html: email.html }, news: true, expiresAt: inDays(now, 2),
+    key, kind: 'weekly', content: { subject: email.subject, text: email.text, html: email.html }, news: true, expiresAt: inDays(now, days),
     termId: settings.currentTermId, offeringIds: email.offeringIds, userId, to,
   };
   return { mailing, empty: !email.days.length };

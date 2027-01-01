@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { nextWeekly } from '../../../core/mail/due';
 import { sendableAddress } from '../../../core/mail/needs';
 import { UNSUBSCRIBE_MARK } from '../../../core/mail/marks';
+import { DAILY_LIMIT } from '../../../core/mail/types';
 import { SETTINGS_ID, type Settings } from '../../../core/model';
 import { useAction, useAuth, useCanSeeEmail, useQuery, useStore } from '../../../core/react';
 import { formatShortDate, formatTime, weekContaining } from '../../../core/schedule';
@@ -15,6 +16,7 @@ import { ConfirmDialog, Notice, TextAreaField, TextField, useSave, useToast } fr
 import { MailPreview } from '../mail/MailPreview';
 import { SendDialog } from '../mail/SendDialog';
 import type { Sending } from '../mail/useSending';
+import { LongList } from '../mail/LongList';
 import { registerAddress } from '../posters/registerAddress';
 import { fileSlug } from '../../../core/text';
 import { ExportButton, LoadError, useCsvExport } from '../reports/shared';
@@ -196,7 +198,10 @@ export function ComposeWeekly({ settings, sending }: { settings: Settings; sendi
         ) : recipients.length === 0 ? (
           <Notice tone="info">Nobody can be emailed yet. People need an email address and must allow email (People screen).</Notice>
         ) : sending.on ? (
+          <>
+          <LongList addresses={recipients.length} limit={communications.dailyLimit ?? DAILY_LIMIT} />
           <button type="button" className="btn-primary" onClick={() => setSendNow(true)}><Send className="w-5 h-5" aria-hidden="true" />Send it now…</button>
+          </>
         ) : (
           <>
             <CopyBox

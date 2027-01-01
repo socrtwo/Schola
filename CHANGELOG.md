@@ -74,7 +74,7 @@ browser can be imported from *Data & storage* or the setup wizard.
 - Reminders before each meeting (off to begin with): the day before, or 2, 3 or 7 days before.
 - Each person can be taken off the weekly email alone (on their record, and as the column *Weekly Email* in the CSV file). The weekly email has a link with which people take themselves off the list, and back on.
 - *Send to the printer* on Posters and in the catalog emails the PDF to the print shop named in *Settings → Email*.
-- A daily limit (400 to begin with) keeps the school's email account within what its provider allows; confirmations and notices go first. An email whose delivery is uncertain is never sent a second time by itself.
+- A daily limit (400 to begin with) keeps the school's email account within what its provider allows; confirmations and notices go first. When the mailing list is longer than a day allows, Schola says how many days the weekly email takes, and goes on until everybody has it (six days at most). An email whose delivery is uncertain is never sent a second time by itself.
 
 ### Upgrading a Supabase project
 - Projects made with an earlier build need `supabase/updates/schola-update-2.sql`, then `schola-update-3.sql`, `schola-update-4.sql`, `schola-update-5.sql` and `schola-update-6.sql` from the same folder (only those they do not have yet), each run once, **before** the new app is used with them. Version 2 also needs the `admin-users` function deployed again (guide, Part 11).

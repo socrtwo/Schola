@@ -1079,6 +1079,9 @@ var PRIORITY_OF = {
   weekly: 6
 };
 var DAILY_LIMIT = 400;
+var reserve = (limit) => Math.min(50, Math.ceil(limit / 10));
+var newsPerDay = (limit) => Math.max(1, limit - reserve(limit));
+var daysForNews = (addresses, limit) => Math.max(1, Math.ceil(addresses / newsPerDay(limit)));
 
 // src/core/mail/engine.ts
 var MAY_SEND = {
@@ -1095,7 +1098,6 @@ var SETTLE_MS = 2 * 6e4;
 var AT_ONCE = 5;
 var AGAIN_MINUTES = [5, 30, 180];
 var dailyLimit = (s) => Math.max(1, Math.floor(s.communications.dailyLimit ?? DAILY_LIMIT));
-var reserve = (limit) => Math.min(50, Math.ceil(limit / 10));
 async function among(store, name, field, ids) {
   const all = [...new Set(ids.filter((x) => !!x))];
   const parts2 = [];
@@ -1182,12 +1184,13 @@ var registerUrl = (settings2, siteUrl) => siteUrl && settings2.registration.publ
 async function weeklyMailing(d, settings2, siteUrl, weekStart, note2, key, userId, now) {
   const email = await weeklyContent({ store: d.store, settings: settings2, weekStart, note: note2, registerUrl: registerUrl(settings2, siteUrl), unsubscribe: !!siteUrl });
   const { to } = groupOf({ who: "news" }, { people: await d.store.collection("people").list(), enrollments: [], offerings: [], presenters: [] });
+  const days = Math.min(6, 1 + daysForNews(to.length, dailyLimit(settings2)));
   const mailing = {
     key,
     kind: "weekly",
     content: { subject: email.subject, text: email.text, html: email.html },
     news: true,
-    expiresAt: inDays(now, 2),
+    expiresAt: inDays(now, days),
     termId: settings2.currentTermId,
     offeringIds: email.offeringIds,
     userId,
