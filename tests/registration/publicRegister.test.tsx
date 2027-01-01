@@ -102,6 +102,8 @@ describe('PublicRegister', () => {
     expect(summary).toHaveTextContent('That email address does not look right.');
     expect(summary).toHaveTextContent('Please answer “Will you join us for lunch?”.');
     expect(screen.getByLabelText('First name')).toHaveAttribute('aria-invalid', 'true');
+    // The list takes the focus a frame later; only then is it read and pressed.
+    await vi.waitFor(() => expect(within(summary).getByRole('button', { name: 'Please enter your first name.' })).toHaveFocus());
     await user.click(within(summary).getByRole('button', { name: 'Please enter your last name.' }));
     expect(screen.getByLabelText('Last name')).toHaveFocus();
     expect(screen.getByRole('heading', { name: 'Your details' })).toBeInTheDocument();
