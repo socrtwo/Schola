@@ -208,27 +208,25 @@ server with SSL on port 465"). Supabase blocks the ports 25 and 587.
    presses their "unsubscribe" button.
 
 *On a phone or in a terminal, for example Termux.* The code is too long to
-paste on a phone. First make an access token: in the dashboard choose your
-picture → **Account preferences** → **Access Tokens** → **Generate new token**.
-Limit it to this project and to the permission **Edge Functions: Read and
-write**, and let it expire soon. Do not show it to anyone, and delete it on the
-same page when you are done. Then, with your own project's reference
-(the part of the Project URL before `.supabase.co`):
+paste on a phone, so a small installer fetches it.
 
-```
-pkg install -y curl
-REF=YOUR-PROJECT-REF
-read -rsp "Access token: " TOKEN; echo
-curl -fLo index.ts https://raw.githubusercontent.com/socrtwo/Schola/main/supabase/functions/school-mail/index.ts
-curl -sS -X POST "https://api.supabase.com/v1/projects/$REF/functions/deploy?slug=school-mail" \
-  -H "Authorization: Bearer $TOKEN" \
-  -F 'metadata={"name":"school-mail","entrypoint_path":"index.ts","verify_jwt":false}' \
-  -F 'file=@index.ts'
-unset TOKEN
-```
-
-The answer should contain `"slug":"school-mail"`. Look at **Edge Functions →
-school-mail → Details** once, and make sure that **Verify JWT** is off.
+1. In the dashboard open your picture → **Account preferences** → **Access
+   Tokens** → **Generate new token**. Limit it to this project and to the
+   permission **Edge Functions: Read and write** (*Read only* is not enough, and
+   *Edge function secrets* is something else), and let it expire soon. Do not
+   show it to anyone. Keep the page open.
+2. In the terminal, with your own project's reference (the part of the Project
+   URL before `.supabase.co`):
+   ```
+   pkg install -y curl
+   curl -fsSLO https://raw.githubusercontent.com/socrtwo/Schola/main/scripts/install-school-mail.sh
+   bash install-school-mail.sh YOUR-PROJECT-REF
+   ```
+3. When it asks, press **Copy** beside the token, come back, paste it, and press
+   Enter. Nothing shows while you paste. If the wrong thing was on the
+   clipboard, it says so and asks again.
+4. It ends with `DONE`, or says what is left to do. Then delete the token on the
+   page where you made it.
 
 To check it, open `https://YOUR-PROJECT-REF.supabase.co/functions/v1/school-mail`
 in a web browser. `Use POST.` means that the function answers and **Verify JWT**
