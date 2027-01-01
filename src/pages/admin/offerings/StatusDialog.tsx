@@ -1,8 +1,9 @@
 /** Changing an offering's status: draft → published → cancelled / archived (and back). */
 import { useId, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ConflictError } from '../../../core/errors';
 import type { Offering, OfferingStatus } from '../../../core/model';
-import { useAuth, useStore } from '../../../core/react';
+import { useAuth, usePermission, useStore } from '../../../core/react';
 import { Modal, Notice, useSave } from '../../../ui';
 import { changeStatus, offeringLabel } from './actions';
 import { STATUS_ACTION, STATUS_NEXT, STATUS_SHORT } from './shared';
@@ -11,8 +12,8 @@ import { STATUS_ACTION, STATUS_NEXT, STATUS_SHORT } from './shared';
 export function EnrolledWarning({ enrolled }: { enrolled: number }) {
   return (
     <Notice tone="warning" title={`${enrolled} ${enrolled === 1 ? 'person is' : 'people are'} enrolled; they will need to be told.`}>
-      Schola does not send cancellation notices yet (that comes in a later version). Please let each person know
-      yourself; their names and contact details are on the class roster.
+      They are not told by themselves. Write to them afterwards on the Emails screen, under “Write to a group”; names and
+      phone numbers are on the class roster.
     </Notice>
   );
 }
@@ -32,6 +33,8 @@ export function StatusDialog({ offering, enrolled, onClose }: {
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [conflict, setConflict] = useState(false);
+  const mayWrite = usePermission('communications.send');
+  const [cancelled, setCancelled] = useState(false);
 
   const submit = async () => {
     setSaving(true);
@@ -46,12 +49,23 @@ export function StatusDialog({ offering, enrolled, onClose }: {
       }
     }, `${offeringLabel(offering)} is now ${STATUS_SHORT[next].toLowerCase()}.`);
     setSaving(false);
-    if (out.ok) { onClose(); return; }
+    if (out.ok) { if (cancelling && mayWrite) setCancelled(true); else onClose(); return; }
     setConflict(isConflict);
     setProblem(out.error ?? 'Nothing was saved.');
   };
 
   const cancelling = next === 'cancelled' && enrolled > 0;
+  if (cancelled) {
+    return (
+      <Modal title={`${offeringLabel(offering)} is cancelled`} onClose={onClose}
+        footer={<>
+          <button type="button" className="btn-secondary" onClick={onClose}>Later</button>
+          <Link to={`/admin/reminders?cancelled=${offering.id}`} className="btn-primary">Write to them now</Link>
+        </>}>
+        <p className="text-base">{enrolled} {enrolled === 1 ? 'person has' : 'people have'} a place and {enrolled === 1 ? 'does' : 'do'} not know yet. The Emails screen has a letter ready that you can change.</p>
+      </Modal>
+    );
+  }
   return (
     <Modal
       title={`Change the status of ${offeringLabel(offering)}`}

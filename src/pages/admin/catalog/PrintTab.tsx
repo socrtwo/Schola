@@ -1,6 +1,6 @@
 /** PDF files, finishing the catalog, and what has changed since it was printed. */
 import { useState } from 'react';
-import { BookOpen, Copy, Download, FileCheck2, LockOpen } from 'lucide-react';
+import { BookOpen, Copy, Download, FileCheck2, LockOpen, Send } from 'lucide-react';
 import { recordAudit } from '../../../core/audit';
 import { changesAsText, changesSince } from '../../../core/catalog/changes';
 import { changeCatalog } from '../../../core/catalog/change';
@@ -9,12 +9,13 @@ import type { CatalogCheck } from '../../../core/catalog/checks';
 import { describeError } from '../../../core/errors';
 import type { Catalog, Offering } from '../../../core/model';
 import { dropFile, storeFile } from '../../../core/pictures';
-import { useAuth, useStore } from '../../../core/react';
+import { useAuth, useSettings, useStore } from '../../../core/react';
 import { fileSlug, formatDate, localISODate } from '../../../core/text';
 import { CheckboxField, ConfirmDialog, Notice, useToast } from '../../../ui';
 import { PDF_TYPE, useSaveFile } from '../../../ui/download';
 import type { Pictures } from '../../../ui/usePictures';
 import { useSaveWithConflict } from '../settings/saving';
+import { PrinterDialog } from '../mail/PrinterDialog';
 import type { ReadableCatalog } from './data';
 import { catalogPdf, LARGE_PRINT, type Edition } from './pdf';
 
@@ -37,6 +38,7 @@ export function PrintTab({ catalog, read, records, all, registerUrl, pictures, c
   mayFinish: boolean;
 }) {
   const store = useStore();
+  const settings = useSettings();
   const { user } = useAuth();
   const save = useSaveWithConflict();
   const saveFile = useSaveFile();
@@ -44,6 +46,7 @@ export function PrintTab({ catalog, read, records, all, registerUrl, pictures, c
   const [insides, setInsides] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [toPrinter, setToPrinter] = useState(false);
   const [onWebsite, setOnWebsite] = useState(catalog.printed?.onWebsite ?? true);
   const name = fileSlug(catalog.name, 'catalog');
   const make = (edition: Edition) => catalogPdf(read, records, registerUrl, pictures, edition, insides, catalog.name);
@@ -89,13 +92,18 @@ export function PrintTab({ catalog, read, records, all, registerUrl, pictures, c
     if (r.ok) await recordAudit(store, user, { action: 'update', collection: 'catalogs', recordId: catalog.id, summary });
     setBusy(null);
   };
+  const keptFile = async () => {
+    const meta = await store.collection('attachments').get(printed!.attachmentId!);
+    const blob = meta && await store.blobs?.get(meta.blobKey);
+    if (blob) return { name: meta!.name, bytes: new Uint8Array(await blob.arrayBuffer()) };
+    toast.error('The kept copy cannot be found.');
+    return null;
+  };
   const keptCopy = async () => {
     setBusy('copy');
     try {
-      const meta = await store.collection('attachments').get(printed!.attachmentId!);
-      const blob = meta && await store.blobs?.get(meta.blobKey);
-      if (blob) await saveFile(meta!.name, new Uint8Array(await blob.arrayBuffer()), PDF_TYPE);
-      else toast.error('The kept copy cannot be found.');
+      const file = await keptFile();
+      if (file) await saveFile(file.name, file.bytes, PDF_TYPE);
     } catch (err) { toast.error(describeError(err)); }
     setBusy(null);
   };
@@ -130,6 +138,7 @@ export function PrintTab({ catalog, read, records, all, registerUrl, pictures, c
         <div className="flex flex-wrap gap-3">
           {mayFinish && catalog.status === 'draft' && <button type="button" className="btn-primary" disabled={busy !== null} onClick={() => setAsking(true)}><FileCheck2 className="w-5 h-5" aria-hidden="true" />{busy === 'finish' ? 'Finishing…' : 'Finish the catalog'}</button>}
           {printed?.attachmentId && <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => void keptCopy()}><Download className="w-5 h-5" aria-hidden="true" />Get the finished copy</button>}
+          {mayFinish && settings.data && <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => setToPrinter(true)}><Send className="w-5 h-5" aria-hidden="true" />Send to the printer…</button>}
           {mayFinish && catalog.status === 'final' && <button type="button" className="btn-secondary" disabled={busy !== null} onClick={() => void set({ status: 'draft' }, 'The catalog can be changed again.', `Opened the ${catalog.name} again.`)}><LockOpen className="w-5 h-5" aria-hidden="true" />Open it again</button>}
         </div>
         {printed?.attachmentId && (
@@ -155,6 +164,11 @@ export function PrintTab({ catalog, read, records, all, registerUrl, pictures, c
             </>
           )}
         </section>
+      )}
+
+      {toPrinter && settings.data && (
+        <PrinterDialog what={`the ${catalog.name}`} settings={settings.data} kept={catalog.status === 'final' ? printed?.attachmentId : null} onClose={() => setToPrinter(false)}
+          file={async () => (catalog.status === 'final' && printed?.attachmentId ? keptFile() : { name: `${name}.pdf`, bytes: (await make('normal')).bytes })} />
       )}
 
       {asking && (

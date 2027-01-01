@@ -142,7 +142,7 @@ function shown(p: Person, key: MergeField): string {
   if (key === 'memberStatus') return MEMBER_STATUS_LABELS[p.memberStatus] ?? String(v);
   if (key === 'contactPrefs') {
     const c = p.contactPrefs;
-    return [c?.email && 'email', c?.sms && 'text', c?.mail && 'mail'].filter(Boolean).join(', ') || 'none';
+    return [c?.email && (c.weekly === false ? 'email (no news)' : 'email'), c?.sms && 'text', c?.mail && 'mail'].filter(Boolean).join(', ') || 'none';
   }
   return String(v);
 }

@@ -1,5 +1,5 @@
 /** What is due by the school's own clock, wherever the server or the device is. */
-import type { ISODate, Settings } from '../model';
+import type { ISODate, Registration, Settings } from '../model';
 import { addDays, weekdayOf, type WeekRange } from '../schedule';
 import { schoolTime } from '../calendar';
 import { defaultEmailWeek } from '../weekly';
@@ -55,3 +55,13 @@ export function reminderDue(s: Clock, now: Date): ISODate | null {
 export const endOfDay = (date: ISODate, zone: string): string => moment(date, 24 * 60 - 1, zone).toISOString();
 export const startOfDay = (date: ISODate, zone: string): string => moment(date, 0, zone).toISOString();
 export const inDays = (now: Date, days: number): string => new Date(now.getTime() + days * 24 * HOUR).toISOString();
+
+/** Registrations older than this are not confirmed by themselves. */
+export const LOOK_BACK_DAYS = 14;
+
+/** By the day on which it was entered: a paper form may carry an older date. `since`: when sending was switched on. */
+export function emailsByThemselves(s: Pick<Settings, 'communications'>, reg: Pick<Registration, 'createdAt' | 'source'>, since: string | null, now: Date): boolean {
+  if (s.communications.confirmations === false || reg.source === 'import' || !since) return false;
+  const oldest = inDays(now, -LOOK_BACK_DAYS);
+  return Date.parse(reg.createdAt) >= Math.max(Date.parse(since), Date.parse(oldest));
+}

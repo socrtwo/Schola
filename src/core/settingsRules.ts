@@ -3,6 +3,7 @@
  * Pure functions: each returns a map of field name → message safe to show
  * (empty when everything is fine). Screens show the message next to the field.
  */
+import { DAILY_LIMIT } from './mail/types';
 import type {
   CommunicationSettings, CustomFieldDef, ISODate, MembershipRules, NumberingSeries, OfferingKind,
   OrgProfile, PolicyPage, RegistrationRules, Term, TermSystem,
@@ -171,6 +172,11 @@ export function validateCommunications(c: CommunicationSettings): FieldErrors {
   if (!Number.isInteger(c.weeklyEmailDay) || c.weeklyEmailDay < 0 || c.weeklyEmailDay > 6) e.weeklyEmailDay = 'Choose a day.';
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(c.weeklyEmailTime)) e.weeklyEmailTime = 'Enter a time such as 17:00.';
   if (!blank(c.replyTo) && !isValidEmail(c.replyTo!)) e.replyTo = 'Enter an email address like office@example.org, or leave it empty.';
+  if (!blank(c.printerEmail) && !isValidEmail(c.printerEmail!)) e.printerEmail = 'Enter an email address like orders@example.org, or leave it empty.';
+  const days = c.remindDaysBefore ?? 0;
+  if (!Number.isInteger(days) || days < 0 || days > 14) e.remindDaysBefore = 'Choose how many days before.';
+  const limit = c.dailyLimit ?? DAILY_LIMIT;
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100_000) e.dailyLimit = `Enter a whole number, for example ${DAILY_LIMIT}.`;
   return e;
 }
 

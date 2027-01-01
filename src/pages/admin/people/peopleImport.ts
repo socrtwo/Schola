@@ -24,7 +24,7 @@ import { isISODate, isRealDate, isValidEmail, normalizeName, splitName } from '.
 type Column =
   | 'firstName' | 'lastName' | 'name' | 'studentNumber' | 'email' | 'phone' | 'cellPhone' | 'building' | 'unit' | 'street' | 'city' | 'state' | 'zip' | 'birthDate'
   | 'memberStatus' | 'memberSince' | 'emergencyContactName' | 'emergencyContactPhone' | 'accessibilityNeeds'
-  | 'howHeard' | 'notes' | 'prefEmail' | 'prefSms' | 'prefMail';
+  | 'howHeard' | 'notes' | 'prefEmail' | 'prefNews' | 'prefSms' | 'prefMail';
 
 /** Column names accepted for each field (compared lower-case, without punctuation). */
 const HEADERS: Record<Column, string[]> = {
@@ -50,6 +50,7 @@ const HEADERS: Record<Column, string[]> = {
   howHeard: ['how heard', 'how they heard', 'heard about us', 'how they heard about us'],
   notes: ['notes', 'note', 'comments'],
   prefEmail: ['contact by email', 'ok to email'],
+  prefNews: ['weekly email', 'newsletter'],
   prefSms: ['contact by text', 'ok to text'],
   prefMail: ['contact by mail', 'ok to mail'],
 };
@@ -206,7 +207,7 @@ export function planPeopleImport(csvText: string, existing: readonly Person[], c
       emergencyContactName: get('emergencyContactName') || undefined,
       emergencyContactPhone: get('emergencyContactPhone') || undefined,
       accessibilityNeeds: get('accessibilityNeeds') || undefined,
-      contactPrefs: { email: pref('prefEmail', !!email), sms: pref('prefSms', false), mail: pref('prefMail', true) },
+      contactPrefs: { email: pref('prefEmail', !!email), sms: pref('prefSms', false), mail: pref('prefMail', true), ...(parseYesNo(get('prefNews')) === false && pref('prefEmail', !!email) ? { weekly: false } : {}) },
       howHeard: get('howHeard') || undefined,
       notes: get('notes') || undefined,
       mergedIntoId: null,

@@ -82,7 +82,7 @@ export function PersonDetail({ personId, onBack, onOpenPerson }: Props) {
       ['Address', [person.street, [person.city, person.state].filter(Boolean).join(', '), person.zip].filter(Boolean).join(' ')],
       ['Emergency contact', [person.emergencyContactName, person.emergencyContactPhone ? formatPhone(person.emergencyContactPhone) : ''].filter(Boolean).join(', ')],
     ] as [string, string][] : []),
-    ['Contact by', [person.contactPrefs?.email && 'email', person.contactPrefs?.sms && 'text message', person.contactPrefs?.mail && 'mail'].filter(Boolean).join(', ') || 'No preference recorded'],
+    ['Contact by', [person.contactPrefs?.email && (person.contactPrefs.weekly === false ? 'email (not the weekly email and news)' : 'email'), person.contactPrefs?.sms && 'text message', person.contactPrefs?.mail && 'mail'].filter(Boolean).join(', ') || 'No preference recorded'],
     ...(person.unlisted ? [['Online registration list', 'Not on it: they register with staff']] as [string, string][] : []),
     ...(showContact ? [['Accessibility needs', person.accessibilityNeeds ?? ''] as [string, string]] : []),
     ['How they heard about us', person.howHeard ?? ''],

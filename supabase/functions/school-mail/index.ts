@@ -880,6 +880,12 @@ function reminderDue(s, now) {
 var endOfDay = (date, zone) => moment(date, 24 * 60 - 1, zone).toISOString();
 var startOfDay = (date, zone) => moment(date, 0, zone).toISOString();
 var inDays = (now, days) => new Date(now.getTime() + days * 24 * HOUR).toISOString();
+var LOOK_BACK_DAYS = 14;
+function emailsByThemselves(s, reg, since, now) {
+  if (s.communications.confirmations === false || reg.source === "import" || !since) return false;
+  const oldest = inDays(now, -LOOK_BACK_DAYS);
+  return Date.parse(reg.createdAt) >= Math.max(Date.parse(since), Date.parse(oldest));
+}
 
 // src/core/mail/marks.ts
 var NAME_MARK = "[[schola:name]]";
@@ -1086,7 +1092,6 @@ var MAY_SEND = {
   test: ["settings.manage"]
 };
 var SETTLE_MS = 2 * 6e4;
-var LOOK_BACK_DAYS = 14;
 var AT_ONCE = 5;
 var AGAIN_MINUTES = [5, 30, 180];
 var dailyLimit = (s) => Math.max(1, Math.floor(s.communications.dailyLimit ?? DAILY_LIMIT));
@@ -1149,8 +1154,8 @@ async function confirmationMailings(store, settings2, regs, key, userId, now) {
 }
 async function planConfirmations(d, settings2, since, now) {
   if (settings2.communications.confirmations === false) return;
-  const oldest = new Date(now.getTime() - LOOK_BACK_DAYS * 864e5).toISOString();
-  const recent = (await d.store.collection("registrations").list({ where: { createdAt: { gte: since > oldest ? since : oldest } } })).filter((r) => r.status !== "cancelled" && r.source !== "import" && !r.confirmation.emailedAt && now.getTime() - Date.parse(r.createdAt) >= SETTLE_MS);
+  const oldest = inDays(now, -LOOK_BACK_DAYS);
+  const recent = (await d.store.collection("registrations").list({ where: { createdAt: { gte: since > oldest ? since : oldest } } })).filter((r) => r.status !== "cancelled" && emailsByThemselves(settings2, r, since, now) && !r.confirmation.emailedAt && now.getTime() - Date.parse(r.createdAt) >= SETTLE_MS);
   const key = (r) => `confirmation:${r.id}`;
   const known = await d.queue.known(recent.map(key));
   const todo = recent.filter((r) => !known.has(key(r))).slice(0, 50);
@@ -1172,6 +1177,7 @@ async function weeklyContent({ store, settings: settings2, weekStart, note: note
     unsubscribeUrl: unsubscribe ? UNSUBSCRIBE_MARK : null
   });
 }
+var LARGEST_FILES = 18 * 1048576;
 var registerUrl = (settings2, siteUrl) => siteUrl && settings2.registration.publicFormEnabled ? `${siteUrl}#/register` : null;
 async function weeklyMailing(d, settings2, siteUrl, weekStart, note2, key, userId, now) {
   const email = await weeklyContent({ store: d.store, settings: settings2, weekStart, note: note2, registerUrl: registerUrl(settings2, siteUrl), unsubscribe: !!siteUrl });
@@ -1363,6 +1369,8 @@ async function handleRequest(d, req, userId) {
       if (!email) throw new DomainError("no-printer", "The address of the printer is missing or not right. Enter it in Settings, under Email.");
       const files = await among(store, "attachments", "id", req.attachmentIds);
       if (!files.length || files.length < unique(req.attachmentIds).length) throw new DomainError("no-file", "The file to send is no longer there. Nothing was sent.");
+      const size = files.reduce((n, f) => n + f.size, 0);
+      if (size > LARGEST_FILES) throw new DomainError("too-large", `The file has ${Math.ceil(size / 1048576)} MB, and most mail accounts take no more than ${LARGEST_FILES / 1048576} MB. Save the PDF and bring it to the printer on a memory stick. Nothing was sent.`);
       const content = printerEmail(req.subject, req.text, await recordsFor(store, settings2, []));
       await add({
         ...common,

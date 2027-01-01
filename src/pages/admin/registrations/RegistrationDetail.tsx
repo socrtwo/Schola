@@ -1,11 +1,18 @@
 /**
  * One registration: who, which places, amounts (read only; payments and
- * refunds belong on the Payments screen), notes, the confirmation log, and
- * a printable receipt. Cancelling a seat offers it to the first person on the
- * waitlist; nothing is sent to anyone automatically.
+ * refunds belong on the Payments screen), notes, the confirmation (email,
+ * letter and what was sent), and a printable receipt. Cancelling a seat offers
+ * it to the first person on the waitlist. Nobody is told of a change by itself:
+ * staff are offered the email to send.
  */
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft, FileText, Mail, Printer } from 'lucide-react';
+import { describeError } from '../../../core/errors';
+import { confirmationEmail } from '../../../core/mail/confirmation';
+import { confirmationFacts, type MailRecords } from '../../../core/mail/facts';
+import { peopleToEmail } from '../../../core/mail/group';
+import { emailProblem, PROBLEM_WORDS } from '../../../core/mail/needs';
+import { cancelledEmail, placeEmail } from '../../../core/mail/notices';
 import type { AppUser, Enrollment, ID, Offering, Payment, Person, Registration, Settings, Term } from '../../../core/model';
 import { formatCents, sumCents } from '../../../core/money';
 import { personName } from '../../../core/people';
@@ -16,12 +23,20 @@ import {
 import { describeSchedule } from '../../../core/schedule';
 import { formatDate, formatPhone, localISODate } from '../../../core/text';
 import { ConfirmDialog, Notice, TableBox, TextAreaField, useToast } from '../../../ui';
+import { PDF_TYPE, useSaveFile } from '../../../ui/download';
+import { lettersPdf } from '../mail/letterFiles';
+import { SendDialog } from '../mail/SendDialog';
+import { useMailRecords } from '../mail/useMailRecords';
+import { useSending, type Sending } from '../mail/useSending';
+import { logHandedOff } from '../reminders/logMessage';
 import { giveOverpayment } from '../payments/recordPayment';
 import { howToPay, priceText, staffErrorMessage } from '../../shared/registration/text';
 import { enrollmentStatus, formatMoment, SOURCE_LABEL, STATUS_LABEL, STATUS_TONE } from './labels';
 
 interface Props {
   registration: Registration;
+  /** To name the confirmation code of somebody who gets a place. */
+  registrations: readonly Registration[];
   person: Person | null;
   /** Every enrollment of every offering (to count free seats). */
   allEnrollments: readonly Enrollment[];
@@ -36,6 +51,8 @@ interface Props {
 }
 
 interface Offer { offeringId: ID; enrollment: Enrollment }
+/** A change that the person does not know about yet. */
+interface News { kind: 'cancelled' | 'place'; personId: ID; enrollments: Enrollment[] }
 
 const CHANNELS: { key: ConfirmationChannel; field: keyof Registration['confirmation']; label: string }[] = [
   { key: 'emailed', field: 'emailedAt', label: 'Emailed' },
@@ -44,7 +61,7 @@ const CHANNELS: { key: ConfirmationChannel; field: keyof Registration['confirmat
   { key: 'printed', field: 'printedAt', label: 'Printed' },
 ];
 
-export function RegistrationDetail({ registration: reg, person, allEnrollments, offerings, people, payments, terms, users, settings, onBack }: Props) {
+export function RegistrationDetail({ registration: reg, registrations, person, allEnrollments, offerings, people, payments, terms, users, settings, onBack }: Props) {
   const store = useStore();
   const { user } = useAuth();
   const toast = useToast();
@@ -60,6 +77,13 @@ export function RegistrationDetail({ registration: reg, person, allEnrollments, 
   const [busy, setBusy] = useState(false);
   const [giving, setGiving] = useState(false);
   const canRecordPayments = usePermission('payments.record');
+  const canEnter = usePermission('registrations.enter');
+  const mayLogMessages = usePermission('communications.send');
+  const sending = useSending();
+  const { records } = useMailRecords();
+  const saveFile = useSaveFile();
+  const [news, setNews] = useState<News[]>([]);
+  const [writing, setWriting] = useState<News | 'confirmation' | null>(null);
 
   // Opening another registration starts its notes box afresh.
   useEffect(() => { setNotes(reg.notes ?? ''); setNotesError(null); }, [reg.id]);
@@ -91,20 +115,28 @@ export function RegistrationDetail({ registration: reg, person, allEnrollments, 
     }
   };
 
+  const tellLater = (n: News) => setNews(list => [...list, n]);
+  const told = (n: News) => setNews(list => list.filter(x => x !== n));
   const doCancel = async (e: Enrollment) => {
     setToCancel(null);
     const r = await run(() => cancelEnrollment(store, e.id, user, { expectedVersion: e.version }), `Cancelled the place in ${offeringName(e.offeringId)}.`);
-    if (r.ok && r.value?.nextOnWaitlist) setOffers(o => [...o, { offeringId: e.offeringId, enrollment: r.value!.nextOnWaitlist! }]);
+    if (!r.ok) return;
+    tellLater({ kind: 'cancelled', personId: e.personId, enrollments: [e] });
+    if (r.value?.nextOnWaitlist) setOffers(o => [...o, { offeringId: e.offeringId, enrollment: r.value!.nextOnWaitlist! }]);
   };
   const doCancelAll = async () => {
     setCancelAll(false);
+    const held = mine.filter(e => e.status !== 'cancelled');
     const r = await run(() => cancelRegistration(store, reg.id, user, { expectedVersion: reg.version }), `Cancelled registration ${reg.confirmationCode}.`);
+    if (r.ok && held.length) tellLater({ kind: 'cancelled', personId: reg.personId, enrollments: held });
     if (r.ok && r.value) setOffers(o => [...o, ...r.value!.offers.map(x => ({ offeringId: x.offeringId, enrollment: x.nextOnWaitlist }))]);
   };
   const promote = async (e: Enrollment) => {
     const r = await run(() => promoteFromWaitlist(store, e.id, user),
-      `${nameOf(e.personId)} now has a place in ${offeringName(e.offeringId)}. Nothing was sent to them: please let them know.`);
-    if (r.ok) setOffers(o => o.filter(x => x.enrollment.id !== e.id));
+      `${nameOf(e.personId)} now has a place in ${offeringName(e.offeringId)}. Nothing was sent to them yet: please let them know.`);
+    if (!r.ok) return;
+    setOffers(o => o.filter(x => x.enrollment.id !== e.id));
+    tellLater({ kind: 'place', personId: e.personId, enrollments: [e] });
   };
   const saveNotes = async () => {
     setNotesError(null);
@@ -112,6 +144,17 @@ export function RegistrationDetail({ registration: reg, person, allEnrollments, 
     if (!r.ok) setNotesError(r.error ?? 'Not saved.');
   };
   const log = (channel: ConfirmationChannel) => run(() => updateRegistration(store, reg, { kind: 'logged', channel }, user), 'Recorded.');
+  const makeLetter = async () => {
+    if (!records || !person) return;
+    setBusy(true);
+    try {
+      const { bytes, letters } = await lettersPdf([{ registration: reg, person }], { enrollments: allEnrollments, payments }, records, localISODate());
+      if (letters.length) await saveFile(`confirmation-${reg.confirmationCode}.pdf`, bytes, PDF_TYPE);
+      else toast.info('There is nothing left to confirm in this registration.');
+    } catch (err) { toast.error(describeError(err), 'The letter could not be made.'); }
+    setBusy(false);
+  };
+  const noEmail = emailProblem(person);
   const confirm = () => run(() => updateRegistration(store, reg, { kind: 'confirm' }, user), `Registration ${reg.confirmationCode} marked as confirmed.`);
 
   return (
@@ -151,9 +194,18 @@ export function RegistrationDetail({ registration: reg, person, allEnrollments, 
                 </li>
               ))}
             </ul>
-            <p className="mt-2 text-sm">Nothing is sent automatically. If you give the place, contact the person yourself.</p>
+            <p className="mt-2 text-sm">Nobody is told by itself. If you give the place, Schola offers you the email to send.</p>
           </Notice>
         )}
+        {news.map(n => (
+          <Notice key={`${n.kind}-${n.enrollments.map(e => e.id).join()}`} tone="info" title={`Does ${nameOf(n.personId)} know?`}
+            action={<span className="flex flex-wrap gap-2">
+              <button type="button" className="btn-primary" disabled={!records} onClick={() => setWriting(n)}><Mail className="w-5 h-5" aria-hidden="true" />Write the email</button>
+              <button type="button" className="btn-secondary" onClick={() => told(n)}>They know</button>
+            </span>}>
+            {n.kind === 'place' ? 'They have a place now' : n.enrollments.length === 1 ? 'Their place is cancelled' : 'Their places are cancelled'}: {n.enrollments.map(e => offeringName(e.offeringId)).join('; ')}. Nothing was sent to them yet.
+          </Notice>
+        ))}
 
         <section className="card space-y-2" aria-labelledby="reg-person-h">
           <h2 id="reg-person-h" className="text-lg font-bold">Person</h2>
@@ -269,14 +321,27 @@ export function RegistrationDetail({ registration: reg, person, allEnrollments, 
         </section>
 
         <section className="card space-y-3" aria-labelledby="reg-log-h">
-          <h2 id="reg-log-h" className="text-lg font-bold">Confirmation sent</h2>
-          <p className="text-sm text-gray-700">Schola does not send confirmations by itself here. Record each way you sent it.</p>
+          <h2 id="reg-log-h" className="text-lg font-bold">Confirmation</h2>
+          <p className="text-base text-gray-800">{sending.on
+            ? 'Schola emails it by itself and notes that here. Record the other ways in which you sent it.'
+            : 'Schola does not send anything by itself here. Record each way you sent it.'}</p>
+          {(canEdit || canEnter) && reg.status !== 'cancelled' && person && (
+            <p className="flex flex-wrap gap-2">
+              <button type="button" className="btn-secondary" disabled={busy || !records || !!noEmail} onClick={() => setWriting('confirmation')}>
+                <Mail className="w-5 h-5" aria-hidden="true" />{reg.confirmation.emailedAt ? 'Email it again' : 'Email it'}
+              </button>
+              <button type="button" className="btn-secondary" disabled={busy || !records} onClick={() => void makeLetter()}>
+                <FileText className="w-5 h-5" aria-hidden="true" />Make the letter (PDF)
+              </button>
+              {noEmail && canSeeEmail && <span className="text-base self-center">{PROBLEM_WORDS[noEmail]}</span>}
+            </p>
+          )}
           <ul className="space-y-2 text-base">
             {CHANNELS.map(c => (
               <li key={c.key} className="flex flex-wrap items-center gap-3">
                 <span className="w-24 font-semibold">{c.label}</span>
                 <span>{reg.confirmation[c.field] ? formatMoment(reg.confirmation[c.field]) : 'Not yet'}</span>
-                {canEdit && (
+                {(canEdit || canEnter) && (
                   <button type="button" className="btn-ghost" disabled={busy} onClick={() => log(c.key)}>
                     Record as {c.label.toLowerCase()} now
                   </button>
@@ -289,6 +354,28 @@ export function RegistrationDetail({ registration: reg, person, allEnrollments, 
 
       <Receipt reg={reg} person={person} enrollments={mine} offering={offering} payments={payments} settings={settings} />
 
+      {writing && records && person && writing === 'confirmation' && (
+        <SendDialog title={`Confirmation for ${personName(person)}`} sending={sending} to={peopleToEmail([person])}
+          content={() => { const f = confirmationFacts(reg, person, allEnrollments, payments, records); return f && confirmationEmail(f, records); }}
+          request={() => ({ kind: 'confirmation', registrationIds: [reg.id] })}
+          onOwn={async () => (await log('emailed')).ok} onClose={() => setWriting(null)} />
+      )}
+      {writing && records && writing !== 'confirmation' && (
+        <NewsDialog news={writing} person={people.find(p => p.id === writing.personId) ?? null}
+          code={registrations.find(r => r.id === writing.enrollments[0].registrationId)?.confirmationCode ?? null}
+          records={records} sending={sending}
+          onOwn={async subject => {
+            if (mayLogMessages) {
+              const r = await run(() => logHandedOff(store, user, writing.kind === 'place' ? 'confirmation' : 'cancellation', {
+                subject, recipientCount: 1, termId: reg.termId, offeringIds: writing.enrollments.map(e => e.offeringId),
+              }), 'Noted in the history of emails.');
+              if (!r.ok) return false;
+            }
+            told(writing);
+            return true;
+          }}
+          onClose={sent => { if (sent) told(writing); setWriting(null); }} />
+      )}
       {toCancel && (
         <ConfirmDialog title="Cancel this place?" confirmLabel="Cancel the place" cancelLabel="Keep it" destructive
           onConfirm={() => void doCancel(toCancel)} onCancel={() => setToCancel(null)}>
@@ -304,6 +391,20 @@ export function RegistrationDetail({ registration: reg, person, allEnrollments, 
         </ConfirmDialog>
       )}
     </div>
+  );
+}
+
+/** Tells somebody about a place that was cancelled or given. */
+function NewsDialog({ news, person, code, records, sending, onOwn, onClose }: {
+  news: News; person: Person | null; code: string | null; records: MailRecords; sending: Sending;
+  onOwn: (subject: string) => Promise<boolean>; onClose: (sent: boolean) => void;
+}) {
+  const name = person ? personName(person) : 'Somebody';
+  const content = (note: string) => (news.kind === 'place' ? placeEmail(name, code, news.enrollments, note, records) : cancelledEmail(name, news.enrollments, note, records));
+  return (
+    <SendDialog title={`Tell ${name}`} sending={sending} to={person ? peopleToEmail([person]) : { to: [], cannot: [{ personId: news.personId, name, why: 'no-person' }] }} withNote
+      content={content} request={note => ({ kind: news.kind, enrollmentIds: news.enrollments.map(e => e.id), note })}
+      onOwn={() => onOwn(content('')?.subject ?? '')} onSent={() => onClose(true)} onClose={() => onClose(false)} />
   );
 }
 

@@ -3,6 +3,7 @@
  *
  *   #/                  welcome page or offerings  #/classes    offerings
  *   #/register          online registration        #/page/<slug>, #/who-we-are, #/directions, #/recordings, #/awards, #/donate
+ *   #/leave-list/<code>  leaving the mailing list
  *   #/signin?next=…     editors' sign-in          #/reset-password
  *   #/setup             first-run setup wizard
  *   #/admin             → #/admin/dashboard (or the person's first permitted screen)
@@ -21,6 +22,7 @@ import { PublicLayout } from './PublicLayout';
 import { ADMIN_ROUTES, PUBLIC_PAGES } from './routes';
 import { usePublicSchool } from './schoolStatus';
 import { NotFound, NotSetUp, PageLoading } from './ShellPages';
+import { LEAVE_PATH } from '../core/mail/links';
 import { Notice } from '../ui';
 
 /** Addresses from Schola 1.x (bookmarks, app shortcuts) and where they live now. */
@@ -75,6 +77,7 @@ export default function App() {
           <Route path="awards" element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.awards} /></WhenSetUp>} />
           <Route path="donate" element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.donate} /></WhenSetUp>} />
           <Route path="register" element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.register} /></WhenSetUp>} />
+          <Route path={`${LEAVE_PATH}/:code`} element={<WhenSetUp><LazyPage component={PUBLIC_PAGES.leaveList} /></WhenSetUp>} />
           <Route path="signin" element={<LazyPage component={PUBLIC_PAGES.signIn} />} />
           <Route path="reset-password" element={<LazyPage component={PUBLIC_PAGES.resetPassword} />} />
           <Route path="setup" element={<SetupGuard><LazyPage component={PUBLIC_PAGES.setup} /></SetupGuard>} />

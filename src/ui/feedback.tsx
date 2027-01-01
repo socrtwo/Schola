@@ -3,11 +3,12 @@ import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 import { useAction, type ActionResult } from '../core/react';
 
 type Kind = 'success' | 'error' | 'info';
-interface Toast { id: number; kind: Kind; text: string }
+interface Toast { id: number; kind: Kind; text: string; lead?: string }
 
 interface ToastApi {
   success(text: string): void;
-  error(text: string): void;
+  /** `lead`: the first words, when it was not about saving, e.g. 'Not sent.' */
+  error(text: string, lead?: string): void;
   info(text: string): void;
 }
 
@@ -31,9 +32,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     if (timer) { clearTimeout(timer); timers.current.delete(id); }
   }, []);
 
-  const push = useCallback((kind: Kind, text: string) => {
+  const push = useCallback((kind: Kind, text: string, lead?: string) => {
     const id = nextId.current++;
-    setToasts(list => [...list.filter(t => t.text !== text).slice(-3), { id, kind, text }]);
+    setToasts(list => [...list.filter(t => t.text !== text).slice(-3), { id, kind, text, lead }]);
     if (LIFETIME_MS[kind] > 0) timers.current.set(id, setTimeout(() => dismiss(id), LIFETIME_MS[kind]));
   }, [dismiss]);
 
@@ -44,7 +45,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const api = useMemo<ToastApi>(() => ({
     success: text => push('success', text),
-    error: text => push('error', text),
+    error: (text, lead) => push('error', text, lead),
     info: text => push('info', text),
   }), [push]);
 
@@ -78,7 +79,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           {toasts.filter(t => t.kind === 'error').map(t => (
             <div key={t.id} className={`${style.error} rounded-xl shadow-lg px-4 py-3 flex items-start gap-3 text-base`}>
               <AlertTriangle className="w-5 h-5 mt-0.5 shrink-0" aria-hidden="true" />
-              <p className="flex-1"><span className="font-semibold">Not saved. </span>{t.text}</p>
+              <p className="flex-1"><span className="font-semibold">{t.lead ?? 'Not saved.'} </span>{t.text}</p>
               <button type="button" onClick={() => dismiss(t.id)} className="shrink-0 min-h-[44px] min-w-[44px] -my-2.5 -mr-3 flex items-center justify-center rounded hover:bg-white/20" aria-label="Dismiss message">
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>

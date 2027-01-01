@@ -13,7 +13,7 @@ import type { Permission } from '../roles';
 import type { DataStore, Query } from '../store';
 import { DomainError } from '../errors';
 import { confirmationEmail } from './confirmation';
-import { endOfDay, inDays, reminderDue, startOfDay, weeklyDue } from './due';
+import { emailsByThemselves, endOfDay, inDays, LOOK_BACK_DAYS, reminderDue, startOfDay, weeklyDue } from './due';
 import { byId, confirmationFacts, type MailRecords } from './facts';
 import { groupEmail, groupOf, holders, peopleToEmail } from './group';
 import { NAME_MARK, personalize, UNSUBSCRIBE_MARK } from './marks';
@@ -57,8 +57,6 @@ export const MAY_SEND: Record<MailRequest['kind'], readonly Permission[]> = {
 
 /** Staff may still be adding to a registration; and a place that was given by mistake can be taken back. */
 const SETTLE_MS = 2 * 60_000;
-/** Registrations older than this are not confirmed by themselves. */
-const LOOK_BACK_DAYS = 14;
 const AT_ONCE = 5;
 /** Waiting times after an address did not take an email; after the last one it is given up. */
 const AGAIN_MINUTES = [5, 30, 180];
@@ -124,10 +122,9 @@ async function confirmationMailings(
 
 async function planConfirmations(d: MailDeps, settings: Settings, since: string, now: Date): Promise<void> {
   if (settings.communications.confirmations === false) return;
-  const oldest = new Date(now.getTime() - LOOK_BACK_DAYS * 86_400_000).toISOString();
-  // By the day on which it was entered: a paper form may carry an older date.
+  const oldest = inDays(now, -LOOK_BACK_DAYS);
   const recent = (await d.store.collection('registrations').list({ where: { createdAt: { gte: since > oldest ? since : oldest } } }))
-    .filter(r => r.status !== 'cancelled' && r.source !== 'import' && !r.confirmation.emailedAt && now.getTime() - Date.parse(r.createdAt) >= SETTLE_MS);
+    .filter(r => r.status !== 'cancelled' && emailsByThemselves(settings, r, since, now) && !r.confirmation.emailedAt && now.getTime() - Date.parse(r.createdAt) >= SETTLE_MS);
   const key = (r: Registration) => `confirmation:${r.id}`;
   const known = await d.queue.known(recent.map(key));
   const todo = recent.filter(r => !known.has(key(r))).slice(0, 50);
@@ -144,6 +141,9 @@ export async function weeklyContent({ store, settings, weekStart, note, register
     venues: [...records.venues.values()], sessions, intro: note, registerUrl, unsubscribeUrl: unsubscribe ? UNSUBSCRIBE_MARK : null,
   });
 }
+
+/** Mail accounts take about 25 MB, and a file grows by a third on its way. */
+const LARGEST_FILES = 18 * 1_048_576;
 
 const registerUrl = (settings: Settings, siteUrl: string | null) => (siteUrl && settings.registration.publicFormEnabled ? `${siteUrl}#/register` : null);
 
@@ -319,6 +319,8 @@ export async function handleRequest(d: MailDeps, req: MailRequest, userId: ID | 
       if (!email) throw new DomainError('no-printer', 'The address of the printer is missing or not right. Enter it in Settings, under Email.');
       const files = await among(store, 'attachments', 'id', req.attachmentIds);
       if (!files.length || files.length < unique(req.attachmentIds).length) throw new DomainError('no-file', 'The file to send is no longer there. Nothing was sent.');
+      const size = files.reduce((n, f) => n + f.size, 0);
+      if (size > LARGEST_FILES) throw new DomainError('too-large', `The file has ${Math.ceil(size / 1_048_576)} MB, and most mail accounts take no more than ${LARGEST_FILES / 1_048_576} MB. Save the PDF and bring it to the printer on a memory stick. Nothing was sent.`);
       const content = printerEmail(req.subject, req.text, await recordsFor(store, settings, []));
       await add({
         ...common, key: requestKey('printer', files.map(f => f.id).sort().join(), now), kind: 'printer', expiresAt: inDays(now, 7), offeringIds: [],

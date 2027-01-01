@@ -6,11 +6,10 @@
  * One US Letter poster per one-off offering (kinds that do not recur:
  * lectures, workshops, trips…), for the coming week or a whole term, printed
  * all at once (one per page) or one at a time, or saved as PDF files
- * (posters/posterFiles.ts). Sending posters to a printer by email is planned
- * for a later version and the screen says so.
+ * (posters/posterFiles.ts), or emailed to the print shop (mail/PrinterDialog.tsx).
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Download, FolderArchive, Image as ImageIcon, Printer } from 'lucide-react';
+import { Download, FolderArchive, Image as ImageIcon, Printer, Send } from 'lucide-react';
 import { describeError } from '../../core/errors';
 import type { ID, Offering } from '../../core/model';
 import { usePermission, useQuery, useSettings, useStore } from '../../core/react';
@@ -19,6 +18,7 @@ import { fileSlug, isISODate, localISODate } from '../../core/text';
 import { defaultEmailWeek, weekLabel } from '../../core/weekly';
 import { EmptyState, Notice, PageHeader, SelectField, TextField, useToast } from '../../ui';
 import { PDF_TYPE, useSaveFile } from '../../ui/download';
+import { PrinterDialog } from './mail/PrinterDialog';
 import { Poster, POSTER_THEMES, PosterFrameStyles, type PosterTheme } from './posters/Poster';
 import { posterFile, ZIP_TYPE } from './posters/posterFiles';
 import { PosterStatus } from './posters/PosterStatus';
@@ -51,6 +51,7 @@ export default function Posters() {
   const [only, setOnly] = useState<ID | null>(null);
   const [printFailed, setPrintFailed] = useState(false);
   const [making, setMaking] = useState<string | null>(null);
+  const [toPrinter, setToPrinter] = useState(false);
   const saveFile = useSaveFile();
   const toast = useToast();
 
@@ -102,13 +103,20 @@ export default function Posters() {
     register,
     theme,
   });
+  const makeFile = async (which: Offering[], kind: 'one' | 'zip') => {
+    const title = which.length === 1 ? `Poster for ${which[0].title}` : `Posters for ${what}`;
+    const { bytes, missing } = await posterFile(store, which.map(posterProps), kind, title);
+    return { name: `${fileSlug(title, 'posters')}.${kind === 'zip' ? 'zip' : 'pdf'}`, bytes, missing };
+  };
+  const sayMissing = (missing: number) => {
+    if (missing) toast.error(`${missing === 1 ? 'One picture is' : `${missing} pictures are`} not in the file: it could not be opened, or its website does not let Schola copy it. Upload it on the offering's or presenter's page instead.`, 'Not complete.');
+  };
   const savePdf = async (which: Offering[], kind: 'one' | 'zip') => {
     setMaking(which.length === 1 ? which[0].id : kind);
-    const title = which.length === 1 ? `Poster for ${which[0].title}` : `Posters for ${what}`;
     try {
-      const { bytes, missing } = await posterFile(store, which.map(posterProps), kind, title);
-      await saveFile(`${fileSlug(title, 'posters')}.${kind === 'zip' ? 'zip' : 'pdf'}`, bytes, kind === 'zip' ? ZIP_TYPE : PDF_TYPE);
-      if (missing) toast.error(`${missing === 1 ? 'One picture is' : `${missing} pictures are`} not in the file: it could not be opened, or its website does not let Schola copy it. Upload it on the offering's or presenter's page instead.`);
+      const { name, bytes, missing } = await makeFile(which, kind);
+      await saveFile(name, bytes, kind === 'zip' ? ZIP_TYPE : PDF_TYPE);
+      sayMissing(missing);
     } catch (err) { toast.error(`The PDF could not be made: ${describeError(err)}`); }
     setMaking(null);
   };
@@ -134,6 +142,11 @@ export default function Posters() {
                 <FolderArchive className="w-5 h-5" aria-hidden="true" />{making === 'zip' ? 'Making the PDFs…' : 'A PDF for each, in one zip file'}
               </button>
             )}
+            {mayMake && (
+              <button type="button" className="btn-secondary" onClick={() => setToPrinter(true)}>
+                <Send className="w-5 h-5" aria-hidden="true" />Send to the printer…
+              </button>
+            )}
           </>
         )}
       />
@@ -141,8 +154,8 @@ export default function Posters() {
       <div className="print:hidden space-y-3">
         <Notice tone="info" title="PDF files and printing">
           “Save all as one PDF” makes one file with a page for each poster, for this printer or a print shop. Each poster is
-          one page of US Letter paper. You can also press Print and choose “Save as PDF” as the printer. Sending posters to a
-          print shop by email automatically will come in a later version of Schola.
+          one page of US Letter paper. You can also press Print and choose “Save as PDF” as the printer. “Send to the printer”
+          emails that file to the print shop named in Settings, under Email.
         </Notice>
         {register.reason && <Notice tone="info">{register.reason}</Notice>}
         {s && !s.org.name.trim() && <Notice tone="info">The posters do not name your school yet. Add its name and phone number in Settings.</Notice>}
@@ -212,6 +225,11 @@ export default function Posters() {
                 ))}
               </ul>
             </section>
+          )}
+
+          {toPrinter && s && (
+            <PrinterDialog what={list.length === 1 ? `the poster for ${list[0].title}` : `${list.length} posters for ${what}`} settings={s} onClose={() => setToPrinter(false)}
+              file={async () => { const made = await makeFile(list, 'one'); sayMissing(made.missing); return made; }} />
           )}
 
           {printed.length > 0 && (

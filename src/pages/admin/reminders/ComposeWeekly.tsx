@@ -1,13 +1,20 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, Mail } from 'lucide-react';
-import type { Settings } from '../../../core/model';
+import { CheckCircle2, Mail, Pin, Send } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { nextWeekly } from '../../../core/mail/due';
+import { sendableAddress } from '../../../core/mail/needs';
+import { UNSUBSCRIBE_MARK } from '../../../core/mail/marks';
+import { SETTINGS_ID, type Settings } from '../../../core/model';
 import { useAction, useAuth, useCanSeeEmail, useQuery, useStore } from '../../../core/react';
-import { formatTime, weekContaining } from '../../../core/schedule';
+import { formatShortDate, formatTime, weekContaining } from '../../../core/schedule';
 import { isISODate, localISODate } from '../../../core/text';
 import {
   buildWeeklyEmail, defaultEmailWeek, mailtoHref, weekLabel, weeklyRecipients,
 } from '../../../core/weekly';
-import { ConfirmDialog, Notice, TextAreaField, TextField, useToast } from '../../../ui';
+import { ConfirmDialog, Notice, TextAreaField, TextField, useSave, useToast } from '../../../ui';
+import { MailPreview } from '../mail/MailPreview';
+import { SendDialog } from '../mail/SendDialog';
+import type { Sending } from '../mail/useSending';
 import { registerAddress } from '../posters/registerAddress';
 import { fileSlug } from '../../../core/text';
 import { ExportButton, LoadError, useCsvExport } from '../reports/shared';
@@ -21,11 +28,12 @@ const MAILTO_MAX_PEOPLE = 50;
 const people = (n: number) => `${n} ${n === 1 ? 'person' : 'people'}`;
 
 /**
- * Prepare "This week at <school>": choose the week, check the wording, copy
- * the addresses and the text into your own email program, then record that
- * you sent it. Schola never claims to have sent anything itself.
+ * "This week at <school>": choose the week, check the wording, and send it
+ * from the school's account when the server sends emails. Otherwise copy the
+ * addresses and the text into your own email program, then record that you
+ * sent it: Schola never claims to have sent what it did not.
  */
-export function ComposeWeekly({ settings }: { settings: Settings }) {
+export function ComposeWeekly({ settings, sending }: { settings: Settings; sending: Sending }) {
   const store = useStore();
   const { user } = useAuth();
   const run = useAction();
@@ -38,13 +46,20 @@ export function ComposeWeekly({ settings }: { settings: Settings }) {
 
   const [weekDay, setWeekDay] = useState<string | null>(null);
   const [subjectDraft, setSubjectDraft] = useState<string | null>(null);
-  const [intro, setIntro] = useState('');
+  const [introDraft, setIntro] = useState<string | null>(null);
+  const [sendNow, setSendNow] = useState(false);
+  const save = useSave();
   const [confirming, setConfirming] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [recorded, setRecorded] = useState<string | null>(null);
 
   const week = weekDay && isISODate(weekDay) ? weekContaining(weekDay, settings.weekStartsOn) : coming;
+  const { communications } = settings;
+  /** Kept for the email that goes out by itself. */
+  const kept = communications.weeklyNote?.week === week.start ? communications.weeklyNote.text : '';
+  const intro = introDraft ?? kept;
+  const next = communications.weeklyEmailEnabled ? nextWeekly(settings, new Date()) : null;
   const offerings = useQuery('offerings', { where: { status: 'published' } });
   const presenters = useQuery('presenters');
   const venues = useQuery('venues');
@@ -61,9 +76,10 @@ export function ComposeWeekly({ settings }: { settings: Settings }) {
     presenters: presenters.data,
     venues: venues.data,
     sessions: sessions.data,
-    registerUrl: register.url,
+    registerUrl: sending.on && sending.status?.siteUrl && settings.registration.publicFormEnabled ? `${sending.status.siteUrl}#/register` : register.url,
     intro,
-  }), [settings, week.start, week.end, offerings.data, presenters.data, venues.data, sessions.data, register.url, intro]);
+    ...(sending.on && sending.status?.siteUrl ? { unsubscribeUrl: UNSUBSCRIBE_MARK } : {}),
+  }), [settings, sending.on, sending.status?.siteUrl, week.start, week.end, offerings.data, presenters.data, venues.data, sessions.data, register.url, intro]);
   const subject = subjectDraft ?? email.subject;
   const { recipients, skipped } = useMemo(() => weeklyRecipients(peopleQ.data), [peopleQ.data]);
   const addresses = recipients.map(r => r.email);
@@ -93,12 +109,23 @@ export function ComposeWeekly({ settings }: { settings: Settings }) {
 
   return (
     <div className="space-y-8">
-      <Notice tone="info" title="Schola does not send this email for you yet">
-        Copy the addresses and the text below into your own email program and send it from there.
-        Automatic sending every {WEEKDAYS[settings.communications.weeklyEmailDay] ?? 'Sunday'} needs the online (Supabase)
-        storage mode and will arrive in a later version.
-        {settings.communications.weeklyEmailEnabled && ` Your settings ask for it at ${formatTime(settings.communications.weeklyEmailTime)}; until then, please send it by hand.`}
-      </Notice>
+      {sending.on && next ? (
+        <Notice tone="success" title={`It goes out by itself on ${formatShortDate(next.date)} at ${formatTime(communications.weeklyEmailTime)}`}>
+          That email is about {weekLabel(next.week)}. If you send it yourself before then, it does not go out a second time. In a week without
+          any meetings it is left out, unless you keep a note for it.
+        </Notice>
+      ) : sending.on ? (
+        <Notice tone="info" title="It does not go out by itself">
+          Send it here, or ask an administrator to tick “Send the weekly email by itself” in Settings, under Email.
+        </Notice>
+      ) : (
+        <Notice tone="info" title="You send this email yourself">
+          Copy the addresses and the text below into your own email program and send it from there.{' '}
+          {sending.mail
+            ? <>Schola can send it every {WEEKDAYS[communications.weeklyEmailDay] ?? 'Sunday'} by itself once an administrator has switched sending on in <Link to="/admin/settings?tab=communications" className="underline font-semibold">Settings, under Email</Link>.</>
+            : `To have it sent every ${WEEKDAYS[communications.weeklyEmailDay] ?? 'Sunday'} by itself, the school's records must be in the online (Supabase) storage mode.`}
+        </Notice>
+      )}
 
       {loadError && <LoadError what="what the email needs" error={loadError} />}
 
@@ -122,11 +149,20 @@ export function ComposeWeekly({ settings }: { settings: Settings }) {
             : `It lists ${email.meetingCount} ${email.meetingCount === 1 ? 'meeting' : 'meetings'} of ${email.offeringIds.length} ${email.offeringIds.length === 1 ? 'offering' : 'offerings'}, including every meeting of repeating courses. Cancelled offerings are left out.`}
         </p>
         {register.reason && <p className="text-base text-gray-700">{register.reason}</p>}
-        <TextField label="Subject" value={subject} onChange={e => { setSubjectDraft(e.target.value); setRecorded(null); }} autoComplete="off" />
-        <CopyButton label="Copy the subject" text={subject} copiedMessage="The subject is copied. Paste it into the subject line." />
+        {!sending.on && <TextField label="Subject" value={subject} onChange={e => { setSubjectDraft(e.target.value); setRecorded(null); }} autoComplete="off" />}
+        {!sending.on && <CopyButton label="Copy the subject" text={subject} copiedMessage="The subject is copied. Paste it into the subject line." />}
         <TextAreaField label="A note at the top" optional rows={3} value={intro}
           help="For example a reminder about parking or a change of room." onChange={e => setIntro(e.target.value)} />
-        <div className="grid gap-6 lg:grid-cols-2">
+        {sending.on && next?.week.start === week.start && intro.trim() !== kept.trim() && (
+          <button type="button" className="btn-secondary" onClick={() => void save(async () => {
+            const weeklyNote = intro.trim() ? { week: week.start, text: intro.trim() } : undefined;
+            await store.collection('settings').update(SETTINGS_ID, { communications: { ...communications, weeklyNote } }, { expectedVersion: settings.version });
+          }, intro.trim() ? 'The note is kept. It will stand at the top of the email that goes out by itself.' : 'The note is taken off the email that goes out by itself.')}>
+            <Pin className="w-5 h-5" aria-hidden="true" />{intro.trim() ? 'Keep this note for the email that goes by itself' : 'Take the kept note away'}
+          </button>
+        )}
+        {sending.on && <MailPreview content={email} tall />}
+        {!sending.on && <div className="grid gap-6 lg:grid-cols-2">
           <div className="space-y-2">
             <CopyBox label="The email as plain text" text={email.text} rows={16} buttonLabel="Copy the email text"
               copiedMessage="The email text is copied. Paste it into the body of your email." />
@@ -138,7 +174,7 @@ export function ComposeWeekly({ settings }: { settings: Settings }) {
             <CopyButton label="Copy with formatting" text={email.text} html={email.html}
               copiedMessage="The formatted email is copied. Paste it into the body of your email." />
           </div>
-        </div>
+        </div>}
       </section>
 
       <section className="card space-y-4" aria-labelledby="weekly-step-3">
@@ -159,6 +195,8 @@ export function ComposeWeekly({ settings }: { settings: Settings }) {
           </Notice>
         ) : recipients.length === 0 ? (
           <Notice tone="info">Nobody can be emailed yet. People need an email address and must allow email (People screen).</Notice>
+        ) : sending.on ? (
+          <button type="button" className="btn-primary" onClick={() => setSendNow(true)}><Send className="w-5 h-5" aria-hidden="true" />Send it now…</button>
         ) : (
           <>
             <CopyBox
@@ -188,7 +226,7 @@ export function ComposeWeekly({ settings }: { settings: Settings }) {
         )}
       </section>
 
-      <section className="card space-y-4" aria-labelledby="weekly-step-4">
+      {!sending.on && <section className="card space-y-4" aria-labelledby="weekly-step-4">
         <h2 id="weekly-step-4" className="text-xl font-semibold text-gray-900">4. After you have sent it</h2>
         <p className="text-base text-gray-800">
           Schola cannot tell whether you pressed Send in your email program. When you have sent the email, record it
@@ -213,7 +251,15 @@ export function ComposeWeekly({ settings }: { settings: Settings }) {
         <button type="button" className="btn-primary" onClick={() => { setFailure(null); setConfirming(true); }} disabled={saving}>
           <CheckCircle2 className="w-5 h-5" aria-hidden="true" />I have sent this email
         </button>
-      </section>
+      </section>}
+
+      {sendNow && (
+        <SendDialog title={`Send “${email.subject}”?`} sending={sending} content={() => email}
+          to={{ to: recipients.filter(r => sendableAddress(r.email)).map(r => ({ personId: r.personId, name: r.name, email: r.email })), cannot: [] }}
+          request={() => ({ kind: 'weekly', weekStart: week.start, note: intro.trim() })}
+          onOwn={async () => (await save(() => logHandedOffWeekly(store, user, { subject: email.subject, recipientCount: recipients.length, termId: settings.currentTermId, offeringIds: email.offeringIds }), 'Noted in the history.')).ok}
+          onClose={() => setSendNow(false)} />
+      )}
 
       {confirming && (
         <ConfirmDialog

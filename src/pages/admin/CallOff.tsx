@@ -1,9 +1,12 @@
 /**
  * Snow and emergencies (#/admin/call-off): call off some or all of a day's
- * classes at once, and see whom to tell. The website shows it straight away.
+ * classes at once, and tell the people who registered. The website shows it straight away.
  */
 import { useMemo, useState } from 'react';
-import { CloudSnow, Copy } from 'lucide-react';
+import { CloudSnow, Copy, Mail } from 'lucide-react';
+import { peopleToEmail } from '../../core/mail/group';
+import { NAME_MARK } from '../../core/mail/marks';
+import { calledOffEmail } from '../../core/mail/notices';
 import type { ID, SessionLog } from '../../core/model';
 import { personName } from '../../core/people';
 import { useAuth, usePermission, useQuery, useStore } from '../../core/react';
@@ -12,6 +15,10 @@ import { meetingsOn } from '../../core/site';
 import { formatPhone, isISODate, localISODate } from '../../core/text';
 import { CheckboxField, ConfirmDialog, EmptyState, Notice, PageHeader, TextField, useSave, useToast } from '../../ui';
 import { callBackOn, callOffMeetings } from './calloff/callOff';
+import { SendDialog } from './mail/SendDialog';
+import { useMailRecords } from './mail/useMailRecords';
+import { useSending } from './mail/useSending';
+import { logHandedOff } from './reminders/logMessage';
 import { ExportButton, LoadError, offeringLabel, TableCard, TD, TH, useCsvExport } from './reports/shared';
 
 export default function CallOff() {
@@ -40,7 +47,7 @@ export default function CallOff() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Snow and emergencies" description="Call off classes for a day. The website, the weekly email and the mealtime announcements show it at once. Schola does not call or email people by itself: use the list below." />
+      <PageHeader title="Snow and emergencies" description="Call off classes for a day. The website, the weekly email and the mealtime announcements show it at once. Then tell the people who registered: nobody is called or emailed by itself." />
       {error && <LoadError what="the classes" error={error} />}
       <section className="card space-y-4" aria-labelledby="calloff-day">
         <h2 id="calloff-day" className="text-xl font-semibold">Which day?</h2>
@@ -76,7 +83,7 @@ export default function CallOff() {
         )}
       </section>
 
-      {offNow.size > 0 && real && <WhomToTell date={date} offeringIds={[...offNow.keys()]} titleOf={titleOf} />}
+      {offNow.size > 0 && real && <WhomToTell date={date} off={[...offNow.values()]} titleOf={titleOf} />}
 
       {upcoming.length > 0 && (
         <TableCard id="calloff-list" title="Called off from today on">
@@ -120,7 +127,16 @@ export default function CallOff() {
   );
 }
 
-function WhomToTell({ date, offeringIds, titleOf }: { date: string; offeringIds: ID[]; titleOf: (id: ID) => string }) {
+function WhomToTell({ date, off, titleOf }: { date: string; off: SessionLog[]; titleOf: (id: ID) => string }) {
+  const store = useStore();
+  const { user } = useAuth();
+  const save = useSave();
+  const sending = useSending();
+  const { records } = useMailRecords();
+  const maySend = [usePermission('offerings.callOff'), usePermission('communications.send')].some(Boolean);
+  const mayLog = usePermission('communications.send');
+  const [writing, setWriting] = useState(false);
+  const offeringIds = off.map(s => s.offeringId);
   const mayContact = usePermission('people.viewContact');
   const toast = useToast();
   const exportCsv = useCsvExport();
@@ -137,13 +153,34 @@ function WhomToTell({ date, offeringIds, titleOf }: { date: string; offeringIds:
     catch { toast.error('This device did not allow copying. Use Download instead.'); }
   };
   if (enrollments.loading || people.loading) return <p role="status">Loading the people to tell…</p>;
-  if (!mayContact) return <Notice title="Whom to tell">Your account does not show phone numbers and email addresses. Ask the registrar to tell the people who registered.</Notice>;
+  const classes = records ? off.flatMap(s => { const offering = records.offerings.get(s.offeringId); return offering ? [{ offering, reason: s.calledOffReason }] : []; }) : [];
+  const write = maySend && (sending.on || mayContact) && (
+    <button type="button" className="btn-primary" disabled={!classes.length} onClick={() => setWriting(true)}><Mail className="w-5 h-5" aria-hidden="true" />Email these people</button>
+  );
+  const dialog = writing && records && (
+    <SendDialog title={`Called off on ${formatShortDate(date)}`} sending={sending} withNote to={mayContact ? peopleToEmail(rows.map(r => r.p)) : null}
+      content={note => calledOffEmail(NAME_MARK, date, classes, note, records)}
+      request={note => ({ kind: 'called-off', date, offeringIds, note })}
+      onOwn={async () => !mayLog || (await save(() => logHandedOff(store, user, 'cancellation', {
+        subject: calledOffEmail('', date, classes, '', records).subject, recipientCount: rows.length, termId: records.settings.currentTermId, offeringIds,
+      }), 'Noted in the history of emails.')).ok}
+      onClose={() => setWriting(false)} />
+  );
+  if (!mayContact) {
+    return (
+      <Notice title="Whom to tell" action={write || undefined}>
+        Your account does not show phone numbers and email addresses. {sending.on ? 'The email goes to everybody with a place who can be emailed; ask the registrar to call the others.' : 'Ask the registrar to tell the people who registered.'}
+        {dialog}
+      </Notice>
+    );
+  }
   if (enrollments.error || people.error) return <LoadError what="the people to tell" error={(enrollments.error ?? people.error)!} />;
   const noEmail = rows.filter(r => !r.p.email?.trim()).length;
   return (
     <TableCard id="calloff-tell" title={`Whom to tell (${rows.length})`}
       description={rows.length ? `Everyone with a place in a class called off on ${formatShortDate(date)}.${noEmail ? ` ${noEmail} ${noEmail === 1 ? 'has' : 'have'} no email address: call them.` : ''}` : 'Nobody had registered.'}
       actions={rows.length > 0 && <>
+        {write}
         {emails.length > 0 && <button type="button" className="btn-secondary" onClick={() => void copy()}><Copy className="w-5 h-5" aria-hidden="true" />Copy email addresses</button>}
         <ExportButton onClick={() => exportCsv(`called-off-${date}`, [['Name', 'Phone', 'Email', 'Classes'], ...rows.map(r => [personName(r.p), r.p.phone, r.p.email, r.classes.map(titleOf).join('; ')])])} />
       </>}>
@@ -163,6 +200,7 @@ function WhomToTell({ date, offeringIds, titleOf }: { date: string; offeringIds:
           </tbody>
         </table>
       )}
+      {dialog}
     </TableCard>
   );
 }
