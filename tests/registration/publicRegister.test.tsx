@@ -68,8 +68,23 @@ describe('PublicRegister', () => {
     expect(screen.getByText(/Please pay \$125\.00 by check payable to “Example Lifelong Learning”/)).toBeInTheDocument();
     expect(screen.getByText(new RegExp(`Write your confirmation code ${regs[0].confirmationCode}`))).toBeInTheDocument();
     expect(sessionStorage.getItem('schola:registration-basket')).toBeNull();
+    expect(screen.queryByText(/also comes by email/)).not.toBeInTheDocument();
     const audit = await store.collection('audit').list({ where: { collection: 'registrations' } });
     expect(audit[0].userId).toBeNull();
+  });
+
+  it('promises an email only when the school sends them', async () => {
+    const user = userEvent.setup();
+    await renderWithSchool(<PublicRegister />, {
+      roles: null, seed: async s => { await seed(s); choose(seeded.painting.id); },
+      publicApi: s => { const api = localApi(s); return Object.assign(Object.create(api), { schoolInfo: async () => ({ ...await api.schoolInfo(), emailsConfirmations: true }) }); },
+    });
+    await user.click(await screen.findByRole('button', { name: /Continue/ }));
+    await screen.findByRole('heading', { name: 'Your details' });
+    await fillDetails(user);
+    await user.click(screen.getByRole('button', { name: /Continue/ }));
+    await user.click(await screen.findByRole('button', { name: 'Send my registration' }));
+    expect(await screen.findByText(/this confirmation also comes by email within a few minutes/)).toBeInTheDocument();
   });
 
   it('asks for what is missing, says so clearly, and saves nothing', async () => {
@@ -87,6 +102,8 @@ describe('PublicRegister', () => {
     expect(summary).toHaveTextContent('That email address does not look right.');
     expect(summary).toHaveTextContent('Please answer “Will you join us for lunch?”.');
     expect(screen.getByLabelText('First name')).toHaveAttribute('aria-invalid', 'true');
+    // The list takes the focus a frame later; only then is it read and pressed.
+    await vi.waitFor(() => expect(within(summary).getByRole('button', { name: 'Please enter your first name.' })).toHaveFocus());
     await user.click(within(summary).getByRole('button', { name: 'Please enter your last name.' }));
     expect(screen.getByLabelText('Last name')).toHaveFocus();
     expect(screen.getByRole('heading', { name: 'Your details' })).toBeInTheDocument();

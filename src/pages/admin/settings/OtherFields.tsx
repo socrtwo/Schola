@@ -1,7 +1,7 @@
-import type { CommunicationSettings, MembershipRules } from '../../../core/model';
+import type { MembershipRules } from '../../../core/model';
 import type { FieldErrors } from '../../../core/settingsRules';
-import { CheckboxField, Notice, SelectField, TextField } from '../../../ui';
-import { CentsField, RadioGroup, WEEKDAY_NAMES } from './fields';
+import { CheckboxField, SelectField, TextField } from '../../../ui';
+import { CentsField, RadioGroup } from './fields';
 
 export function MembershipFields({ value, onChange, errors = {} }: {
   value: MembershipRules;
@@ -23,39 +23,6 @@ export function MembershipFields({ value, onChange, errors = {} }: {
           <CentsField label="Membership fee" cents={value.feeCents} onCents={c => onChange({ ...value, feeCents: c })} error={errors.feeCents} />
         </>
       )}
-    </div>
-  );
-}
-
-export function CommunicationsFields({ value, onChange, errors = {} }: {
-  value: CommunicationSettings;
-  onChange: (next: CommunicationSettings) => void;
-  errors?: FieldErrors;
-}) {
-  const set = <K extends keyof CommunicationSettings>(k: K, v: CommunicationSettings[K]) => onChange({ ...value, [k]: v });
-  return (
-    <div className="space-y-4">
-      <Notice title="Automatic sending comes in a later version">
-        For now Schola prepares the weekly email of the coming week&apos;s offerings, and you send it from your own email
-        program. These choices say when it should be ready and whom it comes from.
-      </Notice>
-      <CheckboxField
-        label="Prepare a weekly email of the coming week's offerings"
-        checked={value.weeklyEmailEnabled}
-        onChange={e => set('weeklyEmailEnabled', e.target.checked)}
-      />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <SelectField label="Day of the week" value={String(value.weeklyEmailDay)}
-          onChange={e => set('weeklyEmailDay', Number(e.target.value))} error={errors.weeklyEmailDay}>
-          {WEEKDAY_NAMES.map((d, i) => <option key={d} value={i}>{d}</option>)}
-        </SelectField>
-        <TextField label="Time of day" type="time" help="For example 5:00 PM." value={value.weeklyEmailTime}
-          onChange={e => set('weeklyEmailTime', e.target.value)} error={errors.weeklyEmailTime} />
-      </div>
-      <TextField label="From name" optional help="The name people see, for example Example Lifelong Learning."
-        value={value.fromName ?? ''} onChange={e => set('fromName', e.target.value || undefined)} />
-      <TextField label="Replies go to" optional type="email" help="An email address, for example office@example.org."
-        value={value.replyTo ?? ''} onChange={e => set('replyTo', e.target.value || undefined)} error={errors.replyTo} />
     </div>
   );
 }

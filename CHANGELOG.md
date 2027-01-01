@@ -66,9 +66,18 @@ browser can be imported from *Data & storage* or the setup wizard.
 - What each meeting is about, and the fewest people an offering needs, for each offering.
 - *Address labels* on People (30 to a sheet, Avery 5160), one label for people in the same home if wanted, and *Name tags* on Rosters (8 to a sheet, Avery 5395).
 - In the Android and iPhone apps a file opens the phone's share window, where it is saved or sent; before, nothing arrived.
+- *Confirmations*: an email for everybody who registers, also on paper or by phone, with what they have, what it costs, how to pay and a calendar file; and a printed letter for everybody who did not register online or cannot be emailed. All letters come as one PDF. The address shows through the window of a #10 envelope, and a slip at the foot goes with the check. Each registration notes when its confirmation was emailed, mailed or printed. The dashboard counts the letters still to be mailed.
+- Sending emails from the school's own email account, in the online (Supabase) mode: an administrator sets up the function `school-mail` (guide, Part 4b) and switches sending on under *Settings → Email*, where a test can be sent first and Schola lists what will go out by itself. It is off to begin with, and off again after a backup is restored. In the other modes Schola prepares each email for one's own email program and never claims to have sent it.
+- The weekly email goes out by itself on the day and at the time the school chooses, with a note on top if wanted. In a week without meetings it is left out.
+- *Emails* (before: *Weekly email*): this week's email, *Write to a group* (the mailing list, a term, certain classes with or without their waitlist, or the presenters), and *Sent and waiting*: who got each email, who did not and why, with *Try the others again* and *Stop*.
+- Emails to the people concerned when a day is called off, a place or a whole offering is cancelled, or somebody gets a place from the waitlist. Schola offers them, and staff press the button.
+- Reminders before each meeting (off to begin with): the day before, or 2, 3 or 7 days before.
+- Each person can be taken off the weekly email alone (on their record, and as the column *Weekly Email* in the CSV file). The weekly email has a link with which people take themselves off the list, and back on.
+- *Send to the printer* on Posters and in the catalog emails the PDF to the print shop named in *Settings → Email*.
+- A daily limit (400 to begin with) keeps the school's email account within what its provider allows; confirmations and notices go first. An email whose delivery is uncertain is never sent a second time by itself.
 
 ### Upgrading a Supabase project
-- Projects made with an earlier build need `supabase/updates/schola-update-2.sql`, then `schola-update-3.sql`, `schola-update-4.sql` and `schola-update-5.sql` from the same folder (only those they do not have yet), each run once, **before** the new app is used with them. Version 2 also needs the `admin-users` function deployed again (guide, Part 11).
+- Projects made with an earlier build need `supabase/updates/schola-update-2.sql`, then `schola-update-3.sql`, `schola-update-4.sql`, `schola-update-5.sql` and `schola-update-6.sql` from the same folder (only those they do not have yet), each run once, **before** the new app is used with them. Version 2 also needs the `admin-users` function deployed again (guide, Part 11).
 - CSV import: a column headed *Cell* or *Mobile* now goes to the cell phone instead of the phone.
 
 ### Changed

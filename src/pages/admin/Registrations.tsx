@@ -72,6 +72,7 @@ export default function Registrations() {
     return (
       <RegistrationDetail
         registration={selected}
+        registrations={regs.data}
         person={personById.get(selected.personId) ?? null}
         allEnrollments={enrollments.data}
         offerings={offerings.data}

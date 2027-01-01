@@ -55,6 +55,11 @@ export function formatPrice(cents: Cents): string {
   return cents % 100 === 0 ? formatCents(cents).replace(/\.00$/, '') : formatCents(cents);
 }
 
+/** "$85", "Free". */
+export function priceText(cents: Cents): string {
+  return cents === 0 ? 'Free' : formatPrice(cents);
+}
+
 export function sumCents(values: Iterable<Cents>): Cents {
   let total = 0;
   for (const v of values) total += v;

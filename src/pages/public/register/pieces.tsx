@@ -97,6 +97,7 @@ export function Done({ saved, info, offerings, secondsLeft, onStay, onReset, hea
         <p className="mt-3 text-lg text-gray-800">
           Thank you{saved.firstName ? `, ${saved.firstName}` : ''}. Your registration has been saved. Please keep your confirmation code.
         </p>
+        {info.emailsConfirmations && <p className="mt-2 text-lg text-gray-800 print:hidden">If the school has your email address, this confirmation also comes by email within a few minutes. If you do not see it, look among the spam.</p>}
       </div>
       <div className="mx-auto max-w-xl bg-gray-50 border border-gray-300 rounded-xl p-5 print:bg-white print:border-black">
         <p className="text-base text-gray-700">Confirmation code</p>

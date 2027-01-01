@@ -12,6 +12,7 @@ import type { PublicRegistrationApi } from '../../src/core/publicRegistration';
 import { defaultSettings } from '../../src/core/defaults';
 import { MemoryStore } from '../../src/core/memoryStore';
 import { SchoolProvider } from '../../src/core/react';
+import type { MailService } from '../../src/core/mail/types';
 import type { Role } from '../../src/core/roles';
 import type { DataStore } from '../../src/core/store';
 import { ToastProvider } from '../../src/ui';
@@ -42,6 +43,8 @@ export interface RenderOptions {
   seed?: (store: DataStore) => Promise<void>;
   /** For public pages: the API they call (e.g. createLocalPublicApi(store) or a fake). */
   publicApi?: (store: DataStore) => PublicRegistrationApi | null;
+  /** A server that sends the school's emails (memoryMail.ts). */
+  mail?: (store: DataStore) => MailService;
 }
 
 export async function renderWithSchool(ui: ReactElement, opts: RenderOptions = {}): Promise<RenderResult & { store: DataStore; auth: TestAuth }> {
@@ -60,7 +63,7 @@ export async function renderWithSchool(ui: ReactElement, opts: RenderOptions = {
     userId: 'test-user', email: 'staff@example.org', displayName: 'Test User', roles, presenterId: opts.presenterId ?? null,
   });
   const result = render(
-    <SchoolProvider store={store} auth={auth} publicApi={opts.publicApi ? opts.publicApi(store) : null}>
+    <SchoolProvider store={store} auth={auth} publicApi={opts.publicApi ? opts.publicApi(store) : null} mail={opts.mail?.(store) ?? null}>
       <ToastProvider>
         <MemoryRouter initialEntries={[opts.route ?? '/']}>{ui}</MemoryRouter>
       </ToastProvider>

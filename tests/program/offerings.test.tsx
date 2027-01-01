@@ -351,6 +351,10 @@ describe('Status, copying and the grid', () => {
     await user.click(within(dialog).getByRole('radio', { name: /Cancel it/ }));
     expect(within(dialog).getByText('2 people are enrolled; they will need to be told.')).toBeTruthy();
     await user.click(within(dialog).getByRole('button', { name: 'Yes, cancel the offering' }));
+    // They are not told by themselves: Schola offers the letter.
+    const told = await screen.findByRole('dialog', { name: '150 “Painting for Beginners” is cancelled' });
+    expect(within(told).getByRole('link', { name: 'Write to them now' }).getAttribute('href')).toBe(`/admin/reminders?cancelled=${seeded.painting.id}`);
+    await user.click(within(told).getByRole('button', { name: 'Later' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect((await store.collection('offerings').get(seeded.painting.id))?.status).toBe('cancelled');
     const audit = await store.collection('audit').list();

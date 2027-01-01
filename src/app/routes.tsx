@@ -8,6 +8,7 @@
  *   #/classes         public: offerings open for registration (#/offerings is Schola 1's staff address)
  *   #/page/<slug>, #/who-we-are, #/directions, #/recordings, #/awards, #/donate   public: the school's website
  *   #/register        public: online registration
+ *   #/leave-list/<code>   public: leaving the mailing list, from the link in the weekly email
  *   #/signin          editors' sign-in ("the editors' URL" is #/admin)
  *   #/setup           first-run setup wizard (admins)
  *   #/admin/...       editors' screens below
@@ -15,7 +16,7 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import {
   Armchair, BadgeCheck, BarChart3, BookOpen, CalendarCheck2, CalendarDays, ClipboardList, CloudSnow, Database, FileText,
-  FolderOpen, Globe, GraduationCap, HeartHandshake, History, Home, Image, Landmark, Mail, MapPin, Megaphone, Mic, NotebookText, Palette, Receipt, Scale, ScrollText, Settings as SettingsIcon, ShieldCheck, Users,
+  FolderOpen, Globe, GraduationCap, HeartHandshake, History, Home, Image, Landmark, Mail, MailCheck, MapPin, Megaphone, Mic, NotebookText, Palette, Receipt, Scale, ScrollText, Settings as SettingsIcon, ShieldCheck, Users,
   Wallet, type LucideIcon,
 } from 'lucide-react';
 import type { Permission } from '../core/roles';
@@ -47,6 +48,7 @@ export const PUBLIC_PAGES = {
   awards: page(() => import('../pages/public/SitePages').then(m => ({ default: m.AwardsPage }))),
   donate: page(() => import('../pages/public/SitePages').then(m => ({ default: m.Donate }))),
   register: page(() => import('../pages/public/PublicRegister')),
+  leaveList: page(() => import('../pages/public/LeaveList')),
   signIn: page(() => import('../pages/auth/SignIn')),
   resetPassword: page(() => import('../pages/auth/ResetPassword')),
   setup: page(() => import('../pages/setup/SetupWizard')),
@@ -66,6 +68,7 @@ export const ADMIN_ROUTES: AdminRoute[] = [
   { path: 'people', label: 'People', icon: Users, group: 'Registration', permission: 'people.view', component: page(() => import('../pages/admin/People')) },
   { path: 'registrations', label: 'Registrations', icon: ScrollText, group: 'Registration', permission: 'registrations.view', component: page(() => import('../pages/admin/Registrations')) },
   { path: 'paper-entry', label: 'Enter paper form', icon: FileText, group: 'Registration', permission: 'registrations.enter', component: page(() => import('../pages/admin/PaperEntry')) },
+  { path: 'confirmations', label: 'Confirmations', icon: MailCheck, group: 'Registration', permission: ['registrations.edit', 'registrations.enter'], component: page(() => import('../pages/admin/Confirmations')) },
   { path: 'paper-form', label: 'Printable form', icon: FileText, group: 'Registration', permission: 'registrations.view', component: page(() => import('../pages/admin/PaperForm')) },
   { path: 'payments', label: 'Payments', icon: Wallet, group: 'Money', permission: 'payments.view', component: page(() => import('../pages/admin/Payments')) },
   { path: 'batches', label: 'Deposit batches', icon: Landmark, group: 'Money', permission: 'batches.manage', component: page(() => import('../pages/admin/Batches')) },
@@ -77,7 +80,7 @@ export const ADMIN_ROUTES: AdminRoute[] = [
   { path: 'website', label: 'Website', icon: Globe, group: 'Publicity', permission: 'site.edit', component: page(() => import('../pages/admin/Website')) },
   { path: 'announcements', label: 'Mealtime announcements', icon: Megaphone, group: 'Publicity', permission: 'publicity.edit', component: page(() => import('../pages/admin/Announcements')) },
   { path: 'posters', label: 'Posters', icon: Image, group: 'Publicity', permission: ['publicity.edit', 'posters.approve'], component: page(() => import('../pages/admin/Posters')) },
-  { path: 'reminders', label: 'Weekly email', icon: Mail, group: 'Publicity', permission: 'communications.send', component: page(() => import('../pages/admin/Reminders')) },
+  { path: 'reminders', label: 'Emails', icon: Mail, group: 'Publicity', permission: 'communications.send', component: page(() => import('../pages/admin/Reminders')) },
   { path: 'records', label: 'Council records', icon: FolderOpen, group: 'Council', permission: 'records.view', component: page(() => import('../pages/admin/Records')) },
   { path: 'awards', label: 'Awards', icon: GraduationCap, group: 'Council', permission: 'awards.view', component: page(() => import('../pages/admin/Awards')) },
   { path: 'access', label: 'Approve access', icon: BadgeCheck, group: 'Council', permission: 'users.approve', component: page(() => import('../pages/admin/AccessApprovals')) },

@@ -92,6 +92,18 @@ describe('planPeopleImport', () => {
   });
 });
 
+describe('the weekly email', () => {
+  it('is a wish of its own in the file, and comes back from it', () => {
+    const person = P('1', { firstName: 'Di', lastName: 'Ng', email: 'di@example.org', contactPrefs: { email: true, sms: false, mail: true, weekly: false } });
+    const rows = peopleExportRows([person], [], true);
+    expect(rows[1][rows[0].indexOf('Weekly Email')]).toBe('No');
+    const plan = planPeopleImport(toCsv(rows), [], []);
+    expect(plan.toAdd[0].record.contactPrefs).toMatchObject({ email: true, weekly: false });
+    // A file without that column says nothing about it.
+    expect(planPeopleImport('First Name,Last Name,Email\nEd,Oak,ed@example.org', [], []).toAdd[0].record.contactPrefs?.weekly).toBeUndefined();
+  });
+});
+
 describe('applyPeopleImport', () => {
   it('adds and fills in, all or nothing, with an audit entry', async () => {
     const s = new MemoryStore();

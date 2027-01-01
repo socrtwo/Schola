@@ -19,6 +19,7 @@
 import type { AuthProvider } from '../core/auth';
 import { describeError, StorageError } from '../core/errors';
 import { nowISO } from '../core/ids';
+import type { MailService } from '../core/mail/types';
 import type { PublicRegistrationApi } from '../core/publicRegistration';
 import type { DataStore, StorageConfig, StorageKind } from '../core/store';
 import { loadConnector, loadStorageConfig, saveStorageConfig, type ConnectorModule } from '../storage/registry';
@@ -59,6 +60,8 @@ export interface BootReady {
   store: DataStore;
   auth: AuthProvider;
   publicApi: PublicRegistrationApi | null;
+  /** Sends the school's emails, where a server does that. */
+  mail: MailService | null;
   info: BootInfo;
 }
 
@@ -148,6 +151,7 @@ async function runMemory(
     store,
     auth: connector.createAuth(memConfig, store),
     publicApi: connector.createPublicApi(memConfig, store),
+    mail: null,
     info: { config, activeKind: 'memory', title: KIND_TITLES.memory, notice },
   };
 }
@@ -232,6 +236,7 @@ export async function bootstrap(opts: BootOptions = {}): Promise<BootResult> {
         store,
         auth: connector.createAuth(config, store),
         publicApi: connector.createPublicApi(config, store),
+        mail: null,
         info: { config, activeKind: 'browser', title: connector.title || KIND_TITLES.browser, notice: fallback },
       };
     } catch (err) {
@@ -260,6 +265,7 @@ export async function bootstrap(opts: BootOptions = {}): Promise<BootResult> {
       store,
       auth: connector.createAuth(config, store),
       publicApi: connector.createPublicApi(config, store),
+      mail: connector.createMail?.(config, store) ?? null,
       info: { config, activeKind: config.kind, title, notice: null },
     };
   } catch (err) {

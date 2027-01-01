@@ -107,6 +107,7 @@ export const PERSON = entity<Person>({
     get: (p, cx) => ageGroup(ageOn(p.birthDate, cx.today)),
   },
   wantsEmail: { label: 'May be emailed', type: 'yesno', get: p => p.contactPrefs.email },
+  wantsNews: { label: 'Gets the weekly email', type: 'yesno', get: p => p.contactPrefs.email && p.contactPrefs.weekly !== false },
   wantsTexts: { label: 'May be sent text messages', type: 'yesno', get: p => p.contactPrefs.sms },
   wantsMail: { label: 'May be sent letters', type: 'yesno', get: p => p.contactPrefs.mail },
   hasEmail: { label: 'Has an email address', type: 'yesno', any: EMAIL, get: p => !!p.email?.trim() },

@@ -76,7 +76,12 @@ export interface PublicSchoolInfo {
   logoKey?: string | null;
   /** The newest first. */
   catalogs?: PublicCatalogFile[];
+  /** The server emails everybody who registers. */
+  emailsConfirmations?: boolean;
 }
+
+/** `email` is partly hidden. */
+export interface LeftList { left: boolean; email: string }
 
 /** First and last name, or building and unit (or all four). */
 export interface FindPersonQuery {
@@ -178,4 +183,6 @@ export interface PublicRegistrationApi {
   personPlaces(personId: ID, phoneCheck?: string): Promise<PersonPlaces>;
   /** Throws ValidationError (field messages) or DomainError (e.g. nothing could be enrolled). */
   submit(input: PublicRegistrationInput): Promise<PublicRegistrationResult>;
+  /** Leaves the mailing list with the code from an email, or joins it again; null = the code is not known (any more). */
+  leaveList?(code: string, leave: boolean): Promise<LeftList | null>;
 }

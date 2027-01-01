@@ -28,6 +28,8 @@ import { OutcomeSummary } from '../shared/registration/OutcomeSummary';
 import { priceText, staffErrorMessage } from '../shared/registration/text';
 import { directoryRules, heldPlaces, passRows, passTitle, registrationList } from '../../core/directory';
 import { newestTermsFirst } from '../../core/termOrder';
+import { emailProblem } from '../../core/mail/needs';
+import { useSending } from './mail/useSending';
 import { parseOfferingNumbers, personCandidates, pickableOfferings, searchPeople, type Candidate } from './paper/entryModel';
 
 type EntrySource = Extract<RegistrationSource, 'paper' | 'phone' | 'door' | 'staff'>;
@@ -52,6 +54,7 @@ export default function PaperEntry() {
   const { user } = useAuth();
   const canRecordPayment = usePermission('payments.record');
   const settingsQ = useSettings();
+  const sending = useSending();
   const terms = useQuery('terms');
   const offeringsQ = useQuery('offerings');
   const peopleQ = useQuery('people');
@@ -243,8 +246,12 @@ export default function PaperEntry() {
           </p>
           <OutcomeSummary audience="staff" headingLevel={3} outcomes={result.outcomes} totalCents={result.totalCents} lateFeeCents={result.lateFeeCents} label={label} />
           <PaymentBalance due={result.totalCents} paid={result.payment?.amountCents ?? 0} />
+          <p className="text-base">{sending.on && settings?.communications.confirmations !== false && !emailProblem(result.person)
+            ? 'The confirmation goes out by email in about two minutes. The letter for the mail waits on the Confirmations screen.'
+            : 'The confirmation waits on the Confirmations screen: a letter for the mail, and an email if they want one.'}</p>
           <div className="flex flex-wrap gap-3">
             <button type="button" ref={resultRef} className="btn-primary" onClick={next} aria-describedby={`${P}-result`}>Enter the next form</button>
+            <Link to="/admin/confirmations" className="btn-secondary">Letters to mail</Link>
             <Link to={`/admin/registrations?registration=${result.registrationId}`} className="btn-secondary">Open this registration</Link>
           </div>
         </section>

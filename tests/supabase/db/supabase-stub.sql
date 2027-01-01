@@ -92,3 +92,28 @@ begin
   end if;
 end;
 $$;
+
+-- Supabase's clock (pg_cron) and its way to call an address (pg_net). These only
+-- write down what they were asked to do: nothing here calls anything.
+create schema if not exists cron;
+create table if not exists cron.job (jobid bigint generated always as identity primary key, jobname text unique, schedule text, command text);
+create table if not exists cron.job_run_details (jobid bigint, end_time timestamptz);
+create or replace function cron.schedule(job_name text, schedule text, command text) returns bigint language sql as $$
+  insert into cron.job (jobname, schedule, command) values ($1, $2, $3)
+  on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command returning jobid
+$$;
+create or replace function cron.unschedule(job_name text) returns boolean language plpgsql as $$
+begin
+  delete from cron.job where jobname = job_name;
+  if not found then raise exception 'could not find valid entry for job ''%''', job_name; end if;
+  return true;
+end;
+$$;
+create schema if not exists net;
+create table if not exists net.calls (id bigint generated always as identity primary key, url text, body jsonb, headers jsonb);
+create or replace function net.http_post(
+  url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb,
+  headers jsonb default '{"Content-Type": "application/json"}'::jsonb, timeout_milliseconds integer default 5000
+) returns bigint language sql as $$
+  insert into net.calls (url, body, headers) values ($1, $2, $4) returning id
+$$;

@@ -27,7 +27,7 @@ export function peopleExportRows(
     ...(withContact ? ['Email', 'Phone', 'Cell Phone', 'Building', 'Unit', 'Street', 'City', 'State', 'ZIP', 'Emergency Contact', 'Emergency Contact Phone']
       : withEmail ? ['Email'] : []),
     ...(withContact ? ['Birth Date'] : []), 'Member Status', 'Member Since', ...(withContact ? ['Accessibility Needs'] : []),
-    'Contact by Email', 'Contact by Text', 'Contact by Mail', 'How Heard', ...(withContact ? ['Notes'] : []),
+    'Contact by Email', 'Weekly Email', 'Contact by Text', 'Contact by Mail', 'How Heard', ...(withContact ? ['Notes'] : []),
     ...fields.map(f => f.label),
   ];
   const yes = (b: boolean) => (b ? 'Yes' : 'No');
@@ -37,7 +37,7 @@ export function peopleExportRows(
       : withEmail ? [p.email] : []),
     ...(withContact ? [p.birthDate ?? ''] : []), MEMBER_STATUS_LABELS[p.memberStatus] ?? p.memberStatus, p.memberSince ?? '',
     ...(withContact ? [p.accessibilityNeeds] : []),
-    yes(p.contactPrefs?.email), yes(p.contactPrefs?.sms), yes(p.contactPrefs?.mail), p.howHeard, ...(withContact ? [p.notes] : []),
+    yes(p.contactPrefs?.email), yes(p.contactPrefs?.email && p.contactPrefs.weekly !== false), yes(p.contactPrefs?.sms), yes(p.contactPrefs?.mail), p.howHeard, ...(withContact ? [p.notes] : []),
     ...fields.map(f => customText(p.custom?.[f.key])),
   ]);
   return [header, ...rows];

@@ -27,7 +27,7 @@ const SIZES = [
   ['small phone', 320, 640], ['phone', 390, 844], ['phone held sideways', 844, 390],
   ['tablet', 768, 1024], ['large tablet', 820, 1180], ['tablet held sideways', 1024, 768],
 ];
-const PUBLIC = ['/', '/classes', '/page/about', '/who-we-are', '/directions', '/recordings', '/awards', '/donate', '/signin', '/setup'];
+const PUBLIC = ['/', '/classes', '/page/about', '/who-we-are', '/directions', '/recordings', '/awards', '/donate', '/leave-list/example', '/signin', '/setup'];
 const TEXT = ['standard', 'largest'];
 const WORKERS = 4;
 
@@ -244,13 +244,28 @@ async function chooseColumns(page, open, text) {
   await look(page, '/admin/reports › the columns', text);
 }
 
+async function letterToAGroup(page, open, text) {
+  await open('/admin/reminders');
+  await page.getByRole('tab', { name: 'Write to a group' }).click();
+  await page.getByLabel('Send to').selectOption('offerings');
+  await page.getByLabel('Subject').fill('A change of room');
+  await page.getByLabel('Text').fill('We meet in the library this week.');
+  await look(page, '/admin/reminders › in certain classes', text);
+  await page.getByLabel('Send to').selectOption('news');
+  await button(page, 'Send it from my email program…').click();
+  await page.getByRole('dialog').waitFor();
+  await look(page, '/admin/reminders › sending', text);
+}
+
 /** The import steps, and windows that open over a page. */
-const WINDOWS = [['/admin/offerings', 'Copy a whole term'], ['/admin/people', 'Address labels'], ['/classes', /^Details/]].map(([path, name]) => async (page, open, text) => {
+const WINDOWS = [['/admin/offerings', 'Copy a whole term'], ['/admin/people', 'Address labels'], ['/classes', /^Details/], ['/admin/confirmations', /^Write the email/], ['/admin/posters', 'Send to the printer…']].map(([path, name]) => async (page, open, text) => {
   await open(path);
   if (path === '/classes') {
     await page.getByText('How to put the calendar file').click();
     await look(page, `${path} › calendar help`, text);
   }
+  // The demonstration week may have no posters; its term has.
+  if (path === '/admin/posters') await page.getByLabel('Posters for').selectOption('term');
   await button(page, name).click();
   await page.getByRole('dialog').waitFor();
   if (path === '/admin/offerings') {
@@ -270,7 +285,7 @@ async function main() {
   try {
     const { staff, memory } = await demonstrationSchool(browser, url);
     if (staff.length < 25) throw new Error(`Only ${staff.length} staff pages were found in the menu.`);
-    const jobs = TEXT.flatMap(text => [register, chooseColumns, ...REPORTS, ...WINDOWS, ...[...PUBLIC, ...staff].map(visit)].map(work => ({ text, work })));
+    const jobs = TEXT.flatMap(text => [register, chooseColumns, letterToAGroup, ...REPORTS, ...WINDOWS, ...[...PUBLIC, ...staff].map(visit)].map(work => ({ text, work })));
     await Promise.all(Array.from({ length: WORKERS }, async () => {
       for (let job = jobs.shift(); job; job = jobs.shift()) {
         const { text, work } = job;

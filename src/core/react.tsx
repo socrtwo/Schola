@@ -10,6 +10,7 @@ import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode,
 } from 'react';
 import type { AuthProvider, SignedInUser } from './auth';
+import type { MailService } from './mail/types';
 import type { PublicRegistrationApi } from './publicRegistration';
 import { describeError } from './errors';
 import type { CollectionName, ID, RecordTypes, Settings } from './model';
@@ -22,15 +23,18 @@ interface SchoolContextValue {
   auth: AuthProvider;
   user: SignedInUser | null;
   publicApi: PublicRegistrationApi | null;
+  mail: MailService | null;
 }
 
 const SchoolContext = createContext<SchoolContextValue | null>(null);
 
-export function SchoolProvider({ store, auth, publicApi = null, children }: {
+export function SchoolProvider({ store, auth, publicApi = null, mail = null, children }: {
   store: DataStore;
   auth: AuthProvider;
   /** What the public pages use; null where this mode offers no public registration. */
   publicApi?: PublicRegistrationApi | null;
+  /** Sends the school's emails; null where staff send them from their own program. */
+  mail?: MailService | null;
   children: ReactNode;
 }) {
   const [user, setUser] = useState<SignedInUser | null>(() => auth.current());
@@ -38,7 +42,7 @@ export function SchoolProvider({ store, auth, publicApi = null, children }: {
     setUser(auth.current());
     return auth.onChange(setUser);
   }, [auth]);
-  const value = useMemo(() => ({ store, auth, user, publicApi }), [store, auth, user, publicApi]);
+  const value = useMemo(() => ({ store, auth, user, publicApi, mail }), [store, auth, user, publicApi, mail]);
   return <SchoolContext.Provider value={value}>{children}</SchoolContext.Provider>;
 }
 
@@ -60,6 +64,11 @@ export function useAuth(): { auth: AuthProvider; user: SignedInUser | null } {
 /** The public catalog/registration API, or null where this mode has none. */
 export function usePublicApi(): PublicRegistrationApi | null {
   return useSchool().publicApi;
+}
+
+/** What sends the school's emails, or null where this mode has no server for it. */
+export function useMail(): MailService | null {
+  return useSchool().mail;
 }
 
 export function usePermission(permission: Permission): boolean {

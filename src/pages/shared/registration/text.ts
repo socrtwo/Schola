@@ -1,8 +1,8 @@
 /** Plain-language text about offerings, money and errors for the registration screens. */
 import { describeError, DomainError, StorageError, ValidationError } from '../../../core/errors';
 import type { Cents, OrgProfile, Schedule } from '../../../core/model';
-import { formatCents, formatPrice } from '../../../core/money';
-import { mailingAddress, payableTo } from '../../../core/org';
+import { priceText } from '../../../core/money';
+import { howToPay, mailingAddress, payableTo } from '../../../core/org';
 import type { PublicOffering } from '../../../core/publicRegistration';
 import { sessionDates, weekdayOf } from '../../../core/schedule';
 
@@ -17,11 +17,6 @@ export function weekdaysOf(s: Schedule): number[] {
     case 'monthly': return [weekdayOf(s.firstDate)];
     case 'dates': return [...new Set(sessionDates(s).map(weekdayOf))].sort();
   }
-}
-
-/** "$85", "Free". */
-export function priceText(cents: Cents): string {
-  return cents === 0 ? 'Free' : formatPrice(cents);
 }
 
 /** "$85 ($70 for members)". */
@@ -52,21 +47,7 @@ export function availabilityText(o: PublicOffering): string {
   }
 }
 
-export { mailingAddress, payableTo };
-
-/** Sentences saying how to pay an amount due, from the school's settings. */
-export function howToPay(org: OrgProfile, totalCents: Cents, code?: string): string[] {
-  if (totalCents <= 0) return ['There is nothing to pay.'];
-  const lines: string[] = [];
-  const payee = payableTo(org);
-  lines.push(payee
-    ? `Please pay ${formatCents(totalCents)} by check payable to “${payee}”.`
-    : `Please pay ${formatCents(totalCents)} by check.`);
-  const address = mailingAddress(org);
-  if (address) lines.push(`Mail it to: ${address}.`);
-  if (code) lines.push(`Write your confirmation code ${code} on the check.`);
-  return lines;
-}
+export { howToPay, mailingAddress, payableTo, priceText };
 
 /** "Call 555-0100 or email office@example.org" from whatever the school has set. */
 export function contactSentence(org: OrgProfile | null | undefined): string | null {

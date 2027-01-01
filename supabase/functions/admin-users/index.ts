@@ -7,8 +7,8 @@
 // another administrator; the database itself answers both questions for the
 // caller's token.
 //
-// Creating logins needs the project's service_role key. Supabase gives it to
-// Edge Functions as the SUPABASE_SERVICE_ROLE_KEY secret; it never leaves
+// Creating logins needs the project's secret key (service_role in older
+// projects). Supabase gives it to Edge Functions by itself; it never leaves
 // Supabase and must never be put into the Schola app.
 //
 // Deploy (see docs/SUPABASE-SETUP.md):  supabase functions deploy admin-users
@@ -31,6 +31,16 @@ function reply(status: number, body: Record<string, unknown>): Response {
 
 function refuse(status: number, code: string, error: string): Response {
   return reply(status, { code, error });
+}
+
+// Projects have new keys (a list, as JSON) and, for a while, the older single ones.
+function projectKey(list: string, older: string): string | undefined {
+  try {
+    const keys = JSON.parse(Deno.env.get(list) ?? '{}') as Record<string, string>;
+    const key = keys.default ?? Object.values(keys)[0];
+    if (typeof key === 'string' && key) return key;
+  } catch { /* not there, or not a list */ }
+  return Deno.env.get(older);
 }
 
 interface CreateRequest {
@@ -63,8 +73,8 @@ Deno.serve(async (req: Request) => {
   if (req.method !== 'POST') return refuse(405, 'method', 'Use POST.');
 
   const url = Deno.env.get('SUPABASE_URL');
-  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  const anonKey = projectKey('SUPABASE_PUBLISHABLE_KEYS', 'SUPABASE_ANON_KEY');
+  const serviceKey = projectKey('SUPABASE_SECRET_KEYS', 'SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !anonKey || !serviceKey) return refuse(500, 'not-configured', 'The admin-users function is missing its Supabase settings.');
 
   const authorization = req.headers.get('Authorization') ?? '';

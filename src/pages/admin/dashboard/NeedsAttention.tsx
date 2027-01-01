@@ -4,7 +4,8 @@
  */
 import { CheckCircle2 } from 'lucide-react';
 import { formatCents } from '../../../core/money';
-import { usePermission, useQuery } from '../../../core/react';
+import { confirmationNeeds } from '../../../core/mail/needs';
+import { usePermission, useQuery, useSettings } from '../../../core/react';
 import { GoLink } from './Tiles';
 import { possibleDuplicatePeople, undepositedChecks } from './stats';
 
@@ -38,17 +39,37 @@ function PossibleDuplicates() {
   );
 }
 
+function LettersToMail() {
+  const term = useSettings().data?.currentTermId ?? null;
+  const regs = useQuery('registrations');
+  const people = useQuery('people');
+  const enrollments = useQuery('enrollments');
+  const error = regs.error ?? people.error ?? enrollments.error;
+  if (regs.loading || people.loading || enrollments.loading) return null;
+  if (error) return <li role="alert">Confirmation letters could not be counted: {error}</li>;
+  const personById = new Map(people.data.map(p => [p.id, p]));
+  const mine = new Map<string, typeof enrollments.data>();
+  for (const e of enrollments.data) if (e.registrationId) mine.set(e.registrationId, [...mine.get(e.registrationId) ?? [], e]);
+  const n = regs.data.filter(r => (!term || r.termId === term) && confirmationNeeds(r, personById.get(r.personId) ?? null, mine.get(r.id) ?? []).letter === 'needed').length;
+  if (n === 0) return <li>Nobody in this term is waiting for a confirmation letter.</li>;
+  return (
+    <li><strong>{n} confirmation {n === 1 ? 'letter is' : 'letters are'} waiting to be mailed</strong>. <GoLink to="/admin/confirmations">Make the letters</GoLink></li>
+  );
+}
+
 export function NeedsAttention() {
+  const mayConfirm = [usePermission('registrations.edit'), usePermission('registrations.enter')].some(Boolean);
   const canPayments = usePermission('payments.view');
   const canPeople = usePermission('people.view');
   const canCheck = usePermission('reports.view');
-  if (!canPayments && !canPeople) return null;
+  if (!canPayments && !canPeople && !mayConfirm) return null;
   return (
     <section className="card" aria-labelledby="dash-attention">
       <h2 id="dash-attention" className="text-xl font-bold text-gray-900 flex items-center gap-2">
         <CheckCircle2 className="w-6 h-6 text-blue-800" aria-hidden="true" />Things needing attention
       </h2>
       <ul className="mt-2 space-y-2 text-base text-gray-900 list-disc pl-6">
+        {mayConfirm && canPeople && <LettersToMail />}
         {canPayments && <UndepositedChecks />}
         {canPeople && <PossibleDuplicates />}
         {canCheck && <li>Classes in one room at the same time, missing dates, places nobody was offered and more: <GoLink to="/admin/reports?tab=check">Look for slips in the records</GoLink></li>}

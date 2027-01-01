@@ -22,7 +22,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <Startup>
       {boot => (
         <BootProvider info={boot.info}>
-          <SchoolProvider store={boot.store} auth={boot.auth} publicApi={boot.publicApi}>
+          <SchoolProvider store={boot.store} auth={boot.auth} publicApi={boot.publicApi} mail={boot.mail}>
             <ToastProvider>
               <HashRouter>
                 <App />

@@ -76,6 +76,8 @@ describe('settings rules', () => {
     expect(validateCommunications({ ...s.communications, weeklyEmailTime: '25:00' })).toHaveProperty('weeklyEmailTime');
     expect(validateCommunications({ ...s.communications, replyTo: 'x' })).toHaveProperty('replyTo');
     expect(hasErrors(validateCommunications(s.communications))).toBe(false);
+    expect(validateCommunications({ ...s.communications, printerEmail: 'x', dailyLimit: 0, remindDaysBefore: 15 })).toMatchObject({ printerEmail: expect.any(String), dailyLimit: expect.any(String), remindDaysBefore: expect.any(String) });
+    expect(hasErrors(validateCommunications({ ...s.communications, printerEmail: 'print@example.org', dailyLimit: 100, remindDaysBefore: 1 }))).toBe(false);
   });
 
   it('supabase connection details and the first administrator', () => {

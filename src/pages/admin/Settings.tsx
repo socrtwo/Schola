@@ -8,7 +8,7 @@
  * dialogs and saved one change at a time.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { RefreshCw, Save, Wand2 } from 'lucide-react';
 import { recordAudit } from '../../core/audit';
 import { directoryRules, validateDirectory } from '../../core/directory';
@@ -26,11 +26,13 @@ import {
 } from '../../ui';
 import { clearWizardProgress } from '../setup/wizardDraft';
 import { CustomFieldsEditor } from './settings/CustomFieldsEditor';
+import { EmailFields } from './settings/EmailFields';
+import { SendingPanel } from './settings/SendingPanel';
 import { DirectoryFields } from './settings/DirectoryFields';
 import { ErrorSummary, RadioGroup } from './settings/fields';
 import { KindsCategoriesEditor } from './settings/KindsCategoriesEditor';
 import { OrgProfileFields } from './settings/OrgProfileFields';
-import { CommunicationsFields, MembershipFields, TimeAndWeekFields } from './settings/OtherFields';
+import { MembershipFields, TimeAndWeekFields } from './settings/OtherFields';
 import { PoliciesEditor } from './settings/PoliciesEditor';
 import { RegistrationRulesFields } from './settings/RegistrationRulesFields';
 import { useSaveWithConflict } from './settings/saving';
@@ -46,7 +48,7 @@ const TABS: TabDef<TabId>[] = [
   { id: 'fields', label: 'Extra fields' },
   { id: 'policies', label: 'Policy pages' },
   { id: 'membership', label: 'Membership' },
-  { id: 'communications', label: 'Weekly email' },
+  { id: 'communications', label: 'Email' },
   { id: 'setup', label: 'Run setup again' },
 ];
 
@@ -62,7 +64,7 @@ const SECTIONS = [
   { key: 'offeringKinds', tab: 'kinds', label: 'kinds of offering' },
   { key: 'categories', tab: 'kinds', label: 'subjects' },
   { key: 'membership', tab: 'membership', label: 'membership' },
-  { key: 'communications', tab: 'communications', label: 'weekly email' },
+  { key: 'communications', tab: 'communications', label: 'email' },
 ] as const satisfies readonly { key: keyof SettingsRecord; tab: TabId; label: string }[];
 
 type SectionKey = typeof SECTIONS[number]['key'];
@@ -138,7 +140,9 @@ function SettingsEditor({ latest }: { latest: SettingsRecord }) {
   const [base, setBase] = useState<SettingsRecord>(latest);
   const [draft, setDraft] = useState<SettingsRecord>(latest);
   const [formKey, setFormKey] = useState(0);
-  const [tab, setTab] = useState<TabId>('profile');
+  // Other screens lead to one of the tabs (?tab=communications).
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<TabId>(() => TABS.find(t => t.id === params.get('tab'))?.id ?? 'profile');
   const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -314,7 +318,10 @@ function SettingsEditor({ latest }: { latest: SettingsRecord }) {
         {panel('policies', <PoliciesEditor policies={draft.policies} onSave={saveList('policies')} />)}
         {panel('membership', <MembershipFields value={draft.membership} onChange={m => set('membership', m)} errors={sub(errors, 'membership')} />)}
         {panel('communications', (
-          <CommunicationsFields value={draft.communications} onChange={c => set('communications', c)} errors={sub(errors, 'communications')} />
+          <>
+            <SendingPanel settings={base} unsaved={changes.some(c => c.key === 'communications' || c.key === 'org' || c.key === 'timezone')} />
+            <EmailFields value={draft.communications} onChange={c => set('communications', c)} errors={sub(errors, 'communications')} />
+          </>
         ))}
         {panel('setup', (
           <>

@@ -21,7 +21,7 @@ import type {
 } from '../../core/model';
 import { sortPlaces } from '../../core/directory';
 import type {
-  FindPersonQuery, FoundPerson, OfferingOutcome, PersonPlaces, PublicCatalogFile, PublicDirectory, PublicOffering, PublicRegistrationApi,
+  FindPersonQuery, FoundPerson, LeftList, OfferingOutcome, PersonPlaces, PublicCatalogFile, PublicDirectory, PublicOffering, PublicRegistrationApi,
   PublicRegistrationInput, PublicRegistrationResult, PublicSchoolInfo,
 } from '../../core/publicRegistration';
 import { EMPTY_SITE, type PublicSite } from '../../core/site';
@@ -125,6 +125,7 @@ interface SchoolInfoRow {
   directory?: PublicDirectory | null;
   logoKey?: string | null;
   catalogs?: PublicCatalogFile[] | null;
+  emailsConfirmations?: boolean;
 }
 
 type Refused =
@@ -179,6 +180,7 @@ export class SupabasePublicApi implements PublicRegistrationApi {
       directory: info.directory ?? null,
       logoKey: info.logoKey ?? null,
       catalogs: info.catalogs ?? [],
+      emailsConfirmations: info.emailsConfirmations === true,
     };
   }
 
@@ -236,5 +238,9 @@ export class SupabasePublicApi implements PublicRegistrationApi {
     if (!r) throw new DomainError('not-set-up', NOT_SET_UP_MESSAGE);
     if (!r.ok) throw refusal(r);
     return { isMember: r.isMember, places: sortPlaces(r.places) };
+  }
+
+  leaveList(code: string, leave: boolean): Promise<LeftList | null> {
+    return this.call<LeftList | null>('public_leave_list', { token: code, leave });
   }
 }

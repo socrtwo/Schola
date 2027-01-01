@@ -30,7 +30,7 @@ interface Props {
 interface Draft {
   firstName: string; lastName: string; studentNumber: string; email: string; phone: string; cellPhone: string; building: string; unit: string; street: string; city: string; state: string; zip: string;
   birthDate: string; memberStatus: MemberStatus; memberSince: string; emergencyContactName: string; emergencyContactPhone: string;
-  accessibilityNeeds: string; howHeard: string; notes: string; prefEmail: boolean; prefSms: boolean; prefMail: boolean; unlisted: boolean;
+  accessibilityNeeds: string; howHeard: string; notes: string; prefEmail: boolean; prefSms: boolean; prefMail: boolean; prefNews: boolean; unlisted: boolean;
 }
 
 function draftFrom(p: Person | null): Draft {
@@ -41,7 +41,7 @@ function draftFrom(p: Person | null): Draft {
     birthDate: p?.birthDate ?? '', memberStatus: p?.memberStatus ?? 'non-member', memberSince: p?.memberSince ?? '',
     emergencyContactName: p?.emergencyContactName ?? '', emergencyContactPhone: p?.emergencyContactPhone ?? '',
     accessibilityNeeds: p?.accessibilityNeeds ?? '', howHeard: p?.howHeard ?? '', notes: p?.notes ?? '',
-    prefEmail: p?.contactPrefs?.email ?? true, prefSms: p?.contactPrefs?.sms ?? false, prefMail: p?.contactPrefs?.mail ?? true, unlisted: !!p?.unlisted,
+    prefEmail: p?.contactPrefs?.email ?? true, prefSms: p?.contactPrefs?.sms ?? false, prefMail: p?.contactPrefs?.mail ?? true, prefNews: p?.contactPrefs?.weekly !== false, unlisted: !!p?.unlisted,
   };
 }
 
@@ -124,7 +124,7 @@ export function PersonForm({ person, people, onClose, onSaved, onOpenPerson }: P
     const common = {
       firstName: d.firstName.trim(), lastName: d.lastName.trim(), studentNumber: opt(d.studentNumber),
       memberStatus: d.memberStatus, memberSince: d.memberSince || null, howHeard: opt(d.howHeard),
-      contactPrefs: { email: d.prefEmail, sms: d.prefSms, mail: d.prefMail },
+      contactPrefs: { email: d.prefEmail, sms: d.prefSms, mail: d.prefMail, ...(d.prefNews ? {} : { weekly: false }) },
       custom: v.custom.values,
       ...(d.unlisted !== !!base?.unlisted ? { unlisted: d.unlisted } : {}),
     };
@@ -283,6 +283,8 @@ export function PersonForm({ person, people, onClose, onSaved, onOpenPerson }: P
         <fieldset className="space-y-3">
           <legend className="text-lg font-semibold text-gray-900">How they like to be contacted</legend>
           <CheckboxField label="By email" checked={d.prefEmail} onChange={e => set('prefEmail', e.target.checked)} />
+          <CheckboxField label="The weekly email and other news" help="Without the tick they still get the emails about their own registrations." disabled={!d.prefEmail}
+            checked={d.prefEmail && d.prefNews} onChange={e => set('prefNews', e.target.checked)} />
           <CheckboxField label="By text message" checked={d.prefSms} onChange={e => set('prefSms', e.target.checked)} />
           <CheckboxField label="By mail" checked={d.prefMail} onChange={e => set('prefMail', e.target.checked)} />
         </fieldset>
