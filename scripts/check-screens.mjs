@@ -264,6 +264,8 @@ const WINDOWS = [['/admin/offerings', 'Copy a whole term'], ['/admin/people', 'A
     await page.getByText('How to put the calendar file').click();
     await look(page, `${path} › calendar help`, text);
   }
+  // The demonstration week may have no posters; its term has.
+  if (path === '/admin/posters') await page.getByLabel('Posters for').selectOption('term');
   await button(page, name).click();
   await page.getByRole('dialog').waitFor();
   if (path === '/admin/offerings') {

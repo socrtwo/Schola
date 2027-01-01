@@ -494,6 +494,7 @@ export function buildDemoData(options: DemoOptions = {}): BackupCollections {
 
       const regId = did(`registration:${t.key}:${i}`);
       const source = sources[i % sources.length];
+      const waits = submittedOn > addDays(today, -12);
       let total = 0;
       for (const oid of picks) {
         const o = offerings.find(x => x.id === oid)!;
@@ -512,7 +513,11 @@ export function buildDemoData(options: DemoOptions = {}): BackupCollections {
       registrations.push({
         ...base(regId, submittedOn), createdAt: at, updatedAt: at, personId: person.id, termId: t.term.id, source, status: 'confirmed',
         confirmationCode: codeFrom(regId), submittedAt: at, enteredByUserId: null, totalCents: total,
-        confirmation: { emailedAt: person.email && person.contactPrefs.email ? at : null, textedAt: null, mailedAt: source === 'paper' ? at : null, printedAt: null },
+        // The latest ones still wait on the Confirmations screen.
+        confirmation: {
+          emailedAt: !waits && person.email && person.contactPrefs.email ? at : null, textedAt: null,
+          mailedAt: !waits && (source !== 'online' || !person.email || !person.contactPrefs.email) ? at : null, printedAt: null,
+        },
         custom: {},
       });
       // Most people paid when they registered; a few still owe (to show balances).

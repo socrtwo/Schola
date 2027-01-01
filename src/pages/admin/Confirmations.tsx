@@ -154,8 +154,8 @@ export default function Confirmations() {
                     <tbody className="divide-y divide-gray-200">
                       {toMail.map(r => (
                         <tr key={r.reg.id}>
-                          <td className={TD}><input type="checkbox" className="checkbox" aria-label={`Letter for ${personName(r.person!)}, ${r.reg.confirmationCode}`} checked={!left.has(r.reg.id)}
-                            onChange={e => setLeft(s => { const next = new Set(s); if (e.target.checked) next.delete(r.reg.id); else next.add(r.reg.id); return next; })} /></td>
+                          <td className={TD}><label className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] cursor-pointer"><input type="checkbox" className="checkbox" aria-label={`Letter for ${personName(r.person!)}, ${r.reg.confirmationCode}`} checked={!left.has(r.reg.id)}
+                            onChange={e => setLeft(s => { const next = new Set(s); if (e.target.checked) next.delete(r.reg.id); else next.add(r.reg.id); return next; })} /></label></td>
                           <td data-main className={TD}><Who r={r} /></td>
                           <td className={TD}>{entered(r)}</td>
                           <td className={TD}>{isManual(r.reg.source) ? 'Did not register online' : PROBLEM_WORDS[r.needs.emailProblem!]}</td>

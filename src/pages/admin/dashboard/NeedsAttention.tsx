@@ -5,7 +5,7 @@
 import { CheckCircle2 } from 'lucide-react';
 import { formatCents } from '../../../core/money';
 import { confirmationNeeds } from '../../../core/mail/needs';
-import { usePermission, useQuery } from '../../../core/react';
+import { usePermission, useQuery, useSettings } from '../../../core/react';
 import { GoLink } from './Tiles';
 import { possibleDuplicatePeople, undepositedChecks } from './stats';
 
@@ -40,6 +40,7 @@ function PossibleDuplicates() {
 }
 
 function LettersToMail() {
+  const term = useSettings().data?.currentTermId ?? null;
   const regs = useQuery('registrations');
   const people = useQuery('people');
   const enrollments = useQuery('enrollments');
@@ -49,8 +50,8 @@ function LettersToMail() {
   const personById = new Map(people.data.map(p => [p.id, p]));
   const mine = new Map<string, typeof enrollments.data>();
   for (const e of enrollments.data) if (e.registrationId) mine.set(e.registrationId, [...mine.get(e.registrationId) ?? [], e]);
-  const n = regs.data.filter(r => confirmationNeeds(r, personById.get(r.personId) ?? null, mine.get(r.id) ?? []).letter === 'needed').length;
-  if (n === 0) return <li>Everybody who needs a confirmation letter has one.</li>;
+  const n = regs.data.filter(r => (!term || r.termId === term) && confirmationNeeds(r, personById.get(r.personId) ?? null, mine.get(r.id) ?? []).letter === 'needed').length;
+  if (n === 0) return <li>Nobody in this term is waiting for a confirmation letter.</li>;
   return (
     <li><strong>{n} confirmation {n === 1 ? 'letter is' : 'letters are'} waiting to be mailed</strong>. <GoLink to="/admin/confirmations">Make the letters</GoLink></li>
   );

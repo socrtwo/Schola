@@ -181,6 +181,11 @@ describe('Emails', () => {
     await mail.run();
 
     await userEvent.click(screen.getByRole('tab', { name: /^Sent and waiting/ }));
+    // Ana's confirmation got through, Ben's did not. Letters to a group can be seen on their own.
+    await userEvent.selectOptions(await screen.findByLabelText('Show'), 'trouble');
+    expect(screen.getAllByText('Registration confirmation')).toHaveLength(1);
+    await userEvent.selectOptions(screen.getByLabelText('Show'), 'groups');
+    await waitFor(() => expect(screen.queryByText('Registration confirmation')).not.toBeInTheDocument());
     await userEvent.click(await screen.findByRole('button', { name: /^Open: Bring an apron/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Bring an apron' });
     expect(await within(dialog).findByText('Sent: 1. Not delivered: 1.')).toBeInTheDocument();
