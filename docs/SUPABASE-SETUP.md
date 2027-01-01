@@ -210,8 +210,9 @@ server with SSL on port 465"). Supabase blocks the ports 25 and 587.
 *On a phone or in a terminal, for example Termux.* The code is too long to
 paste on a phone. First make an access token: in the dashboard choose your
 picture → **Account preferences** → **Access Tokens** → **Generate new token**.
-It opens your whole Supabase account, so do not show it to anyone, and delete it
-on the same page when you are done. Then, with your own project's reference
+Limit it to this project and to the permission **Edge Functions: Read and
+write**, and let it expire soon. Do not show it to anyone, and delete it on the
+same page when you are done. Then, with your own project's reference
 (the part of the Project URL before `.supabase.co`):
 
 ```
@@ -229,6 +230,10 @@ unset TOKEN
 The answer should contain `"slug":"school-mail"`. Look at **Edge Functions →
 school-mail → Details** once, and make sure that **Verify JWT** is off.
 
+To check it, open `https://YOUR-PROJECT-REF.supabase.co/functions/v1/school-mail`
+in a web browser. `Use POST.` means that the function answers and **Verify JWT**
+is off. A message about a missing authorization header means that it is still on.
+
 **D. Tell the function about the email account.** In the dashboard open **Edge
 Functions → Secrets** and add:
 
@@ -241,6 +246,9 @@ Functions → Secrets** and add:
 Only if the provider asks for it: `MAIL_PORT` (465 if left out) and `MAIL_FROM`
 (the sender's address, if it is not the one in `MAIL_USER`). Never type the
 password anywhere else: not in Schola, an email or a file.
+
+If Schola still says that the mail account is missing after you entered it,
+install the function once more (step C): it may be running with the old secrets.
 
 **E. Switch it on in Schola.** Open Schola at its web address, because the links
 in the emails lead there. Go to **Settings → Email**.
