@@ -15,6 +15,7 @@ import { useAuth, useQuery, useStore } from '../../../core/react';
 import { formatShortDate, formatTime } from '../../../core/schedule';
 import { weeklyRecipients } from '../../../core/weekly';
 import { ConfirmDialog, Notice, TextField, useSave } from '../../../ui';
+import { LongList } from '../mail/LongList';
 import { useSend, useSending } from '../mail/useSending';
 
 const moment = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -102,6 +103,8 @@ function Switch({ settings, unsaved, sending, mail }: { settings: Settings; unsa
           {ready && <p className="text-base">Everything is installed. Emails will come from <strong>{server.from}</strong>. Send yourself a test first.</p>}
         </>
       )}
+
+      {c.weeklyEmailEnabled && (ready || status.on) && <LongList addresses={list} limit={c.dailyLimit ?? DAILY_LIMIT} />}
 
       {(ready || status.on) && (
         <form className="flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); void test.send({ kind: 'test', to: testTo.trim() }); }}>

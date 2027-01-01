@@ -16,6 +16,7 @@ import Posters from '../../src/pages/admin/Posters';
 import Registrations from '../../src/pages/admin/Registrations';
 import Reminders from '../../src/pages/admin/Reminders';
 import SettingsPage from '../../src/pages/admin/Settings';
+import { LongList } from '../../src/pages/admin/mail/LongList';
 import { StatusDialog } from '../../src/pages/admin/offerings/StatusDialog';
 import LeaveList from '../../src/pages/public/LeaveList';
 import { person } from '../helpers/factories';
@@ -63,6 +64,12 @@ async function open(ui: React.ReactElement, server: boolean | 'off', opts: { rol
 }
 const press = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }));
 const card = (name: RegExp) => screen.getByRole('heading', { name }).closest('section')!;
+
+it('says so when the weekly email cannot reach everybody in a day', async () => {
+  await renderWithSchool(<><LongList addresses={750} limit={400} /><LongList addresses={750} limit={1500} /></>, { roles: ['admin'] });
+  expect(screen.getAllByText(/^The weekly email takes/)).toHaveLength(1);
+  expect(screen.getByText('The weekly email takes 3 days to reach everybody')).toBeInTheDocument();
+});
 
 describe('Confirmations', () => {
   it('without a server: makes the letters, and notes as mailed and emailed only what staff say', async () => {
@@ -252,6 +259,8 @@ describe('Settings: the switch', () => {
     await waitFor(() => expect(mail.sent).toHaveLength(1));
     expect(mail.sent[0].to.email).toBe('staff@example.org');
 
+    // A short list fits into one day, so nothing is said about it.
+    expect(screen.queryByText(/The weekly email takes/)).not.toBeInTheDocument();
     await press('Switch sending on…');
     const dialog = screen.getByRole('dialog', { name: 'Switch sending on?' });
     expect(dialog).toHaveTextContent('A confirmation to everybody who registers from now on');

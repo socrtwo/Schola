@@ -1,7 +1,8 @@
 // The sending engine: what it plans by itself, what staff ask for, and what it does when the mail account refuses.
 import { describe, expect, it } from 'vitest';
 import { defaultSettings } from '../../src/core/defaults';
-import { handleRequest, reserve } from '../../src/core/mail/engine';
+import { handleRequest } from '../../src/core/mail/engine';
+import { daysForNews, reserve } from '../../src/core/mail/types';
 import { TOO_LATE } from '../../src/core/mail/queue';
 import { UNCERTAIN } from '../../src/core/mail/smtp';
 import { emailsByThemselves, nextWeekly, reminderDue, schoolNow, weeklyDue } from '../../src/core/mail/due';
@@ -199,6 +200,20 @@ describe('the weekly email by itself', () => {
     s.at('2026-09-06T21:10:00.000Z');
     await s.run();
     expect(s.sent).toHaveLength(1);
+  });
+
+  it('reaches a list that is longer than the daily limit, over several days', async () => {
+    expect([daysForNews(360, 400), daysForNews(361, 400), daysForNews(750, 400), daysForNews(750, 1500)]).toEqual([1, 2, 3, 1]);
+    const s = await school({ weeklyEmailEnabled: true, dailyLimit: 10 });
+    await classes(s);
+    for (let i = 0; i < 20; i += 1) await s.store.collection('people').insert(person({ id: ID(5000 + i), email: `p${i}@example.org` }));
+    const sent: number[] = [];
+    for (const at of ['2026-09-06T21:03:00Z', '2026-09-07T21:04:00Z', '2026-09-08T21:05:00Z']) {
+      s.at(new Date(at).toISOString());
+      sent.push((await s.run()).sent);
+    }
+    expect(sent).toEqual([9, 9, 2]);
+    expect(new Set(s.sent.map(m => m.to.email)).size).toBe(20);
   });
 
   it('keeps to the school’s clock, also where summer time ends', () => {

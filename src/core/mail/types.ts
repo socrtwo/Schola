@@ -120,3 +120,8 @@ export interface MailService {
 
 /** Free accounts at Google allow 500 emails a day; this leaves room for what the school sends by hand. */
 export const DAILY_LIMIT = 400;
+/** Kept free of news, so that a long mailing list never holds up a confirmation. */
+export const reserve = (limit: number): number => Math.min(50, Math.ceil(limit / 10));
+export const newsPerDay = (limit: number): number => Math.max(1, limit - reserve(limit));
+/** How many days an email to the whole mailing list takes. */
+export const daysForNews = (addresses: number, limit: number): number => Math.max(1, Math.ceil(addresses / newsPerDay(limit)));

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Send } from 'lucide-react';
 import { groupEmail, groupOf, type Audience } from '../../../core/mail/group';
-import { DAILY_LIMIT } from '../../../core/mail/types';
+import { DAILY_LIMIT, daysForNews } from '../../../core/mail/types';
 import type { ID, Settings } from '../../../core/model';
 import { useAuth, useCanSeeEmail, usePermission, useQuery, useStore } from '../../../core/react';
 import { newestTermsFirst } from '../../../core/termOrder';
@@ -57,6 +57,7 @@ export function ComposeGroup({ settings, sending, cancelled = null }: { settings
   const n = group.to.length;
   const ready = !!subject.trim() && !!text.trim();
   const limit = settings.communications.dailyLimit ?? DAILY_LIMIT;
+  const days = who === 'news' ? daysForNews(n, limit) : Math.ceil(n / limit);
   // Without the right to see who is registered, an empty class and a hidden one look the same.
   const blind = (who === 'term' || who === 'offerings') && !maySeePlaces;
   const content = () => (records ? groupEmail(subject.trim(), text.trim(), audience, records, sending.on && !!sending.status?.siteUrl) : null);
@@ -91,7 +92,7 @@ export function ComposeGroup({ settings, sending, cancelled = null }: { settings
         )}
         {blind ? <Notice tone="info">Your account does not show who is registered. {sending.on ? 'You can send it all the same; afterwards you see how many it went to.' : 'Ask the registrar to send this one.'}</Notice>
           : <p className="text-base text-gray-900" aria-live="polite">{loading ? 'Counting…' : <><strong>{n} {n === 1 ? 'address' : 'addresses'}</strong>{group.cannot.length ? `; ${group.cannot.length} more ${group.cannot.length === 1 ? 'person' : 'people'} cannot be emailed` : ''}. People who share an address get one copy.</>}</p>}
-        {sending.on && n > limit && <Notice tone="info">The school's email account sends at most {limit} emails a day, so this takes {Math.ceil(n / limit)} days.</Notice>}
+        {sending.on && days > 1 && <Notice tone="info">The school's email account sends at most {limit} emails a day, so this takes {days} days.</Notice>}
       </section>
 
       <section className="card space-y-4" aria-labelledby="group-what">

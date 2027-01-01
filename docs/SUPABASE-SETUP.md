@@ -264,6 +264,22 @@ Good to know:
 - **Limits.** Google lets an ordinary account send about 500 emails a day.
   Schola sends 400 at most unless you change it, and keeps some of them free for
   confirmations and notices. The rest waits for the next day.
+- **More than about 350 addresses on the mailing list?** Then an ordinary Google
+  account needs several days for each weekly email. Schola says so under
+  Settings → Email. Use a service that is made for sending, and keep the
+  ordinary account for reading the answers:
+  - *Amazon SES* or *SMTP2GO*, for example. Both take emails on port 465. With
+    SES, a new account only sends to its own verified addresses until Amazon
+    approves it.
+  - Whoever looks after the school's web address adds the few DNS lines that the
+    service shows (DKIM, SPF). Without them, emails land in spam.
+  - The secrets: `MAIL_HOST`, `MAIL_USER` and `MAIL_PASSWORD` are the ones of
+    the service's SMTP page, **not** those of your mailbox. `MAIL_FROM` is the
+    school's address, for example `news@example.org`.
+  - In Schola, under Settings → Email, enter the school's mailbox at *Replies go
+    to*, and a higher number at *The most emails a day*, below the service's limit.
+  - These services close accounts that write to people who did not ask for it.
+    Put only people on the list who want it, and correct addresses that fail.
 - **If something goes wrong.** *Emails → Sent and waiting* shows who got an
   email, who did not and why, with *Try the others again*. If the mail account
   refuses everything (the password was changed, say), the rest waits, and
