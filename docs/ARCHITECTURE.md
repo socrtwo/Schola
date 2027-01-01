@@ -183,6 +183,31 @@ shape, line, QR code) at places in points. `PageView` draws it on the screen as 
 - A picture from another website that does not let itself be copied shows on the screen
   and is missing from a PDF; the screens say so.
 
+## Emails and letters
+
+- `src/core/mail/` holds all the rules and wording, without a screen or a
+  server: what a confirmation says (`facts.ts`, `words.ts`, `confirmation.ts`),
+  who can be emailed and who needs a letter (`needs.ts`), groups (`group.ts`),
+  when the weekly email and reminders are due (`due.ts`), the printed letter
+  (`letter.ts`), and the engine (`engine.ts`), which answers requests, plans
+  what goes by itself and empties the queue (`queue.ts`).
+- Screens use `useMail()` (`MailService`, or null where no server sends) through
+  `src/pages/admin/mail/`. `SendDialog` shows every email before it goes, and
+  falls back to one's own email program. Say "on the way" only when the server
+  took it, and "sent" by staff only when staff say so.
+- In Supabase the function `school-mail` (`src/server/`) runs the same engine
+  with its queue in the database. Only it can read the mail account, whose
+  password is a secret of the project. The function checks the caller's roles
+  (`MAY_SEND`), and `mail_*` functions in the database check them again.
+- `settings.communications` says what is sent and how; **whether** anything is
+  sent is a switch on the server and not a setting, so a restored backup never
+  starts sending.
+- A mailing has a key, so that it is planned only once. An email leaves the queue
+  only when the account took it, refused it, or it is too late for it. When the
+  connection breaks after an email was handed over, it counts as not delivered
+  and is not repeated by itself.
+- Tests never send anything: `tests/helpers/memoryMail.ts` is a server in memory.
+
 ## Accessibility (students and volunteers are older adults)
 
 - Base text 18px; targets at least 44×44px; visible focus; WCAG AA contrast.

@@ -135,7 +135,8 @@ admin-users --no-verify-jwt`).
     Schola. This is also true for people who use the desktop or phone app:
     they set their password in the web page, then sign in in their app as
     usual.
-12. **Email sending.** Supabase's built-in email service is meant for trying
+12. **Supabase's own emails** (invitations, password resets; the school's
+    emails are Part 4b). Supabase's built-in email service is meant for trying
     things out: it sends only a few emails per hour, and they may land in spam
     folders. Before you invite staff, set up the school's own email service
     under **Authentication → Emails → SMTP Settings** (your email provider can
@@ -160,6 +161,122 @@ admin-users --no-verify-jwt`).
     Email**) is on by default. You can leave it on. It only matters for the
     first administrator: with it on, you must click the link in a confirmation
     email before you can sign in (Part 6).
+
+## Part 4b. Let Schola send the school's emails
+
+You can do this at any time after Part 6. Until then Schola prepares every
+email, and staff send it from their own email program.
+
+With this part done, Schola sends by itself: a confirmation to everybody who
+registers (also on paper or by phone), the weekly email, and reminders if the
+school wants them. Notices that a class is called off, letters to a group, and
+files for the printer go out when somebody presses a button.
+
+> Everybody in the school's list with an email address can get these emails.
+> Do not switch sending on in a project that you only try out with the records
+> of real people. Made-up people with `example.org` addresses are safe.
+
+**A. The tables.** They must have version 6. A project that you set up with an
+older file needs `schola-update-6.sql` first (Part 11).
+
+**B. An email account for the school.** Use one that belongs to the school, not
+to a person. For Gmail or Google Workspace:
+
+1. Sign in to that Google account and switch on **2-Step Verification**
+   (Google Account → Security).
+2. Open `https://myaccount.google.com/apppasswords`, type a name such as
+   `Schola`, and choose **Create**. Google shows a password of 16 letters, once.
+   This *app password* is what Schola needs, not the password you sign in with.
+
+Another provider works too, if it offers SMTP on port 465 (ask for "the SMTP
+server with SSL on port 465"). Supabase blocks the ports 25 and 587.
+
+**C. Install the function `school-mail`.** One of these two ways.
+
+*In the web browser, on a computer:*
+
+1. In the Supabase dashboard open **Edge Functions**, then **Deploy a new
+   function → Via Editor**.
+2. Name it exactly `school-mail`.
+3. Delete the example code. Paste the whole of
+   [`supabase/functions/school-mail/index.ts`](../supabase/functions/school-mail/index.ts)
+   (on GitHub, the button **Copy raw file** copies it).
+4. Choose **Deploy function**.
+5. Open the function, then **Details**, and switch **Verify JWT** (also called
+   "Enforce JWT verification") **off**. The function checks by itself who is
+   calling. Mail programs must reach it without an account when somebody
+   presses their "unsubscribe" button.
+
+*On a phone or in a terminal, for example Termux.* The code is too long to
+paste on a phone. First make an access token: in the dashboard choose your
+picture → **Account preferences** → **Access Tokens** → **Generate new token**.
+It opens your whole Supabase account, so do not show it to anyone, and delete it
+on the same page when you are done. Then, with your own project's reference
+(the part of the Project URL before `.supabase.co`):
+
+```
+pkg install -y curl
+REF=YOUR-PROJECT-REF
+read -rsp "Access token: " TOKEN; echo
+curl -fLo index.ts https://raw.githubusercontent.com/socrtwo/Schola/main/supabase/functions/school-mail/index.ts
+curl -sS -X POST "https://api.supabase.com/v1/projects/$REF/functions/deploy?slug=school-mail" \
+  -H "Authorization: Bearer $TOKEN" \
+  -F 'metadata={"name":"school-mail","entrypoint_path":"index.ts","verify_jwt":false}' \
+  -F 'file=@index.ts'
+unset TOKEN
+```
+
+The answer should contain `"slug":"school-mail"`. Look at **Edge Functions →
+school-mail → Details** once, and make sure that **Verify JWT** is off.
+
+**D. Tell the function about the email account.** In the dashboard open **Edge
+Functions → Secrets** and add:
+
+| Name | Value |
+| --- | --- |
+| `MAIL_USER` | the school's email address, for example `office@example.org` |
+| `MAIL_PASSWORD` | the app password from step B (spaces do not matter for Google) |
+| `MAIL_HOST` | the provider's SMTP server. Not needed for an address ending in `@gmail.com`; for a school's own domain at Google: `smtp.gmail.com` |
+
+Only if the provider asks for it: `MAIL_PORT` (465 if left out) and `MAIL_FROM`
+(the sender's address, if it is not the one in `MAIL_USER`). Never type the
+password anywhere else: not in Schola, an email or a file.
+
+**E. Switch it on in Schola.** Open Schola at its web address, because the links
+in the emails lead there. Go to **Settings → Email**.
+
+1. It should say "Everything is installed". If not, it says what is missing.
+2. Under **Send a test to** enter your own address and choose **Send the test**.
+   Look in the spam folder, too.
+3. Go through the choices below it: confirmations, weekly email, reminders,
+   whose name, the printer. Save.
+4. Choose **Switch sending on…**. Schola lists exactly what will go out by
+   itself. Nothing goes to people who registered before that moment; you can
+   send those on the **Confirmations** screen.
+
+**F. The clock.** A clock in the database wakes the function every minute. If
+Settings → Email says that it is not set: in the dashboard open **Database →
+Extensions**, switch on `pg_cron` and `pg_net`, then switch sending off and on
+again in Schola.
+
+Good to know:
+
+- **Limits.** Google lets an ordinary account send about 500 emails a day.
+  Schola sends 400 at most unless you change it, and keeps some of them free for
+  confirmations and notices. The rest waits for the next day.
+- **If something goes wrong.** *Emails → Sent and waiting* shows who got an
+  email, who did not and why, with *Try the others again*. If the mail account
+  refuses everything (the password was changed, say), the rest waits, and
+  Settings → Email and the Emails screen say what the account answered.
+- **"Sent" means that the school's email account took it.** If an address does
+  not exist, that answer comes to the mailbox of the school's account.
+- **Leaving the list.** The weekly email and letters to the mailing list have a
+  link with which people take themselves off. Emails about their own
+  registrations still come.
+- **After a backup is restored**, sending is off, and what was waiting is
+  stopped. Look at the records, then switch it on again.
+- **What is kept.** The text of the emails and who got them stay in the database
+  for a year. They are not in Schola's backup files.
 
 ## Part 5. Connect Schola to the project
 
@@ -445,9 +562,9 @@ project has an older version of Schola's tables", it needs this step.
 40. In Supabase, open **SQL Editor → New query**. Paste all of
     `supabase/updates/schola-update-2.sql` and press **Run**, once. Then do the
     same with `supabase/updates/schola-update-3.sql`, and then with
-    `supabase/updates/schola-update-4.sql` and
-    `supabase/updates/schola-update-5.sql`. Each takes the tables one version
-    further, up to version 5, and keeps everything the school has entered. If
+    `supabase/updates/schola-update-4.sql`, `supabase/updates/schola-update-5.sql`
+    and `supabase/updates/schola-update-6.sql`. Each takes the tables one version
+    further, up to version 6, and keeps everything the school has entered. If
     something does not fit, the file stops with a message ending in "Nothing
     was changed". If it says "already has version …", there is nothing to do
     for that file: go on with the next one.
@@ -459,6 +576,8 @@ project has an older version of Schola's tables", it needs this step.
 41. If the release changed `supabase/functions/admin-users`, deploy the
     function again (Part 3). Version 2 of the tables goes with a changed
     function: it lets an information manager add staff, but not administrators.
+    The same goes for `supabase/functions/school-mail`, if the school uses it
+    (Part 4b, step C). The secrets stay as they are.
 
 ---
 
@@ -479,6 +598,13 @@ project has an older version of Schola's tables", it needs this step.
 - **Live updates.** Changes made by one person appear on other people's
   screens within seconds (Supabase Realtime). If Realtime is not available,
   Schola checks for changes every 30 seconds instead.
+- **Emails.** `supabase/functions/school-mail/index.ts` is made from
+  `src/server/schoolMail.ts` and the files it uses by
+  `node scripts/gen-mail-function.mjs`; do not edit it by hand. The queue is in
+  `schola_mailings` and `schola_deliveries`, the switch in `schola_mail_state`.
+  No signed-in person can read those tables directly; Schola asks the database
+  functions `mail_status`, `mail_deliveries`, `mail_content`, `mail_retry` and
+  `mail_stop`, which check the roles.
 - **Roles.** `supabase/migrations/*_role_permissions.sql` is generated from
   Schola's role definitions by `node scripts/gen-supabase-permissions.mjs`;
   the generated files must not be edited by hand.

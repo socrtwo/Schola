@@ -110,7 +110,7 @@ export function ComposeWeekly({ settings, sending }: { settings: Settings; sendi
   return (
     <div className="space-y-8">
       {sending.on && next ? (
-        <Notice tone="success" title={`It goes out by itself on ${formatShortDate(next.date)} at ${formatTime(communications.weeklyEmailTime)}`}>
+        <Notice tone="success" title={`It goes out by itself on ${WEEKDAYS[communications.weeklyEmailDay] ?? 'Sunday'}, ${formatShortDate(next.date)} at ${formatTime(communications.weeklyEmailTime)}`}>
           That email is about {weekLabel(next.week)}. If you send it yourself before then, it does not go out a second time. In a week without
           any meetings it is left out, unless you keep a note for it.
         </Notice>

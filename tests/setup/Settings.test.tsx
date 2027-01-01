@@ -130,10 +130,10 @@ describe('Settings page', () => {
     });
   });
 
-  it('notes plainly that automatic weekly email comes later', async () => {
-    await renderWithSchool(<Settings />, { route: '/admin/settings' });
-    await userEvent.click(await screen.findByRole('tab', { name: 'Weekly email' }));
-    expect(screen.getByText('Automatic sending comes in a later version')).toBeTruthy();
+  it('opens the tab for emails from its address, and says that nothing is sent without a server', async () => {
+    await renderWithSchool(<Settings />, { route: '/admin/settings?tab=communications' });
+    expect((await screen.findByRole('tab', { name: 'Email' })).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByText('You send the emails yourself')).toBeTruthy();
   });
 
   it('"Run setup again" opens the setup wizard', async () => {

@@ -188,7 +188,7 @@ export default function Confirmations() {
                         <td data-main className={TD}><Who r={r} /></td>
                         <td className={TD}>{entered(r)}</td>
                         <td className={TD}>{mayChange && (
-                          <button type="button" className="btn-secondary" onClick={() => setWriting(r)}><Mail className="w-5 h-5" aria-hidden="true" />{sending.on ? 'Look and send' : 'Write the email'}<span className="sr-only"> to {r.person ? personName(r.person) : r.reg.confirmationCode}</span></button>
+                          <button type="button" className="btn-secondary" onClick={() => setWriting(r)}><Mail className="w-5 h-5" aria-hidden="true" />{sending.on ? 'Look and send' : 'Write the email'}{' '}<span className="sr-only">to {r.person ? personName(r.person) : r.reg.confirmationCode}</span></button>
                         )}</td>
                       </tr>
                     ))}

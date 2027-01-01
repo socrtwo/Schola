@@ -88,7 +88,7 @@ function Switch({ settings, unsaved, sending, mail }: { settings: Settings; unsa
           {!status.clock && (
             <Notice tone="warning" title="Emails do not go out by themselves">
               The clock that wakes the server every minute is not set in this Supabase project. What you send with a button still goes out.
-              Part 4 of the Supabase setup guide says how to set the clock.
+              Part 4b of the Supabase setup guide, step F, says how to set the clock.
             </Notice>
           )}
           {!status.siteUrl && <Notice tone="info">The emails have no links to the school's website, because sending was not switched on from a public web address. To add them, open Schola at its web address, switch sending off and on again.</Notice>}
@@ -96,8 +96,8 @@ function Switch({ settings, unsaved, sending, mail }: { settings: Settings; unsa
       ) : (
         <>
           {server === null && <p role="status" className="text-base">Looking whether everything is installed…</p>}
-          {server?.state === 'missing' && <Notice tone="info" title="Not installed yet">The function “school-mail” does not answer in this Supabase project. Part 4 of the Supabase setup guide says, step by step, how to install it. Until then you send the emails yourself.</Notice>}
-          {server?.state === 'no-account' && <Notice tone="warning" title="The mail account is missing">The function “school-mail” is installed. Now enter the school's mail account as secrets in Supabase (MAIL_USER and MAIL_PASSWORD): Part 4 of the Supabase setup guide, step 3.</Notice>}
+          {server?.state === 'missing' && <Notice tone="info" title="Not installed yet">The function “school-mail” does not answer in this Supabase project. Part 4b of the Supabase setup guide says, step by step, how to install it. Until then you send the emails yourself.</Notice>}
+          {server?.state === 'no-account' && <Notice tone="warning" title="The mail account is missing">The function “school-mail” is installed. Now enter the school's mail account as secrets in Supabase (MAIL_USER and MAIL_PASSWORD): Part 4b of the Supabase setup guide, step D.</Notice>}
           {server?.state === 'error' && <Notice tone="danger" title="The server answered with a problem">{server.why}</Notice>}
           {ready && <p className="text-base">Everything is installed. Emails will come from <strong>{server.from}</strong>. Send yourself a test first.</p>}
         </>

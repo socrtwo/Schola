@@ -90,8 +90,13 @@ Linux desktop app, and on Android and iOS.
 - **Pictures** for offerings, presenters, the logo and the cover, uploaded or by
   their web address.
 - **Publicity** – a poster for each one-time event, for the coming week or the
-  whole term, printed or as PDF files; the weekly "this week at…" email, ready
-  to paste into your email program.
+  whole term, printed or as PDF files; sent to the print shop by email, if you like.
+- **Emails and letters** – a confirmation for everybody who registers, by email
+  and, for those who registered on paper, by phone or in person, as a printed
+  letter for a window envelope; the weekly "this week at…" email; reminders;
+  notices of classes called off; letters to a class or to the whole mailing list.
+  With Supabase, Schola sends them from the school's own email account.
+  Otherwise it prepares them for your email program.
 - **Reports** – 38 ready-made ones and a builder for any field Schola keeps, with
   conditions, groups, totals and charts; terms or fiscal years side by side;
   PDF, Excel and CSV files. *Things to check* finds likely slips in the records.
@@ -103,8 +108,8 @@ Linux desktop app, and on Android and iOS.
 
 ## Not built yet ⚠️
 
-- Emailing posters or the catalog to the printer (save the PDF and attach it).
-- Automatic sending: the Sunday email, confirmation receipts, and notices of classes called off (Schola lists whom to tell).
+- Sending emails where the records are kept in a browser: there is no server, so Schola prepares them and you send them.
+- Text messages.
 - Uploading recordings (the website shows those kept elsewhere, by their web address).
 - Online payment (card, PayPal, Stripe, Google Pay). Payments are recorded, not collected.
 - Storage in Google Sheets, a Schola database file, MySQL/MariaDB, PostgreSQL or Microsoft Access.

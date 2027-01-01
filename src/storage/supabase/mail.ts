@@ -11,7 +11,7 @@ import { fromThrown, toScholaError } from './errors';
 
 export const MAIL_FUNCTION = 'school-mail';
 export const MAIL_MISSING_MESSAGE =
-  'Sending needs Schola\'s "school-mail" function in Supabase, and it is not answering. The Supabase setup guide, Part 4, says how to install it. Nothing was sent.';
+  'Sending needs Schola\'s "school-mail" function in Supabase, and it is not answering. The Supabase setup guide, Part 4b, says how to install it. Nothing was sent.';
 const GATEWAY_MESSAGE =
   'Supabase did not let Schola call its "school-mail" function. In Supabase, open Edge Functions → school-mail → Details and switch off "Verify JWT" ' +
   '(the function checks by itself who is calling). Nothing was sent.';

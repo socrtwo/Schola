@@ -1,9 +1,10 @@
 // The sending engine: what it plans by itself, what staff ask for, and what it does when the mail account refuses.
 import { describe, expect, it } from 'vitest';
+import { defaultSettings } from '../../src/core/defaults';
 import { handleRequest, reserve } from '../../src/core/mail/engine';
 import { TOO_LATE } from '../../src/core/mail/queue';
 import { UNCERTAIN } from '../../src/core/mail/smtp';
-import { nextWeekly, reminderDue, schoolNow, weeklyDue } from '../../src/core/mail/due';
+import { emailsByThemselves, nextWeekly, reminderDue, schoolNow, weeklyDue } from '../../src/core/mail/due';
 import { person } from '../helpers/factories';
 import { classes, ID, registered, school, ZONE } from './helpers';
 
@@ -268,6 +269,18 @@ describe('what staff ask for', () => {
     expect(s.sent.find(m => m.content.subject.startsWith('Your place'))!.content.text).toContain('We will send back what you paid.');
   });
 
+  it('what goes by itself: registrations since the switch, of the last two weeks, and not imported ones', () => {
+    const now = new Date('2026-09-20T12:00:00.000Z');
+    const settings = { communications: defaultSettings().communications };
+    const is = (createdAt: string, since: string | null, source: 'online' | 'paper' | 'import' = 'paper') => emailsByThemselves(settings, { createdAt, source }, since, now);
+    expect(is('2026-09-19T12:00:00.000Z', '2026-09-01T00:00:00.000Z')).toBe(true);
+    expect(is('2026-09-19T12:00:00.000Z', '2026-09-20T00:00:00.000Z')).toBe(false);
+    expect(is('2026-09-05T12:00:00.000Z', '2026-09-01T00:00:00.000Z')).toBe(false);
+    expect(is('2026-09-19T12:00:00.000Z', '2026-09-01T00:00:00.000Z', 'import')).toBe(false);
+    expect(is('2026-09-19T12:00:00.000Z', null)).toBe(false);
+    expect(emailsByThemselves({ communications: { ...settings.communications, confirmations: false } }, { createdAt: '2026-09-19T12:00:00.000Z', source: 'online' }, '2026-09-01T00:00:00.000Z', now)).toBe(false);
+  });
+
   it('the printer, with the files, and only to the address in the settings', async () => {
     const s = await school();
     const file = await s.store.collection('attachments').insert({ name: 'posters.pdf', mimeType: 'application/pdf', size: 10, blobKey: 'k1', ownerKind: 'other', ownerId: null } as never);
@@ -275,6 +288,8 @@ describe('what staff ask for', () => {
     await expect(ask(s, req)).rejects.toThrow('address of the printer');
     await s.set({ printerEmail: 'print@example.org', printerName: 'Example Print Shop' });
     await expect(ask(s, { ...req, attachmentIds: [file.id, 'gone'] })).rejects.toThrow('no longer there');
+    const large = await s.store.collection('attachments').insert({ name: 'catalog.pdf', mimeType: 'application/pdf', size: 30 * 1_048_576, blobKey: 'k2', purpose: 'other', offeringId: null, presenterId: null });
+    await expect(ask(s, { ...req, attachmentIds: [large.id] })).rejects.toThrow('The file has 30 MB');
     await ask(s, req);
     await s.run();
     expect(s.sent[0]).toMatchObject({ to: { name: 'Example Print Shop', email: 'print@example.org' }, content: { attachments: [{ name: 'posters.pdf', type: 'application/pdf', blobKey: 'k1' }] } });

@@ -4,7 +4,7 @@
 // files it uses. Change those, not this file.
 //
 // How to install it, and the secrets it needs (MAIL_USER, MAIL_PASSWORD,
-// MAIL_HOST): docs/SUPABASE-SETUP.md, Part 4. Nothing is sent until an
+// MAIL_HOST): docs/SUPABASE-SETUP.md, Part 4b. Nothing is sent until an
 // administrator switches sending on in Schola, under Settings -> Email.
 //
 // @ts-nocheck

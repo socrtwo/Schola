@@ -56,10 +56,10 @@ describe('Weekly email: content', () => {
     expect(screen.getByTitle('Formatted preview of the weekly email')).toHaveAttribute('srcdoc', expect.stringContaining('History of the Canal'));
   });
 
-  it('says plainly that it does not send email itself, and when automatic sending will come', async () => {
+  it('says plainly that staff send it themselves here, and what automatic sending needs', async () => {
     await renderPage(<Reminders />, { roles: ['registrar'], seed });
-    expect(await screen.findByText('Schola does not send this email for you yet')).toBeInTheDocument();
-    expect(screen.getByText(/Automatic sending every Sunday needs the online \(Supabase\) storage mode and will arrive in a later version/)).toBeInTheDocument();
+    expect(await screen.findByText('You send this email yourself')).toBeInTheDocument();
+    expect(screen.getByText(/To have it sent every Sunday by itself, the school's records must be in the online \(Supabase\) storage mode/)).toBeInTheDocument();
   });
 
   it('follows another week and the staff note', async () => {
@@ -119,7 +119,7 @@ describe('Weekly email: recipients and hand-off', () => {
   it('never shows the addresses to an account that may not see email addresses', async () => {
     // No role that can open this screen lacks email access now; the composer still checks for itself.
     const settings = { ...defaultSettings(), org: { name: 'Example Lifelong Learning' } };
-    await renderPage(<ComposeWeekly settings={settings} />, { roles: ['treasurer'], seed });
+    await renderPage(<ComposeWeekly settings={settings} sending={{ mail: null, status: null, on: false, loading: false, error: null, reload: () => undefined }} />, { roles: ['treasurer'], seed });
     expect(await screen.findByText(/not allowed to see email addresses/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getByText(/have an email address and allow email/).closest('p')).toHaveTextContent('3 people'));
     expect(screen.queryByLabelText('Email addresses')).not.toBeInTheDocument();
@@ -156,7 +156,7 @@ describe('Weekly email: recipients and hand-off', () => {
     expect(audit[0].summary).toMatch(/recorded as sent by staff from their own email program to 3 people \(Schola did not send it\)/);
 
     await userEvent.click(screen.getByRole('tab', { name: 'History' }));
-    const table = await screen.findByRole('table', { name: /Messages recorded/ });
+    const table = await screen.findByRole('table', { name: 'Emails, newest first' });
     expect(within(table).getByText('Sent by staff from their own email program. Schola did not send it.')).toBeInTheDocument();
     expect(within(table).getByText('This week at Example Lifelong Learning: Sep 13–19, 2026')).toBeInTheDocument();
   });

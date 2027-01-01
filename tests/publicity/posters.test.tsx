@@ -75,10 +75,10 @@ describe('Posters screen', () => {
     expect(within(workshop).getByText('Free')).toBeInTheDocument();
   });
 
-  it('says honestly where PDF files come from, that emailing a printer comes later, and why no web address is shown', async () => {
+  it('says where PDF files come from, how they get to a print shop, and why no web address is shown', async () => {
     await renderPage(<Posters />, { roles: ['publicity'], seed, settings });
     expect(await screen.findByText(/choose “Save as PDF”/)).toBeInTheDocument();
-    expect(screen.getByText(/Sending posters to a print shop by email automatically will come in a later version/)).toBeInTheDocument();
+    expect(screen.getByText(/“Send to the printer” emails that file to the print shop named in Settings/)).toBeInTheDocument();
     expect(screen.getByText(/needs the online \(Supabase\) storage mode/)).toBeInTheDocument();
     const doc = screen.getByTestId('print-document');
     expect(within(doc).queryByText(/#\/register/)).not.toBeInTheDocument();
