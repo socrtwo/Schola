@@ -11,7 +11,7 @@ import { emailsByThemselves } from '../../core/mail/due';
 import { confirmationEmail } from '../../core/mail/confirmation';
 import { confirmationFacts } from '../../core/mail/facts';
 import { peopleToEmail } from '../../core/mail/group';
-import { confirmationNeeds, isManual, PROBLEM_WORDS, type ConfirmationNeeds } from '../../core/mail/needs';
+import { confirmationNeeds, isManual, PROBLEM_WORDS, problemWords, type ConfirmationNeeds } from '../../core/mail/needs';
 import { describeError } from '../../core/errors';
 import type { ID, Person, Registration } from '../../core/model';
 import { personName } from '../../core/people';
@@ -158,7 +158,7 @@ export default function Confirmations() {
                             onChange={e => setLeft(s => { const next = new Set(s); if (e.target.checked) next.delete(r.reg.id); else next.add(r.reg.id); return next; })} /></label></td>
                           <td data-main className={TD}><Who r={r} /></td>
                           <td className={TD}>{entered(r)}</td>
-                          <td className={TD}>{isManual(r.reg.source) ? 'Did not register online' : PROBLEM_WORDS[r.needs.emailProblem!]}</td>
+                          <td className={TD}>{isManual(r.reg.source) && 'Did not register online'}{r.needs.emailProblem && <span className="block">No email: {problemWords(r.needs.emailProblem)}</span>}</td>
                         </tr>
                       ))}
                     </tbody>

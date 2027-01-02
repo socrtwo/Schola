@@ -118,6 +118,11 @@ export function DetailsFields({ idPrefix, value, onChange, errors, rules, formFi
           <legend className={big ? 'label-lg' : 'field-label'}>{staff ? 'They are happy to hear from us by' : 'You are happy to hear from us by'}</legend>
           <div className="space-y-2">
             <CheckInput id={id('contactEmail')} size={size} label="Email" checked={value.contactEmail} onChange={e => set('contactEmail', e.target.checked)} />
+            {staff && (
+              <CheckInput id={id('contactNews')} size={size} label="The weekly email and other news" disabled={!value.contactEmail}
+                help="Only if they asked for it. Without the tick they still get the emails about their own registrations."
+                checked={value.contactEmail && value.contactNews} onChange={e => set('contactNews', e.target.checked)} />
+            )}
             <CheckInput id={id('contactSms')} size={size} label="Text message" checked={value.contactSms} onChange={e => set('contactSms', e.target.checked)} />
             <CheckInput id={id('contactMail')} size={size} label="Post (letters by mail)" checked={value.contactMail} onChange={e => set('contactMail', e.target.checked)} />
           </div>
