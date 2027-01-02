@@ -28,6 +28,7 @@ import { OutcomeSummary } from '../shared/registration/OutcomeSummary';
 import { priceText, staffErrorMessage } from '../shared/registration/text';
 import { directoryRules, heldPlaces, passRows, passTitle, registrationList } from '../../core/directory';
 import { newestTermsFirst } from '../../core/termOrder';
+import { registrationWindow } from '../../core/deadlines';
 import { emailProblem, problemWords } from '../../core/mail/needs';
 import { useSending } from './mail/useSending';
 import { parseOfferingNumbers, personCandidates, pickableOfferings, searchPeople, type Candidate } from './paper/entryModel';
@@ -53,6 +54,7 @@ export default function PaperEntry() {
   const store = useStore();
   const { user } = useAuth();
   const canRecordPayment = usePermission('payments.record');
+  const mayTerms = usePermission('terms.edit');
   const settingsQ = useSettings();
   const sending = useSending();
   const terms = useQuery('terms');
@@ -84,13 +86,14 @@ export default function PaperEntry() {
   const searchRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLButtonElement>(null);
   /** Where the keyboard goes after the next render (the result, or back to the search box). */
-  const focusNext = useRef<'search' | 'result' | 'problems' | null>(null);
+  const focusNext = useRef<'search' | 'result' | 'problems' | 'not-saved' | null>(null);
   useEffect(() => {
     const target = focusNext.current;
     if (!target) return;
     focusNext.current = null;
     if (target === 'search') searchRef.current?.focus();
     else if (target === 'result') resultRef.current?.focus();
+    else if (target === 'not-saved') document.getElementById(`${P}-not-saved`)?.focus();
     else document.getElementById(`${P}-problems`)?.querySelector('button')?.focus();
   });
 
@@ -132,6 +135,15 @@ export default function PaperEntry() {
     }
     return { ...detailsToInput(details, formFields, offeringIds, acceptWaitlist), person: { kind: 'new' }, notes };
   }, [parsed.offerings, chosen, memberPrice, acceptWaitlist, notes, details, formFields]);
+
+  /** Why nothing of the chosen term can be registered for today, when that is so for everything in it. */
+  const notNow = useMemo(() => {
+    const term = effectiveTerm ? terms.data.find(t => t.id === effectiveTerm) : null;
+    if (!settings || !term) return null;
+    const windows = pickableOfferings(offeringsQ.data, term.id).map(o => registrationWindow(o, term, settings, today));
+    if (!windows.length || windows.some(w => w.canRegister)) return null;
+    return (windows.find(w => w.status === 'not-yet-open') ?? windows.find(w => w.status === 'closed'))?.message ?? 'Everything in it has already taken place.';
+  }, [settings, terms.data, offeringsQ.data, effectiveTerm, today]);
 
   const plan: RegistrationPlan | null = useMemo(() => {
     if (!settings || parsed.offerings.length === 0) return null;
@@ -199,6 +211,8 @@ export default function PaperEntry() {
       setResult(r);
     } catch (err) {
       if (err instanceof ValidationError) setErrors(err.fields);
+      // The button is at the end of a long form; the message must not appear out of sight.
+      focusNext.current = 'not-saved';
       setSaveError(staffErrorMessage(err));
     } finally {
       setSaving(false);
@@ -273,7 +287,7 @@ export default function PaperEntry() {
       <form noValidate onSubmit={e => { e.preventDefault(); void save(); }} className="space-y-4">
         <div id={`${P}-problems`}><ErrorSummary problems={problems} /></div>
         {saveError && (
-          <div role="alert" className="border-2 border-red-600 bg-red-50 rounded-xl px-4 py-3 text-base text-red-950">
+          <div role="alert" id={`${P}-not-saved`} tabIndex={-1} className="border-2 border-red-600 bg-red-50 rounded-xl px-4 py-3 text-base text-red-950 scroll-mt-20">
             <p className="font-bold">Not saved.</p><p>{saveError}</p>
           </div>
         )}
@@ -288,6 +302,13 @@ export default function PaperEntry() {
               {newestTermsFirst(terms.data).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
             </SelectInput>
           </div>
+          {notNow && (
+            <Notice tone="warning" title="No forms can be saved for this term today">
+              {notNow} {mayTerms
+                ? <>The dates are under <Link to="/admin/terms" className="underline font-semibold">Terms &amp; numbering</Link>.</>
+                : 'Whoever looks after the terms can change the dates.'}
+            </Notice>
+          )}
         </section>
 
         <section className="card space-y-4" aria-labelledby={`${P}-who-h`}>

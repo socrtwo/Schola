@@ -132,6 +132,25 @@ describe('PaperEntry', () => {
     expect((await store.collection('registrations').list())[0].personId).toBe(seeded.pat.id);
   });
 
+  it('says before and after saving that registration has not opened yet, where staff see it', async () => {
+    const user = userEvent.setup();
+    const { store } = await renderWithSchool(<PaperEntry />, {
+      roles: ['admin'],
+      seed: async s => { await seed(s); await s.collection('terms').update(seeded.term.id, { registrationOpens: '2026-08-20' }); },
+    });
+    expect(await screen.findByText('No forms can be saved for this term today')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Terms & numbering' })).toHaveAttribute('href', expect.stringMatching(/\/admin\/terms$/));
+    await user.type(screen.getByLabelText(/^First name/), 'Sam');
+    await user.type(screen.getByLabelText(/^Last name/), 'Example');
+    await user.type(screen.getByLabelText(/^Offering numbers/), '101');
+    await user.click(screen.getByRole('button', { name: 'Save registration' }));
+    await screen.findByText('Not saved.');
+    expect(pageAlert()).toHaveTextContent('Nothing was registered. Registration opens Aug 20, 2026.');
+    expect(pageAlert()).toHaveFocus();
+    expect(await store.collection('registrations').count()).toBe(0);
+    expect(await store.collection('people').count()).toBe(1);
+  });
+
   it('explains unknown numbers and bad amounts, and saves nothing', async () => {
     const user = userEvent.setup();
     const { store } = await renderWithSchool(<PaperEntry />, { roles: ['registrar'], seed });
