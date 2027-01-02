@@ -110,9 +110,9 @@ export function HelpPhone({ phone }: { phone?: string }) {
   const number = (phone ?? '').trim();
   if (!number) return null;
   const href = telHref(number);
-  const look = 'inline-flex items-center gap-2 px-4 min-h-[44px] rounded-xl bg-blue-50 text-blue-900 font-semibold border-2 border-blue-200 text-lg';
-  const inner = <><Phone className="w-5 h-5 shrink-0" aria-hidden="true" /><span>Need help? Call {number}</span></>;
-  return href ? <a href={href} className={`${look} hover:bg-blue-100`}>{inner}</a> : <p className={look}>{inner}</p>;
+  const look = 'inline-flex items-center gap-2 px-3 sm:px-4 min-h-[44px] rounded-xl bg-white text-[var(--site-deep)] font-semibold border border-[var(--site-line)] text-base sm:text-lg';
+  const inner = <><Phone className="w-5 h-5 shrink-0" aria-hidden="true" /><span>Need help? Call <span className="whitespace-nowrap">{number}</span></span></>;
+  return href ? <a href={href} className={`${look} hover:bg-[var(--site-tint)]`}>{inner}</a> : <p className={look}>{inner}</p>;
 }
 
 /**

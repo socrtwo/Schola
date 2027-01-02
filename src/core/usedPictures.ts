@@ -1,5 +1,5 @@
 /** Every picture that is used somewhere, to find one again and use it a second time. */
-import type { Catalog, Offering, Presenter } from './model';
+import type { Catalog, HomeContent, Offering, Presenter } from './model';
 import { pictureKey, type PictureRef } from './page/types';
 import { isSafeImageUrl } from './pictures';
 
@@ -8,6 +8,8 @@ export interface UsedPicture { key: string; ref: PictureRef; credit: string; use
 export function usedPictures(from: {
   offerings: readonly Pick<Offering, 'title' | 'imageAttachmentId' | 'imageUrl' | 'imageCredit'>[];
   presenters: readonly Pick<Presenter, 'name' | 'photoAttachmentId' | 'photoUrl'>[];
+  /** The large picture of the website. */
+  home?: Pick<HomeContent, 'pictureAttachmentId' | 'pictureUrl'> | null;
   catalogs?: readonly Pick<Catalog, 'name' | 'sections' | 'cover'>[];
 }): UsedPicture[] {
   const out = new Map<string, UsedPicture>();
@@ -22,6 +24,7 @@ export function usedPictures(from: {
   };
   for (const o of from.offerings) add(o.imageAttachmentId, o.imageUrl, o.imageCredit, o.title);
   for (const p of from.presenters) add(p.photoAttachmentId, p.photoUrl, undefined, p.name);
+  if (from.home) add(from.home.pictureAttachmentId, from.home.pictureUrl, undefined, 'First page of the website');
   for (const c of from.catalogs ?? []) {
     for (const s of c.sections) if (s.type === 'text') add(s.picture?.attachmentId, s.picture?.url, undefined, `${s.heading.trim() || 'Text'} (${c.name})`);
     for (const i of [...(c.cover?.front.items ?? []), ...(c.cover?.back?.items ?? [])]) {

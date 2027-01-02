@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../../src/app/App';
 import { BootProvider } from '../../src/app/BootContext';
-import { bootstrap, type BootOptions, type BootResult } from '../../src/app/bootstrap';
+import { bootstrap, isDemoAddress, type BootOptions, type BootResult } from '../../src/app/bootstrap';
 import { Startup } from '../../src/app/Startup';
 import { OpenAccessAuth } from '../../src/core/auth';
 import { StorageError } from '../../src/core/errors';
@@ -38,6 +38,15 @@ function fakeConnector(kind: StorageKind, over: Partial<ConnectorModule> = {}): 
 function loaderWith(map: Partial<Record<StorageKind, ConnectorModule>>) {
   return async (kind: StorageKind) => map[kind] ?? loadConnector(kind);
 }
+
+describe('the demonstration', () => {
+  it('is asked for by "?demo" in the address', () => {
+    expect(isDemoAddress('?demo')).toBe(true);
+    expect(isDemoAddress('?demo=1&x=2')).toBe(true);
+    expect(isDemoAddress('?democracy')).toBe(false);
+    expect(isDemoAddress('')).toBe(false);
+  });
+});
 
 describe('bootstrap', () => {
   it('without IndexedDB (private browsing) falls back to memory and says nothing will be kept', async () => {

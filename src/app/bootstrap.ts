@@ -22,7 +22,7 @@ import { nowISO } from '../core/ids';
 import type { MailService } from '../core/mail/types';
 import type { PublicRegistrationApi } from '../core/publicRegistration';
 import type { DataStore, StorageConfig, StorageKind } from '../core/store';
-import { loadConnector, loadStorageConfig, saveStorageConfig, type ConnectorModule } from '../storage/registry';
+import { keepStorageConfig, loadConnector, loadStorageConfig, saveStorageConfig, type ConnectorModule } from '../storage/registry';
 import { loadSiteConnection, type SiteConnection } from '../storage/siteConnection';
 
 /** Why the shell must warn about where data is (or is not) kept. */
@@ -32,6 +32,10 @@ export type StorageNotice =
       /** chosen = "Try it out" mode; the others = this browser could not store data. */
       reason: 'chosen' | 'no-indexeddb' | 'browser-unavailable' | 'browser-failed';
       detail?: string;
+    }
+  | {
+      /** A demonstration with a made-up school (…/?demo), kept in memory. */
+      kind: 'demo';
     }
   | {
       /** The saved online storage could not be opened; this device's browser storage is used for now. */
@@ -83,6 +87,8 @@ export interface BootOptions {
   override?: StorageConfig;
   /** With override: the saved mode that could not be opened (for the banner). */
   fallbackFrom?: { kind: StorageKind; title: string };
+  /** Open the demonstration, whatever this device is connected to. */
+  demo?: boolean;
   /** Seams for tests. */
   loadConfig?: () => StorageConfig | null;
   loadConnector?: (kind: StorageKind) => Promise<ConnectorModule>;
@@ -156,6 +162,19 @@ async function runMemory(
   };
 }
 
+/** "…/?demo": a link that shows anybody a made-up school, without touching what this device is connected to. */
+export function isDemoAddress(search: string = globalThis.location?.search ?? ''): boolean {
+  return new URLSearchParams(search).has('demo');
+}
+
+async function runDemo(load: (k: StorageKind) => Promise<ConnectorModule>): Promise<BootReady> {
+  keepStorageConfig();
+  const ready = await runMemory({ kind: 'memory', chosenAt: nowISO() }, { kind: 'demo' }, load);
+  const { fillDemo } = await import('./demoSchool');
+  await fillDemo(ready.store);
+  return { ...ready, info: { ...ready.info, title: 'Demonstration' } };
+}
+
 /** Whether this browser already holds a school of its own (set up, or with offerings or people). */
 async function browserHoldsRecords(load: (k: StorageKind) => Promise<ConnectorModule>): Promise<boolean> {
   let store: DataStore | null = null;
@@ -198,6 +217,7 @@ async function chooseStart(
 export async function bootstrap(opts: BootOptions = {}): Promise<BootResult> {
   const load = opts.loadConnector ?? loadConnector;
   const hasIDB = opts.hasIndexedDB ?? defaultHasIndexedDB;
+  if (opts.demo ?? (!opts.override && isDemoAddress())) return runDemo(load);
   const start: Start = opts.override
     ? { config: opts.override, notice: null }
     : await chooseStart((opts.loadConfig ?? loadStorageConfig)(), opts, load, hasIDB);

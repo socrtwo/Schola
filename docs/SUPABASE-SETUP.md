@@ -176,8 +176,8 @@ files for the printer go out when somebody presses a button.
 > Do not switch sending on in a project that you only try out with the records
 > of real people. Made-up people with `example.org` addresses are safe.
 
-**A. The tables.** They must have version 6. A project that you set up with an
-older file needs `schola-update-6.sql` first (Part 11).
+**A. The tables.** They must have version 7. A project that you set up with an
+older file needs `schola-update-7.sql` first (Part 11).
 
 **B. An email account for the school.** Use one that belongs to the school, not
 to a person. For Gmail or Google Workspace:
@@ -536,8 +536,9 @@ If it says your **sign-in has expired**, sign in again.
 - Passwords are handled by Supabase's sign-in service; Schola never sees or
   stores them.
 - Files and pictures (attachments) are kept in a private storage area that
-  only signed-in staff with permission can open. Visitors can open three kinds
+  only signed-in staff with permission can open. Visitors can open four kinds
   without signing in, because the website shows them: the school's logo, the
+  large picture of the website, the
   pictures of published offerings and their presenters, and a finished catalog
   while *Visitors of the website can download the finished copy* is ticked.
 - Only the public key is in the app; the secret key stays on Supabase's
@@ -584,9 +585,10 @@ project has an older version of Schola's tables", it needs this step.
 40. In Supabase, open **SQL Editor → New query**. Paste all of
     `supabase/updates/schola-update-2.sql` and press **Run**, once. Then do the
     same with `supabase/updates/schola-update-3.sql`, and then with
-    `supabase/updates/schola-update-4.sql`, `supabase/updates/schola-update-5.sql`
-    and `supabase/updates/schola-update-6.sql`. Each takes the tables one version
-    further, up to version 6, and keeps everything the school has entered. If
+    `supabase/updates/schola-update-4.sql`, `supabase/updates/schola-update-5.sql`,
+    `supabase/updates/schola-update-6.sql` and
+    `supabase/updates/schola-update-7.sql`. Each takes the tables one version
+    further, up to version 7, and keeps everything the school has entered. If
     something does not fit, the file stops with a message ending in "Nothing
     was changed". If it says "already has version …", there is nothing to do
     for that file: go on with the next one.

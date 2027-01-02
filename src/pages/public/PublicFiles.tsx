@@ -19,21 +19,27 @@ function addressOf(api: PublicRegistrationApi, key: string): Promise<string | nu
   return found;
 }
 
+/** Where to show a kept file or a picture on the web from. */
+export function usePictureAddress(url: string | undefined, key: string | null | undefined): { src: string | null; loading: boolean } {
+  const api = usePublicApi();
+  const [found, setFound] = useState<{ key: string; src: string | null } | null>(null);
+  useEffect(() => {
+    if (!key || !api) return;
+    let live = true;
+    void addressOf(api, key).then(src => { if (live) setFound({ key, src }); });
+    return () => { live = false; };
+  }, [api, key]);
+  const here = key && found?.key === key ? found : null;
+  return { src: here?.src ?? url?.trim() ?? null, loading: !!key && !!api && !here };
+}
+
 /** Nothing at all, when there is no picture or it cannot be loaded. */
 export function PublicPicture({ url, fileKey, alt, className }: { url?: string; fileKey?: string | null; alt: string; className: string }) {
-  const api = usePublicApi();
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    if (!fileKey || !api) return;
-    let live = true;
-    void addressOf(api, fileKey).then(s => { if (live) setSrc(s); });
-    return () => { live = false; };
-  }, [api, fileKey]);
+  const { src: shown, loading } = usePictureAddress(url, fileKey);
   const [broken, setBroken] = useState<string | null>(null);
-  const shown = src ?? url ?? null;
   // Keeps its place while it is on the way, so that the page does not jump.
-  if (!shown) return fileKey ? <div className={className} aria-hidden="true" /> : null;
-  return broken === shown ? null : <img src={shown} alt={alt} loading="lazy" className={className} onError={() => setBroken(shown)} />;
+  if (loading) return <div className={className} aria-hidden="true" />;
+  return !shown || broken === shown ? null : <img src={shown} alt={alt} loading="lazy" className={className} onError={() => setBroken(shown)} />;
 }
 
 const megabytes = (size: number) => (size < 100_000 ? '' : ` (PDF, ${(size / 1_048_576).toFixed(1)} MB)`);

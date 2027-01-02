@@ -226,6 +226,47 @@
            focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300;
   }
 
+  /* The public website. A school chooses one of four sets of colors (SITE_COLORS in src/core/model.ts). */
+  .site {
+    --site-deep: #14284a; --site-main: #1e3a5f; --site-bright: #1f5a99; --site-glow: 13 110 110;
+    --site-accent: #fcd34d; --site-accent-2: #fde68a; --site-tint: #eef4fb; --site-line: #b9cbe2;
+    background: linear-gradient(180deg, var(--site-tint), #fff 42rem);
+  }
+  .site[data-colors='plum'] {
+    --site-deep: #35184d; --site-main: #52276f; --site-bright: #7a3fa0; --site-glow: 47 122 62;
+    --site-accent: #dbe87d; --site-accent-2: #e8f1a8; --site-tint: #f6f0fa; --site-line: #d3bde3;
+  }
+  .site[data-colors='forest'] {
+    --site-deep: #0f3328; --site-main: #1a5140; --site-bright: #2b775c; --site-glow: 160 120 30;
+    --site-accent: #fcd34d; --site-accent-2: #fde68a; --site-tint: #eef7f2; --site-line: #b4d3c5;
+  }
+  .site[data-colors='wine'] {
+    --site-deep: #45122a; --site-main: #6b1d3a; --site-bright: #963052; --site-glow: 180 90 30;
+    --site-accent: #fbd38d; --site-accent-2: #fde4b6; --site-tint: #fbf1f3; --site-line: #e2bcc8;
+  }
+  .site h1, .site h2, .site h3, .site .site-name { font-family: 'Fraunces Variable', Georgia, 'Times New Roman', serif; letter-spacing: -0.005em; }
+  .site h1, .site h2 { color: var(--site-deep); }
+  .site .on-dark h1, .site .on-dark h2 { color: #fff; }
+  .site .btn-xl-primary { background-color: var(--site-main); }
+  .site .btn-xl-primary:hover { background-color: var(--site-bright); }
+  .site .btn-xl-secondary { border-color: var(--site-main); color: var(--site-deep); }
+  .site .btn-xl-secondary:hover { background-color: var(--site-tint); }
+  .site-header { background-color: var(--site-main); background-image: linear-gradient(100deg, var(--site-deep), var(--site-main) 45%, var(--site-bright)); }
+  .site-hero {
+    background-color: var(--site-deep);
+    background-image:
+      radial-gradient(38rem 28rem at 105% -10%, color-mix(in srgb, var(--site-bright) 85%, transparent), transparent 70%),
+      radial-gradient(30rem 24rem at -10% 115%, rgb(var(--site-glow) / .5), transparent 70%),
+      linear-gradient(135deg, var(--site-deep), var(--site-main));
+  }
+  .btn-accent {
+    @apply inline-flex items-center justify-center gap-2 min-h-[3.5rem] px-7 rounded-xl text-xl font-bold text-gray-950 text-center
+           focus:outline-none focus-visible:ring-4 focus-visible:ring-white;
+    background-color: var(--site-accent);
+  }
+  .btn-accent:hover { background-color: var(--site-accent-2); }
+  .site-underline { border-color: var(--site-accent); }
+
   /* Helper/error text beneath fields. */
   .help-text {
     @apply mt-1.5 text-base text-gray-700;
@@ -362,6 +403,9 @@ html.schola-high-contrast .btn-secondary { background-color: #fff; color: #000; 
 html.schola-high-contrast .btn-ghost { color: #000; text-decoration: underline; }
 html.schola-high-contrast .btn-danger { background-color: #8b0000; color: #fff; border: 2px solid #000; }
 html.schola-high-contrast .bg-schola-navy { background-color: #000; }
+html.schola-high-contrast .site { --site-deep: #000; --site-main: #000; --site-bright: #000; --site-accent: #ffe14d; --site-accent-2: #ffe14d; --site-tint: #fff; --site-line: #000; background: #fff; }
+html.schola-high-contrast .site-header,
+html.schola-high-contrast .site-hero { background: #000; }
 html.schola-high-contrast .text-blue-100 { color: #fff; }
 html.schola-high-contrast .nav-item-inactive { color: #fff; }
 html.schola-high-contrast .nav-item-active { background-color: #fff; color: #000; outline: 2px solid #fff; }

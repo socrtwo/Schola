@@ -1,11 +1,11 @@
--- After supabase/updates/schola-update-2.sql, -3.sql, -4.sql and -5.sql: nothing the school entered is lost.
+-- After supabase/updates/schola-update-2.sql, -3.sql, -4.sql, -5.sql, -6.sql and -7.sql: nothing the school entered is lost.
 create function pg_temp.ok(cond boolean, label text) returns void language plpgsql as $$
 begin
   if cond is not true then raise exception 'FAILED: %', label; end if;
   raise notice 'ok - %', label;
 end;
 $$;
-select pg_temp.ok((public.schola_status() ->> 'schemaVersion')::int = 6 and (public.schola_status() ->> 'hasAdmin')::boolean, 'the updates set version 6 and keep the administrator');
+select pg_temp.ok((public.schola_status() ->> 'schemaVersion')::int = 7 and (public.schola_status() ->> 'hasAdmin')::boolean, 'the updates set version 7 and keep the administrator');
 select pg_temp.ok((select count(*) from public.people) = 1 and (select count(*) from public.offerings) = 1
   and (select amount_cents = 5000 and fund is null and thanked_on is null from public.payments)
   and (select held and walk_in_count = 3 from public.sessions)

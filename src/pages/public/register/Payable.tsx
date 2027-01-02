@@ -5,7 +5,7 @@ import type { CustomValues } from '../../../core/model';
 import { formatCents } from '../../../core/money';
 import type { PublicOffering, PublicSchoolInfo } from '../../../core/publicRegistration';
 import { priceFor } from '../../../core/registration';
-import { describeSchedule } from '../../../core/schedule';
+import { shortSchedule } from '../../../core/schedule';
 import { localISODate } from '../../../core/text';
 import { blankDetails, customValues, orderedProblems, validateDetails } from '../../shared/registration/details';
 import { CustomField } from '../../shared/registration/DetailsFields';
@@ -67,7 +67,7 @@ export function Payable({ info, chosen, isMember, onSend, onBack }: Props) {
             <tr key={o.id} className="border-y border-gray-300 align-top">
               <th scope="row" className="py-3 pr-3 text-left font-semibold [overflow-wrap:anywhere]">
                 {o.number} · {o.title}
-                <span className="block font-normal text-gray-700">{describeSchedule(o.schedule)}</span>
+                <span className="block font-normal text-gray-700">{shortSchedule(o.schedule)}</span>
                 {full.includes(o) && <span className="block text-amber-900">Full: waitlist only</span>}
               </th>
               <td className="py-3 text-right font-semibold tabular-nums whitespace-nowrap">{full.includes(o) ? '–' : priceText(priceFor(o, isMember))}</td>

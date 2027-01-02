@@ -35,8 +35,13 @@ export function loadStorageConfig(): StorageConfig | null {
   }
 }
 
-/** Returns false if the device refused to store the choice. */
+let demonstration = false;
+/** From now on nothing is remembered: a demonstration must not take the place of the school this device is connected to. */
+export const keepStorageConfig = (): void => { demonstration = true; };
+
+/** Returns false if the device refused to store the choice, and always in a demonstration. */
 export function saveStorageConfig(config: StorageConfig): boolean {
+  if (demonstration) return false;
   try {
     globalThis.localStorage?.setItem(CONFIG_KEY, JSON.stringify(config));
     return globalThis.localStorage?.getItem(CONFIG_KEY) === JSON.stringify(config);

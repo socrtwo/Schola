@@ -6,7 +6,8 @@
  *   npm run build && npm run check:screens
  *
  * It sets up the demonstration school in a fresh browser, visits every public
- * and staff page (with its tabs) and the registration steps, at the standard
+ * and staff page (with its tabs), the registration steps and the demonstration
+ * that the address …/?demo opens, at the standard
  * and the largest text size, and looks for
  *   - a page wider than the screen,
  *   - buttons, links and boxes to type in that are cut off or off the screen,
@@ -277,6 +278,32 @@ const WINDOWS = [['/admin/offerings', 'Copy a whole term'], ['/admin/people', 'A
   await look(page, `${path} › ${name}`, text);
 });
 
+/** The made-up school anybody can open with "?demo": pictures, the cover that opens registration, and the staff screens. */
+async function demonstration(browser, url, text) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await context.addInitScript(t => localStorage.setItem('schola:display', JSON.stringify({ textSize: t, highContrast: false })), text);
+  const page = await context.newPage();
+  page.setDefaultTimeout(20_000);
+  page.on('pageerror', e => problems.push(`${page.url()}: ${e}`));
+  try {
+    await page.goto(`${url}?demo#/`);
+    await page.getByRole('region', { name: 'Demonstration' }).waitFor();
+    await page.getByRole('img', { name: /^Cover of/ }).waitFor();
+    await settle(page);
+    await look(page, '?demo', text);
+    for (const path of ['/classes', '/register', '/admin', '/admin/website']) {
+      await page.evaluate(p => { location.hash = p; }, path);
+      await settle(page);
+      await look(page, `?demo ${path}`, text);
+      if (path !== '/register') continue;
+      await button(page, /^(Begin registration|Go to the registration form)/).click();
+      await page.getByRole('heading', { name: /^Search/ }).waitFor();
+    }
+    const kept = await page.evaluate(() => Object.keys(localStorage).filter(k => k !== 'schola:display'));
+    if (kept.length) problems.push(`?demo: left something on the device (${kept.join(', ')})`);
+  } finally { await context.close(); }
+}
+
 async function main() {
   if (!existsSync('dist/index.html')) throw new Error('There is nothing to look at yet. Run "npm run build" first.');
   const server = await preview({ preview: { port: 0, host: '127.0.0.1' }, logLevel: 'error' });
@@ -286,6 +313,7 @@ async function main() {
     const { staff, memory } = await demonstrationSchool(browser, url);
     if (staff.length < 25) throw new Error(`Only ${staff.length} staff pages were found in the menu.`);
     const jobs = TEXT.flatMap(text => [register, chooseColumns, letterToAGroup, ...REPORTS, ...WINDOWS, ...[...PUBLIC, ...staff].map(visit)].map(work => ({ text, work })));
+    await Promise.all(TEXT.map(text => demonstration(browser, url, text)));
     await Promise.all(Array.from({ length: WORKERS }, async () => {
       for (let job = jobs.shift(); job; job = jobs.shift()) {
         const { text, work } = job;

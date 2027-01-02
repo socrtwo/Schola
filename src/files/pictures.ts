@@ -44,7 +44,7 @@ function draw(p: OpenPicture, w: number, h: number): { canvas: HTMLCanvasElement
   return { canvas, clear };
 }
 
-const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) => new Promise<Blob>((resolve, reject) => {
+export const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number) => new Promise<Blob>((resolve, reject) => {
   canvas.toBlob(b => (b ? resolve(b) : reject(new Error('The picture could not be saved. Try a smaller one.'))), type, quality);
 });
 

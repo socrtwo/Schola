@@ -201,6 +201,10 @@ export interface MenuLink {
   order: number;
 }
 
+/** The sets of colors a school can choose from for its public pages (src/index.css). */
+export const SITE_COLORS = ['navy', 'plum', 'forest', 'wine'] as const;
+export type SiteColors = typeof SITE_COLORS[number];
+
 /** The first page and the frame of the public website. */
 export interface HomeContent {
   /** Show the name of the current term under the menu, e.g. "Spring 2027". */
@@ -208,8 +212,12 @@ export interface HomeContent {
   news: NewsLine[];
   links: MenuLink[];
   pictureUrl?: string;
+  /** The picture as a file the school keeps, e.g. the cover of the catalog. Comes before pictureUrl. */
+  pictureAttachmentId?: ID | null;
   /** What the picture shows, for people who cannot see it. */
   pictureAlt?: string;
+  /** Colors of the public pages. Absent = navy. */
+  colors?: SiteColors;
   /** Small print at the bottom of every page. */
   footer?: string;
   /** The page on giving to the school (#/donate). */

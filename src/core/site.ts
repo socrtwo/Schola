@@ -4,7 +4,7 @@
  * same content is put together in SQL for Supabase (public_site()).
  */
 import type {
-  AwardsProgram, HomeContent, ID, ISODate, ISOTime, Offering, Position, SessionLog, Settings, SitePage, Term, Venue, Video,
+  AttachmentMeta, AwardsProgram, HomeContent, ID, ISODate, ISOTime, Offering, Position, SessionLog, Settings, SiteColors, SitePage, Term, Venue, Video,
 } from './model';
 import { sessionDates } from './schedule';
 
@@ -28,7 +28,10 @@ export interface PublicHome {
   termName: string | null;
   news: string[];
   links: { label: string; url: string }[];
-  picture: { url: string; alt: string } | null;
+  /** The large picture, for example the cover of the catalog: a kept file (see openFile()) or a web address. */
+  picture: { url: string; key?: string; alt: string } | null;
+  /** Absent = navy. */
+  colors?: SiteColors | null;
   footer: string | null;
   donate: { label: string; body: string; url: string | null } | null;
 }
@@ -61,16 +64,18 @@ export function homeContent(s: Pick<Settings, 'home'> | null | undefined): HomeC
 
 const some = (v: string | undefined | null): string | null => (v?.trim() ? v.trim() : null);
 
-function toPublicHome(settings: Settings, terms: readonly Term[]): PublicHome {
+function toPublicHome(settings: Settings, terms: readonly Term[], files: readonly AttachmentMeta[]): PublicHome {
   const h = homeContent(settings);
   const inOrder = <T extends { order: number }>(list: readonly T[]) => [...list].sort((a, b) => a.order - b.order);
-  const picture = some(h.pictureUrl);
+  const key = files.find(f => f.id === h.pictureAttachmentId)?.blobKey;
+  const picture = key ? '' : some(h.pictureUrl);
   return {
     tagline: some(settings.org.tagline),
     termName: h.showTerm ? terms.find(x => x.id === settings.currentTermId)?.name ?? null : null,
     news: inOrder(h.news).filter(n => n.published).map(n => n.text),
     links: inOrder(h.links).map(l => ({ label: l.label, url: l.url })),
-    picture: picture ? { url: picture, alt: some(h.pictureAlt) ?? '' } : null,
+    picture: picture || key ? { url: picture ?? '', ...(key ? { key } : {}), alt: some(h.pictureAlt) ?? '' } : null,
+    colors: h.colors ?? null,
     footer: some(h.footer),
     donate: h.donate.published ? { label: h.donate.label, body: h.donate.body, url: some(h.donate.url) } : null,
   };
@@ -128,7 +133,7 @@ function addressLine(v: Venue): string | null {
 
 export function toPublicSite(input: {
   settings: Settings; terms: readonly Term[]; venues: readonly Venue[]; videos: readonly Video[];
-  offerings: readonly Offering[]; sessions: readonly SessionLog[]; today: ISODate;
+  offerings: readonly Offering[]; sessions: readonly SessionLog[]; attachments?: readonly AttachmentMeta[]; today: ISODate;
 }): PublicSite {
   const { settings, today } = input;
   const offeringById = new Map(input.offerings.map(o => [o.id, o]));
@@ -143,7 +148,7 @@ export function toPublicSite(input: {
     })
     .sort((a, b) => a.date.localeCompare(b.date) || (a.start ?? '').localeCompare(b.start ?? '') || a.title.localeCompare(b.title));
   return {
-    home: toPublicHome(settings, input.terms),
+    home: toPublicHome(settings, input.terms, input.attachments ?? []),
     pages: sitePages(settings).filter(p => p.published).map(p => ({ slug: p.slug, title: p.title, body: p.body, inMenu: p.inMenu })),
     positions: positions(settings).filter(p => p.published).map(p => ({
       title: p.title, group: p.group, duties: p.duties,

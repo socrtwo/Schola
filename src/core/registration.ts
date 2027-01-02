@@ -1015,14 +1015,15 @@ export function createLocalPublicApi(store: DataStore, opts: { today?: () => ISO
     },
     async site() {
       const settings = await loadSettings();
-      const [terms, venues, videos, offerings, sessions] = await Promise.all([
+      const [terms, venues, videos, offerings, sessions, attachments] = await Promise.all([
         store.collection('terms').list(),
         store.collection('venues').list(),
         store.collection('videos').list({ where: { published: true } }),
         store.collection('offerings').list({ where: { status: 'published' } }),
         store.collection('sessions').list({ where: { held: false } }),
+        store.collection('attachments').list(),
       ]);
-      return toPublicSite({ settings, terms, venues, videos, offerings, sessions, today: today() });
+      return toPublicSite({ settings, terms, venues, videos, offerings, sessions, attachments, today: today() });
     },
     async findPeople(query) {
       const settings = await loadSettings();

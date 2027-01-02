@@ -248,5 +248,6 @@ public offerings, `#/register` online registration, `#/page/…`, `#/who-we-are`
 | `src/storage/localAuth.ts` | `createLocalAuth(store)` | browser (and later file) connectors |
 | `src/storage/backup.ts` | `createBackup`, `parseBackup`, `restoreBackup`, `backupFileName` | Data & storage, setup wizard |
 | `src/storage/switch.ts` | `copyAll`, `switchStorage` | Data & storage, setup wizard |
-| `src/storage/demo.ts` | `buildDemoData`, `loadDemoData` | setup wizard, Data & storage, tests |
+| `src/storage/demo.ts` | `buildDemoData`, `loadDemoData` | setup wizard, Data & storage, the demonstration, tests |
+| `src/app/demoSchool.ts` | `fillDemo`: the school that `…/?demo` opens, in memory. `keepStorageConfig` in `registry.ts` makes sure that it never replaces a device's own choice | `src/app/bootstrap.ts` |
 | `src/storage/legacyV1.ts` | `hasLegacyV1Data`, `importLegacyV1` | setup wizard, Data & storage |

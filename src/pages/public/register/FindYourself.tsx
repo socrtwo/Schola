@@ -10,19 +10,21 @@
  * from the service, so nobody can read somebody else's here.
  */
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { ArrowLeft, ChevronRight, Info, Search } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, CalendarClock, ChevronRight, Info, Search, UserCheck } from 'lucide-react';
 import { canTick, findProblems, registrationList } from '../../../core/directory';
 import { DomainError, ValidationError } from '../../../core/errors';
 import type { CustomValues, ID } from '../../../core/model';
 import type { FoundPerson, HeldPlace, PublicDirectory, PublicOffering, PublicSchoolInfo } from '../../../core/publicRegistration';
 import { usePublicApi } from '../../../core/react';
-import { describeSchedule } from '../../../core/schedule';
+import { shortSchedule } from '../../../core/schedule';
 import { localISODate } from '../../../core/text';
 import { Notice } from '../../../ui';
 import { ErrorSummary, SelectInput, TextInput } from '../../shared/registration/fields';
 import type { OfferingLabel } from '../../shared/registration/OutcomeSummary';
 import { PolicyText } from '../../shared/registration/PolicyText';
 import { publicErrorMessage } from '../../shared/registration/text';
+import { registrationNote } from '../look';
 import { PublicLayout, useBasket } from '../publicShared';
 import { CourseList } from './CourseList';
 import { InactivityDialog } from './InactivityDialog';
@@ -62,6 +64,22 @@ function PersonBlock({ person }: { person: FoundPerson }) {
     <div className="bg-gray-50 border border-gray-300 rounded-xl p-4 text-lg" data-testid="confirmed-person">
       <p className="text-xl font-bold">{person.name}</p>
       {personLines(person).map(l => <p key={l} className="break-words">{l}</p>)}
+    </div>
+  );
+}
+
+/** Who the choices are for, in a line: it stays clear whose registration this is without taking the screen. */
+function PersonLine({ person, label, onChange }: { person: FoundPerson; label: string; onChange: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-[var(--site-tint)] border border-[var(--site-line)] rounded-xl px-4 py-2 text-lg" data-testid="confirmed-person">
+      <p className="flex items-start gap-2 min-w-0">
+        <UserCheck className="w-6 h-6 mt-0.5 shrink-0 text-[var(--site-main)]" aria-hidden="true" />
+        <span>
+          <span className="text-gray-800">You are registering </span><strong>{person.name}</strong>
+          <span className="block text-base text-gray-800">{[person.studentNumber && `Student ID ${person.studentNumber}`, person.building, person.unit && `Unit ${person.unit}`].filter(Boolean).join(' · ')}</span>
+        </span>
+      </p>
+      <button type="button" className="btn-ghost !px-0" onClick={onChange}>Not this {label.toLowerCase()}?</button>
     </div>
   );
 }
@@ -174,7 +192,7 @@ export function FindYourself({ info, directory, offerings, reload, onNewPerson }
   const send = async (custom: CustomValues, acceptWaitlist: boolean): Promise<string | null> => {
     if (!api || !person) return null;
     const labels: Record<ID, OfferingLabel> = {};
-    for (const o of chosen) labels[o.id] = { number: o.number, title: o.title, when: describeSchedule(o.schedule) };
+    for (const o of chosen) labels[o.id] = { number: o.number, title: o.title, when: shortSchedule(o.schedule) };
     try {
       const result = await api.submit({
         firstName: '', lastName: '', personId: person.personId, ...(directory.phoneCheck ? { phoneCheck: digits } : {}),
@@ -195,6 +213,7 @@ export function FindYourself({ info, directory, offerings, reload, onNewPerson }
   };
 
   const heldHere = places.filter(p => (p.termId ?? '') === term);
+  const note = registrationNote(info, offerings);
   const inTerm = termName ? `in ${termName}` : 'at the moment';
 
   return (
@@ -214,6 +233,12 @@ export function FindYourself({ info, directory, offerings, reload, onNewPerson }
       {step === 'find' && (
         <StepCard headingRef={heading} title={`Search ${label.toLowerCase()} for registration`}
           subtitle="Enter first and last name, or building and unit. Each person registers separately.">
+          {note && note.state !== 'open' && (
+            <Notice tone="warning" title={note.text}>{note.state === 'soon' ? 'You cannot register before that day, but you can look at everything that is offered.' : 'You can still look at everything that is offered.'}{' '}
+              <Link to="/classes" className="text-blue-900 underline font-semibold">See the classes and events</Link>
+            </Notice>
+          )}
+          {note?.state === 'open' && <p className="flex items-start gap-2 font-semibold text-green-900"><CalendarClock className="w-6 h-6 shrink-0" aria-hidden="true" />{note.text}</p>}
           {directory.instructions && (
             <details className="border border-gray-300 rounded-xl px-4 py-2">
               <summary className="cursor-pointer font-semibold min-h-[44px] flex items-center gap-2 text-lg"><Info className="w-6 h-6 text-blue-800" aria-hidden="true" />Instructions</summary>
@@ -296,7 +321,7 @@ export function FindYourself({ info, directory, offerings, reload, onNewPerson }
               <ul className="mt-2 divide-y divide-gray-200 border-y border-gray-200 text-lg">
                 {heldHere.map(p => (
                   <li key={p.offeringId} className="py-3 flex flex-wrap justify-between gap-x-4">
-                    <span><span className="font-semibold">{p.number} · {p.title}</span><span className="block text-gray-700">{describeSchedule(p.schedule)}</span></span>
+                    <span><span className="font-semibold">{p.number} · {p.title}</span><span className="block text-gray-700">{shortSchedule(p.schedule)}</span></span>
                     <span className="font-semibold">{p.status === 'enrolled' ? 'Registered' : `Waitlist, number ${p.position ?? '?'}`}</span>
                   </li>
                 ))}
@@ -309,30 +334,32 @@ export function FindYourself({ info, directory, offerings, reload, onNewPerson }
       )}
 
       {step === 'list' && person && (
-        <StepCard headingRef={heading} title="Choose classes and events" subtitle="You are registering:">
-          <PersonBlock person={person} />
+        <StepCard headingRef={heading} title="Choose classes and events">
+          <PersonLine person={person} label={label} onChange={() => setStep('pick')} />
           {terms.length > 1 && (
             <SelectInput id="find-term" label="Term" size="large" className="max-w-sm" value={term} onChange={e => { setTermChoice(e.target.value); setPasses([]); }}>
               {terms.map(([id, name]) => <option key={id} value={id}>{name ?? 'Without a term'}</option>)}
             </SelectInput>
           )}
-          <CourseList list={list} kinds={info.offeringKinds} directory={directory} isMember={isMember} ticked={basket.ids} onTicked={basket.set} passes={passes} onPasses={setPasses}
-            elsewhere={chosen.filter(o => (o.termId ?? '') !== term).length} />
-          {failure && <Notice tone="danger">{failure}</Notice>}
-          <Nav back={<button type="button" className="btn-xl-secondary" onClick={() => { setFailure(null); setStep('confirmed'); }}><ArrowLeft className="w-5 h-5" aria-hidden="true" />Back</button>}
+          <CourseList list={list} kinds={info.offeringKinds} directory={directory} isMember={isMember} ticked={basket.ids} onTicked={ids => { setFailure(null); basket.set(ids); }} passes={passes} onPasses={setPasses}
+            elsewhere={chosen.filter(o => (o.termId ?? '') !== term).length}
             next={(
-              <button type="button" className="btn-xl-primary" onClick={() => {
-                if (chosen.length === 0) { setFailure('Tick at least one class or event first.'); return; }
-                setFailure(null);
-                setStep('payable');
-              }}>Show payable course details<ChevronRight className="w-5 h-5" aria-hidden="true" /></button>
+              <span className="flex flex-col items-end gap-1 max-sm:shrink-0 max-sm:basis-[60%]">
+                {failure && <span role="alert" className="text-base font-semibold text-red-800 text-right">{failure}</span>}
+                <button type="button" className="btn-xl-primary leading-tight max-sm:w-full max-sm:!px-3" onClick={() => {
+                  if (chosen.length === 0) { setFailure('Tick at least one class or event first.'); return; }
+                  setFailure(null);
+                  setStep('payable');
+                }}>Show payable course details<ChevronRight className="max-sm:hidden w-5 h-5 shrink-0" aria-hidden="true" /></button>
+              </span>
             )} />
+          <p className="print:hidden"><button type="button" className="btn-ghost" onClick={() => { setFailure(null); setStep('confirmed'); }}><ArrowLeft className="w-5 h-5" aria-hidden="true" />Back</button></p>
         </StepCard>
       )}
 
       {step === 'payable' && person && (
         <StepCard headingRef={heading} title="Payable course details" subtitle="Please check everything below. Nothing is sent until you press the last button.">
-          <PersonBlock person={person} />
+          <PersonLine person={person} label={label} onChange={() => setStep('pick')} />
           <Payable info={info} chosen={chosen} isMember={isMember} onSend={send} onBack={() => setStep('list')} />
         </StepCard>
       )}

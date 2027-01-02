@@ -45,7 +45,12 @@ export function NotSetUp() {
     <EmptyState
       icon={<Wrench className="w-10 h-10" />}
       title="This school hasn't finished setting up yet"
-      action={<Link className="btn-secondary" to="/setup">Finish setting up (staff)</Link>}
+      action={(
+        <span className="flex flex-wrap justify-center gap-3">
+          <a className="btn-primary" href="?demo#/">See a demonstration</a>
+          <Link className="btn-secondary" to="/setup">Finish setting up (staff)</Link>
+        </span>
+      )}
     >
       <h1 className="sr-only">Not set up yet</h1>
       Offerings and online registration will appear here once the school's staff have finished setting up Schola.

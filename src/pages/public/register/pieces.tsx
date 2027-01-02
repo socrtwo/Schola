@@ -24,19 +24,17 @@ export interface Saved {
 
 /** Where the person is: "Step 2 of 3: Your details". */
 export function StepIndicator({ index, steps }: { index: number; steps: readonly { id: string; label: string }[] }) {
-  // More than three do not fit beside each other on a phone: there the line above says which one this is.
-  const label = steps.length > 3 ? 'max-sm:sr-only' : '';
   return (
-    <nav aria-label="Registration steps" className="mb-6 print:hidden">
+    <nav aria-label="Registration steps" className="mb-4 sm:mb-6 print:hidden">
       <p id="reg-progress" className="text-lg font-semibold text-gray-900 mb-2">Step {index + 1} of {steps.length}: {steps[index].label}</p>
       <ol className="flex gap-2">
         {steps.map((s, i) => (
-          <li key={s.id} aria-current={i === index ? 'step' : undefined}
-            className={`flex-1 min-w-0 rounded-lg px-2 py-2 text-center text-base border-2 ${i === index ? 'border-blue-700 bg-blue-50 font-bold text-blue-950' : i < index ? 'border-blue-700 bg-blue-700 text-white' : 'border-gray-400 bg-white text-gray-800'}`}>
-            {i < index && <Check className="inline w-4 h-4 mr-1" aria-hidden="true" />}
-            {label && i >= index && <span className="sm:hidden" aria-hidden="true">{i + 1}</span>}
-            <span className="sr-only">Step {i + 1}: </span><span className={label}>{s.label}</span>
-            {i < index && <>{' '}<span className="sr-only">(done)</span></>}
+          <li key={s.id} aria-current={i === index ? 'step' : undefined} className="flex-1 min-w-0">
+            <span aria-hidden="true" className={`block h-2.5 rounded-full ${i < index ? 'bg-green-700' : i === index ? 'bg-[var(--site-main)]' : 'bg-gray-300'}`} />
+            <span className={`max-sm:sr-only flex items-center gap-1 pt-1.5 text-base ${i === index ? 'font-bold text-[var(--site-deep)]' : 'text-gray-700'}`}>
+              {i < index && <Check className="w-4 h-4 shrink-0 text-green-800" aria-hidden="true" />}
+              <span><span className="sr-only">Step {i + 1}: </span>{s.label}{i < index && <span className="sr-only"> (done)</span>}</span>
+            </span>
           </li>
         ))}
       </ol>

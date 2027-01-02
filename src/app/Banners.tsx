@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { AlertTriangle, Database, Globe, Info, Lock, Wrench } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth, usePermission, useStore } from '../core/react';
@@ -45,6 +45,7 @@ export function StorageBanner() {
       </section>
     );
   }
+  if (notice.kind === 'demo') return <DemoNotice />;
   if (notice.kind === 'site-online') return <SiteOnlineNotice site={notice.site} />;
   return (
     <section aria-label="Storage notice" className="bg-amber-100 border-b border-amber-400 text-amber-950 px-4 py-3 print:hidden">
@@ -59,6 +60,24 @@ export function StorageBanner() {
       <button type="button" className="btn-secondary mt-2" onClick={() => globalThis.location?.reload()}>
         Try {notice.fromTitle} again
       </button>
+    </section>
+  );
+}
+
+function DemoNotice() {
+  const { pathname } = useLocation();
+  const registering = pathname === '/register';
+  const staff = pathname.startsWith('/admin');
+  return (
+    <section aria-label="Demonstration" className="bg-amber-100 border-b border-amber-400 text-amber-950 px-4 pt-1 sm:py-1 text-base print:hidden">
+      <p className="max-w-6xl mx-auto flex flex-wrap items-center gap-x-4">
+        <span><strong>Demonstration.</strong> {registering
+          ? 'To try it, choose Birch Hall and unit 101: a made-up person. Nothing is kept or sent.'
+          : 'Everybody here is made up. Nothing is kept or sent.'}</span>
+        <Link to={staff ? '/' : '/admin'} className="font-semibold underline min-h-[44px] inline-flex items-center">{staff ? 'See the website' : 'Staff screens'}</Link>
+        {/* The same address without "?demo": what this device really shows. */}
+        <a href={`${globalThis.location?.pathname ?? ''}#/`} className="underline min-h-[44px] inline-flex items-center">Close<span className="max-sm:sr-only">&nbsp;the demonstration</span></a>
+      </p>
     </section>
   );
 }

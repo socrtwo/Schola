@@ -48,6 +48,7 @@
     "@capacitor/filesystem": "^6.0.4",
     "@capacitor/ios": "^6.2.4",
     "@capacitor/share": "^6.0.4",
+    "@fontsource-variable/fraunces": "^6.0.4",
     "@fontsource-variable/inter": "^5.2.8",
     "@supabase/supabase-js": "^2.0.0",
     "fflate": "^0.8.4",
@@ -90,7 +91,7 @@
   "build": {
     "appId": "com.scholaapp.schola",
     "productName": "Schola",
-    "copyright": "Copyright \u00a9 2026 Paul D Pruitt",
+    "copyright": "Copyright © 2026 Paul D Pruitt",
     "directories": {
       "buildResources": "electron/resources",
       "output": "release"

@@ -1,16 +1,27 @@
 /** The first page and the frame of the public website: news, picture, menu links, small print, and the page on giving. */
 import { useState, type FormEvent } from 'react';
-import { Plus } from 'lucide-react';
+import { BookOpen, Plus } from 'lucide-react';
+import { describeError } from '../../../core/errors';
 import { newId } from '../../../core/ids';
 import { moveItem, nextOrder, putItem, removeItem } from '../../../core/lists';
-import type { HomeContent, MenuLink, NewsLine, Settings } from '../../../core/model';
+import { SITE_COLORS, type HomeContent, type MenuLink, type NewsLine, type Settings, type SiteColors } from '../../../core/model';
+import { useStore } from '../../../core/react';
 import { homeContent, safeWebAddress } from '../../../core/site';
-import { CheckboxField, TextAreaField, TextField } from '../../../ui';
+import { fileSlug } from '../../../core/text';
+import { CheckboxField, PictureField, pictureDraft, saveWithPicture, TextAreaField, TextField, useToast } from '../../../ui';
 import { ItemForm } from '../../shared/forms/ItemForm';
 import { ListActions } from '../../shared/forms/ListActions';
 import { useSettingsSave } from '../../shared/forms/useSettingsSave';
+import { useCatalogRecords } from '../catalog/data';
 
 const byOrder = <T extends { order: number }>(list: readonly T[]) => [...list].sort((a, b) => a.order - b.order);
+/** As in src/index.css. */
+const COLORS: Record<SiteColors, { label: string; swatches: [string, string] }> = {
+  navy: { label: 'Navy and gold', swatches: ['#1e3a5f', '#fcd34d'] }, plum: { label: 'Purple and lime', swatches: ['#52276f', '#dbe87d'] },
+  forest: { label: 'Green and gold', swatches: ['#1a5140', '#fcd34d'] }, wine: { label: 'Wine red and apricot', swatches: ['#6b1d3a', '#fbd38d'] },
+};
+/** The settings could not be saved, and that has been said already. */
+class NotSaved extends Error {}
 const NOT_AN_ADDRESS = 'Enter the whole web address, starting with https://.';
 
 export function HomeTab({ settings }: { settings: Settings }) {
@@ -98,19 +109,24 @@ export function HomeTab({ settings }: { settings: Settings }) {
 
 /** Everything on this tab that is not a list, saved together. */
 function FrameForm({ home, onSave }: { home: HomeContent; onSave: (part: (now: HomeContent) => Partial<HomeContent>, summary: string) => Promise<boolean> }) {
+  const store = useStore();
+  const toast = useToast();
+  const { catalog, registerUrl, records } = useCatalogRecords(null);
+  const [picture, setPicture] = useState(pictureDraft({ attachmentId: home.pictureAttachmentId, url: home.pictureUrl }));
+  const [drawing, setDrawing] = useState(false);
   const [d, setD] = useState({
-    showTerm: home.showTerm, pictureUrl: home.pictureUrl ?? '', pictureAlt: home.pictureAlt ?? '', footer: home.footer ?? '',
+    showTerm: home.showTerm, colors: home.colors ?? 'navy', pictureAlt: home.pictureAlt ?? '', footer: home.footer ?? '',
     published: home.donate.published, label: home.donate.label, body: home.donate.body, url: home.donate.url ?? '',
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
-  const text = (k: 'pictureUrl' | 'pictureAlt' | 'footer' | 'label' | 'body' | 'url') => (e: { target: { value: string } }) => setD(x => ({ ...x, [k]: e.target.value }));
+  const text = (k: 'pictureAlt' | 'footer' | 'label' | 'body' | 'url') => (e: { target: { value: string } }) => setD(x => ({ ...x, [k]: e.target.value }));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (saving) return;
     const found: Record<string, string> = {};
-    if (d.pictureUrl.trim() && !safeWebAddress(d.pictureUrl)) found.pictureUrl = NOT_AN_ADDRESS;
-    if (d.pictureUrl.trim() && !d.pictureAlt.trim()) found.pictureAlt = 'Say in a few words what the picture shows, for people who cannot see it.';
+    if (picture.url.trim() && !safeWebAddress(picture.url)) found.pictureUrl = NOT_AN_ADDRESS;
+    if ((picture.url.trim() || picture.attachmentId || picture.file) && !d.pictureAlt.trim()) found.pictureAlt = 'Say in a few words what the picture shows, for people who cannot see it.';
     if (d.url.trim() && !safeWebAddress(d.url)) found.url = NOT_AN_ADDRESS;
     if (d.published && !d.label.trim()) found.label = 'Enter the word on the button, for example Donate.';
     if (d.published && !d.body.trim()) found.body = 'Enter what the page should say.';
@@ -118,18 +134,53 @@ function FrameForm({ home, onSave }: { home: HomeContent; onSave: (part: (now: H
     if (Object.keys(found).length) return;
     setSaving(true);
     const opt = (s: string) => s.trim() || undefined;
-    await onSave(() => ({
-      showTerm: d.showTerm, pictureUrl: opt(d.pictureUrl), pictureAlt: opt(d.pictureAlt), footer: opt(d.footer),
-      donate: { published: d.published, label: d.label.trim(), body: d.body.trim(), ...(opt(d.url) ? { url: d.url.trim() } : {}) },
-    }), 'Changed the first page of the website.');
+    // onSave reports failures itself; here they only keep the old picture in place.
+    const saved = await saveWithPicture(store, picture, { purpose: 'image' }, home.pictureAttachmentId, async at => {
+      const ok = await onSave(() => ({
+        showTerm: d.showTerm, colors: d.colors, pictureUrl: opt(at.url), pictureAttachmentId: at.attachmentId, pictureAlt: opt(d.pictureAlt), footer: opt(d.footer),
+        donate: { published: d.published, label: d.label.trim(), body: d.body.trim(), ...(opt(d.url) ? { url: d.url.trim() } : {}) },
+      }), 'Changed the first page of the website.');
+      if (!ok) throw new NotSaved();
+      return at;
+    }).catch((err: unknown) => { if (!(err instanceof NotSaved)) toast.error(`The picture could not be kept: ${describeError(err)}`); return null; });
+    if (saved) setPicture(pictureDraft(saved));
     setSaving(false);
+  };
+  const useCover = async () => {
+    if (!records || !catalog) return;
+    setDrawing(true);
+    try {
+      const { coverPicture } = await import('./coverPicture');
+      const blob = await coverPicture(store, catalog, { settings: records.settings, term: records.term, offerings: records.offerings, registerUrl });
+      setPicture({ attachmentId: null, url: '', file: { name: `${fileSlug(catalog.name, 'catalog')}-cover.jpg`, blob, src: URL.createObjectURL(blob) } });
+      setD(x => ({ ...x, pictureAlt: `Cover of the ${catalog.name}` }));
+    } catch (err) { toast.error(`The cover could not be drawn: ${describeError(err)}`); }
+    setDrawing(false);
   };
   return (
     <form noValidate onSubmit={submit} className="card space-y-5" aria-labelledby="home-frame">
-      <h2 id="home-frame" className="text-xl font-bold">Picture, term, small print and giving</h2>
-      <TextField label="Address of the large picture" optional type="url" value={d.pictureUrl} onChange={text('pictureUrl')} error={errors.pictureUrl} autoComplete="off"
-        help="Starting with https://. Use only pictures the school may use. Uploading picture files comes in a later version." />
+      <h2 id="home-frame" className="text-xl font-bold">Picture, colors, term, small print and giving</h2>
+      <PictureField label="Large picture" urlLabel="Address of the large picture" draft={picture} onChange={setPicture} urlError={errors.pictureUrl} busy={setDrawing}
+        help="On the first page, and on the page registration opens with. An upright picture, like the cover of the catalog, stands there as a whole. Use only pictures the school may use." />
+      {catalog && (
+        <div>
+          <button type="button" className="btn-secondary" onClick={() => void useCover()} disabled={drawing}><BookOpen className="w-5 h-5" aria-hidden="true" />{drawing ? 'One moment…' : `Use the cover of the ${catalog.name}`}</button>
+          <p className="field-help mt-1">Draws the cover as it is now. If you change the cover later, press this again.</p>
+        </div>
+      )}
       <TextField label="What the picture shows" optional value={d.pictureAlt} onChange={text('pictureAlt')} error={errors.pictureAlt} autoComplete="off" help="Read aloud to people who cannot see it." />
+      <fieldset>
+        <legend className="field-label">Colors of the website</legend>
+        <div className="flex flex-wrap gap-3">
+          {SITE_COLORS.map(c => (
+            <label key={c} className={`flex items-center gap-3 min-h-[44px] rounded-xl border-2 px-3 py-2 cursor-pointer ${d.colors === c ? 'border-blue-700 bg-blue-50' : 'border-gray-300'}`}>
+              <input type="radio" name="site-colors" value={c} checked={d.colors === c} onChange={() => setD(x => ({ ...x, colors: c }))} className="w-5 h-5" />
+              <span aria-hidden="true" className="flex rounded overflow-hidden border border-gray-400">{COLORS[c].swatches.map(x => <span key={x} className="w-7 h-7" style={{ backgroundColor: x }} />)}</span>
+              {COLORS[c].label}
+            </label>
+          ))}
+        </div>
+      </fieldset>
       <CheckboxField label="Show the name of the current term under the menu" checked={d.showTerm} onChange={e => setD(x => ({ ...x, showTerm: e.target.checked }))} />
       <TextAreaField label="Small print at the bottom of every page" optional rows={3} value={d.footer} onChange={text('footer')} />
       <CheckboxField label="Show a button and a page on giving to the school" checked={d.published} onChange={e => setD(x => ({ ...x, published: e.target.checked }))} />
@@ -140,7 +191,7 @@ function FrameForm({ home, onSave }: { home: HomeContent; onSave: (part: (now: H
           <TextField label="Web address for giving online" optional type="url" value={d.url} onChange={text('url')} error={errors.url} autoComplete="off" help="The school’s own page at its payment service. Schola does not take the money itself." />
         </>
       )}
-      <button type="submit" className="btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+      <button type="submit" className="btn-primary" disabled={saving || drawing}>{saving ? 'Saving…' : 'Save'}</button>
     </form>
   );
 }

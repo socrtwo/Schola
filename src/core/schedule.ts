@@ -167,6 +167,27 @@ const ORDINAL_WORDS: Record<number, string> = { 1: 'first', 2: 'second', 3: 'thi
 /** A book or another item: people register and pay for it, but there is nothing to come to. */
 export const noMeetings = (s: Schedule): boolean => s.kind === 'tba' && !!s.never;
 
+/** "Feb 4, 11, 18, 25; Mar 4, 11, 2027": the month and the year only where they change. */
+export function formatDateList(dates: readonly ISODate[]): string {
+  let out = '';
+  dates.forEach((d, i) => {
+    const [y, m, dd] = d.split('-').map(Number);
+    const [py, pm] = i ? dates[i - 1].split('-').map(Number) : [y, 0];
+    if (y !== py) out += `, ${py}`;
+    out += y !== py || m !== pm ? `${i ? '; ' : ''}${MONTHS[m - 1]} ${dd}` : `, ${dd}`;
+    if (i === dates.length - 1) out += `, ${y}`;
+  });
+  return out;
+}
+
+/** As describeSchedule(), with a list of dates in few words: "6 Thursdays, 1:00 PM–3:00 PM: Feb 4, 11, 18, 25; Mar 4, 11, 2027". */
+export function shortSchedule(s: Schedule): string {
+  const d = s.kind === 'dates' ? sessionDates(s) : [];
+  if (s.kind !== 'dates' || d.length < 2) return describeSchedule(s);
+  const days = new Set(d.map(weekdayOf));
+  return `${d.length} ${days.size === 1 ? `${WEEKDAYS[weekdayOf(d[0])]}s` : 'meetings'}${timeText(s)}: ${formatDateList(d)}`;
+}
+
 /** Plain-language description, e.g. "Tuesdays, 10:00 AM–12:00 PM, 6 meetings from Sep 8, 2026". */
 export function describeSchedule(s: Schedule): string {
   switch (s.kind) {

@@ -11,7 +11,7 @@
  * whether they are still there, and the form is cleared if nobody answers.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { AlertCircle, ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react';
 import { DomainError, ValidationError } from '../../core/errors';
 import type { ID } from '../../core/model';
@@ -19,8 +19,9 @@ import { formatCents } from '../../core/money';
 import type { PublicOffering, PublicSchoolInfo } from '../../core/publicRegistration';
 import { usePublicApi } from '../../core/react';
 import { priceFor } from '../../core/registration';
-import { describeSchedule } from '../../core/schedule';
+import { shortSchedule } from '../../core/schedule';
 import { localISODate } from '../../core/text';
+import { usePublicSite } from '../../app/publicSite';
 import { Notice } from '../../ui';
 import { DetailsFields } from '../shared/registration/DetailsFields';
 import { blankDetails, detailsToInput, detailsTouched, orderedProblems, validateDetails, type DetailsDraft } from '../shared/registration/details';
@@ -30,6 +31,7 @@ import { PolicyText } from '../shared/registration/PolicyText';
 import { availabilityOf, availabilityText, priceText, publicErrorMessage } from '../shared/registration/text';
 import { Loading, PublicLayout, Unavailable, useBasket, useFallbackOrg, usePublicCatalog } from './publicShared';
 import { FindYourself } from './register/FindYourself';
+import { OpeningPage } from './register/OpeningPage';
 import { InactivityDialog } from './register/InactivityDialog';
 import { Done, Nav, StepCard, StepIndicator, type Saved } from './register/pieces';
 import { IDLE_COUNTDOWN_MS, IDLE_WARNING_MS, SUCCESS_RETURN_MS, useInactivityCountdown } from './register/useInactivity';
@@ -44,11 +46,16 @@ const STEPS: { id: Exclude<Step, 'done'>; label: string }[] = [
 export default function PublicRegister() {
   const { state, reload } = usePublicCatalog();
   const fallbackOrg = useFallbackOrg();
+  const { status: siteStatus, site } = usePublicSite();
+  const basket = useBasket();
+  const arrived = useLocation().state as { begin?: boolean } | null;
+  // Whoever has seen the cover on the first page, or has chosen classes already, is past the opening page.
+  const [begun, setBegun] = useState(arrived?.begin === true || basket.ids.length > 0);
   const [asNew, setAsNew] = useState(false);
   if (state.status === 'unavailable') {
     return <PublicLayout org={fallbackOrg}><Unavailable org={fallbackOrg} reason="none" /></PublicLayout>;
   }
-  if (state.status === 'loading') return <PublicLayout org={fallbackOrg}><Loading what="the registration form" /></PublicLayout>;
+  if (state.status === 'loading' || (!begun && siteStatus === 'loading')) return <PublicLayout org={fallbackOrg}><Loading what="the registration form" /></PublicLayout>;
   if (state.status === 'error') {
     return <PublicLayout org={fallbackOrg}><Unavailable org={fallbackOrg} reason="failed" onRetry={reload} /></PublicLayout>;
   }
@@ -61,6 +68,7 @@ export default function PublicRegister() {
     );
   }
   const { info, offerings } = state;
+  if (!begun && site.home.picture) return <OpeningPage info={info} offerings={offerings} picture={site.home.picture} onBegin={() => setBegun(true)} />;
   if (info.directory && !(asNew && info.directory.allowNew)) {
     return <FindYourself info={info} directory={info.directory} offerings={offerings} reload={reload} onNewPerson={() => setAsNew(true)} />;
   }
@@ -143,7 +151,7 @@ function RegisterFlow({ info, offerings, reload, onFind }: {
     setSubmitting(true);
     setSubmitError(null);
     const labels: Record<ID, OfferingLabel> = {};
-    for (const o of chosen) labels[o.id] = { number: o.number, title: o.title, when: describeSchedule(o.schedule) };
+    for (const o of chosen) labels[o.id] = { number: o.number, title: o.title, when: shortSchedule(o.schedule) };
     try {
       const result = await api.submit(detailsToInput(details, info.formFields, chosen.map(o => o.id), acceptWaitlist));
       setSaved({ result, labels, firstName: details.firstName.trim(), on: localISODate() });
@@ -231,7 +239,7 @@ function RegisterFlow({ info, offerings, reload, onFind }: {
                 <li key={o.id} className="py-3 flex flex-wrap justify-between gap-x-4 gap-y-1">
                   <span>
                     <span className="font-semibold">{o.number} · {o.title}</span>
-                    <span className="block text-gray-700">{describeSchedule(o.schedule)}</span>
+                    <span className="block text-gray-700">{shortSchedule(o.schedule)}</span>
                     {availabilityOf(o) === 'waitlist' && <span className="block font-semibold text-amber-900">Full: waitlist only</span>}
                     {availabilityOf(o) === 'closed' && <span className="block font-semibold text-red-800">{o.window.message}</span>}
                   </span>
@@ -325,7 +333,7 @@ function ChooseList({ offerings, membershipLabel, isChosen, onToggle }: {
             <input id={id} type="checkbox" className="checkbox h-7 w-7 mt-1" checked={chosen} onChange={() => onToggle(o.id)} />
             <span className="min-w-0 text-lg">
               <span className="block font-bold text-gray-900">{o.number} · {o.title}</span>
-              <span className="block text-gray-800">{describeSchedule(o.schedule)}</span>
+              <span className="block text-gray-800">{shortSchedule(o.schedule)}</span>
               <span className="block text-gray-800">{priceText(o.feeCents)}{o.memberFeeCents !== null && membershipLabel ? ` (${priceText(o.memberFeeCents)} for members)` : ''} · {availabilityText(o)}</span>
             </span>
           </label>

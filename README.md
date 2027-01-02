@@ -49,6 +49,9 @@ Linux desktop app, and on Android and iOS.
   committees, directions, recordings, the awards program, news, links to
   documents, a page on giving, and what is called off today, next to the
   offerings and registration.
+- **Pictures on the website** – one for every class and event (many at once from
+  a ZIP file, or a drawing that fits the subject), four color schemes, and the
+  cover of the catalog as the first page of registration
 - **The council's work** – a booking grid for presenters and dates, room
   setups, calling classes off for snow, minutes and other records, the
   treasurer's report by fund with a budget, thank-you letters to donors, award
@@ -177,6 +180,10 @@ Native desktop and mobile builds are documented in [PLATFORMS.md](PLATFORMS.md).
 3. Make a backup regularly from *Data & storage*.
 
 ## Sample Data 🔒
+
+To look around without setting anything up, open
+[socrtwo.github.io/Schola/main/?demo](https://socrtwo.github.io/Schola/main/?demo):
+a made-up school, kept only in that window. Nothing is sent or stored.
 
 The demonstration school (`src/storage/demo.ts`) and every test file use
 made-up people only: `example.org` email addresses and 555-01xx phone numbers.

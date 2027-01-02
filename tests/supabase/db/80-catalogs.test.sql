@@ -12,6 +12,7 @@ select schola_test.make_user('chair@example.org', '["catalog-editor", "program-c
 select schola_test.make_user('info@example.org', '["information-manager"]') as info \gset
 select schola_test.make_user('cover@example.org', '["cover-editor"]') as cover \gset
 select schola_test.make_user('registrar@example.org', '["registrar"]') as registrar \gset
+select schola_test.make_user('secretary@example.org', '["secretary"]') as secretary \gset
 select schola_test.make_user('awards@example.org', '["awards"]') as awards \gset
 
 insert into public.terms (id, name, sequence, status) values ('00000000-0000-4000-8000-0000000000a1', 'Spring 2027', 2, 'open');
@@ -118,6 +119,15 @@ select schola_test.owner();
 update public.settings set org = org || '{"logoAttachmentId": "00000000-0000-4000-8000-0000000000f5"}';
 select schola_test.anon();
 select schola_test.ok(schola_test.count_rows($sql$select * from storage.objects where name = 'key-other'$sql$) = 1, 'so can the school''s logo');
+select schola_test.ok(public.public_site() -> 'home' -> 'picture' is null or public.public_site() -> 'home' -> 'picture' = 'null'::jsonb, 'the website has no large picture yet');
+select schola_test.owner();
+update public.settings set home = '{"showTerm": true, "pictureAttachmentId": "00000000-0000-4000-8000-0000000000f2", "pictureAlt": "The cover", "colors": "plum"}';
+select schola_test.anon();
+select schola_test.ok(schola_test.count_rows($sql$select * from storage.objects where name = 'key-draft'$sql$) = 1
+  and public.public_site() -> 'home' -> 'picture' ->> 'key' = 'key-draft' and public.public_site() -> 'home' -> 'picture' ->> 'alt' = 'The cover'
+  and public.public_site() -> 'home' ->> 'colors' = 'plum', 'the large picture of the website is open to everybody, with its colors');
+select schola_test.login(:'secretary');
+select schola_test.ok(schola_test.affected($sql$insert into storage.objects (bucket_id, name) values ('attachments', 'key-home')$sql$) = 1, 'who looks after the website adds its picture');
 select schola_test.login(:'awards');
 select schola_test.fails($sql$insert into storage.objects (bucket_id, name) values ('attachments', 'x')$sql$, '42501', 'who does not edit adds no files');
 

@@ -7,17 +7,20 @@ import { TEXT_SIZES, useDisplayPrefs } from './display';
  * "Text size and contrast" button and dialog, on every page (public and
  * editors'). Changes apply at once and are remembered on this device.
  */
-export function DisplaySettingsButton({ tone = 'light' }: { tone?: 'light' | 'dark' }) {
+export function DisplaySettingsButton({ tone = 'light', signOnly = false }: { tone?: 'light' | 'dark' | 'link'; /** Only “Aa” is seen; the name stays for screen readers. */ signOnly?: boolean }) {
   const [open, setOpen] = useState(false);
   const cls = tone === 'dark'
     ? 'inline-flex items-center gap-2 min-h-[44px] px-3 rounded-lg font-semibold text-white hover:bg-white/10 ' +
       'focus:outline-none focus-visible:ring-4 focus-visible:ring-white/70'
-    : 'btn-secondary';
+    : tone === 'link'
+      ? 'inline-flex items-center gap-2 min-h-[48px] sm:min-h-[44px] px-3 rounded-lg font-semibold text-[var(--site-deep)] text-lg sm:text-base hover:bg-[var(--site-tint)] ' +
+        'underline-offset-4 hover:underline focus:outline-none focus-visible:ring-4 focus-visible:ring-blue-300'
+      : 'btn-secondary';
   return (
     <>
-      <button type="button" className={cls} onClick={() => setOpen(true)} aria-haspopup="dialog">
-        <Type className="w-5 h-5 shrink-0" aria-hidden="true" />
-        <span>Text size</span>
+      <button type="button" className={cls} title={signOnly ? 'Text size' : undefined} onClick={() => setOpen(true)} aria-haspopup="dialog">
+        {signOnly ? <span aria-hidden="true" className="text-xl font-bold">A<span className="text-sm">a</span></span> : <Type className="w-5 h-5 shrink-0" aria-hidden="true" />}
+        <span className={signOnly ? 'sr-only' : ''}>Text size</span>
       </button>
       {open && <DisplaySettingsDialog onClose={() => setOpen(false)} />}
     </>

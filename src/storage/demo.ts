@@ -725,9 +725,15 @@ function mergeCategories(existing: readonly string[], wanted: readonly string[])
   return out;
 }
 
+function renamed<T>(data: T, school: { name: string; shortName: string }): T {
+  const inJson = (text: string) => JSON.stringify(text).slice(1, -1);
+  return JSON.parse(JSON.stringify(data).split(inJson(DEMO_ORG_NAME)).join(inJson(school.name)).split('Keese School').join(inJson(school.shortName))) as T;
+}
+
 /** Loads the demonstration data into a store that has no offerings or people yet. */
 export async function loadDemoData(
-  store: DataStore, opts: { today?: ISODate; user?: SignedInUser | null } = {},
+  store: DataStore,
+  opts: { today?: ISODate; user?: SignedInUser | null; /** Another name for the made-up school. */ school?: { name: string; shortName: string } } = {},
 ): Promise<void> {
   const [offeringCount, peopleCount] = await Promise.all([
     store.collection('offerings').count(), store.collection('people').count(),
@@ -736,7 +742,7 @@ export async function loadDemoData(
     throw new DomainError('demo-needs-empty',
       'The demonstration data can only be added to a school with no offerings and no people yet, so that it never mixes with real records. Nothing was changed.');
   }
-  const data = buildDemoData({ today: opts.today });
+  const data = opts.school ? renamed(buildDemoData({ today: opts.today }), opts.school) : buildDemoData({ today: opts.today });
   const demoSettings = data.settings![0];
   const work = async (tx: DataStore) => {
     const existing = await tx.collection('settings').get(SETTINGS_ID);
