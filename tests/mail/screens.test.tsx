@@ -12,6 +12,7 @@ import type { Role } from '../../src/core/roles';
 import CallOff from '../../src/pages/admin/CallOff';
 import Confirmations from '../../src/pages/admin/Confirmations';
 import Dashboard from '../../src/pages/admin/Dashboard';
+import PaperEntry from '../../src/pages/admin/PaperEntry';
 import Posters from '../../src/pages/admin/Posters';
 import Registrations from '../../src/pages/admin/Registrations';
 import Reminders from '../../src/pages/admin/Reminders';
@@ -100,6 +101,27 @@ describe('Confirmations', () => {
     } finally {
       dl.restore();
     }
+  });
+
+  it('a paper form with an email address is confirmed by email without a further tick, and not signed up for news; without an address, staff are told', async () => {
+    const { store } = await open(<PaperEntry />, true);
+    const enter = async (first: string, email: string) => {
+      await userEvent.type(await screen.findByLabelText(/^First name/), first);
+      await userEvent.type(screen.getByLabelText(/^Last name/), 'Newcomer');
+      if (email) await userEvent.type(screen.getByLabelText(/^Email address/), email);
+      await userEvent.type(screen.getByLabelText(/^Offering numbers/), all.a.number);
+      await press('Save registration');
+      await screen.findByRole('heading', { name: /Saved: registration/ });
+    };
+    await enter('Eve', 'eve@example.org');
+    expect(screen.getByText(/The confirmation goes out by email in a few minutes/)).toBeInTheDocument();
+    await press('Enter the next form');
+    await enter('Fay', '');
+    expect(screen.getByText('No confirmation by email: no email address')).toBeInTheDocument();
+    vi.setSystemTime(new Date(TUESDAY.getTime() + 5 * 60_000));
+    await mail.run();
+    expect(mail.sent.map(m => m.to.email)).toContain('eve@example.org');
+    expect((await store.collection('people').list()).find(p => p.firstName === 'Eve')!.contactPrefs).toMatchObject({ email: true, weekly: false });
   });
 
   it('with a server: says what goes by itself, and it goes', async () => {

@@ -22,13 +22,13 @@ import { formatPhone, isISODate, localISODate } from '../../core/text';
 import { EmptyState, Notice, PageHeader } from '../../ui';
 import { homeInside, livesInside } from './people/shared';
 import { DetailsFields } from '../shared/registration/DetailsFields';
-import { blankDetails, detailsToInput, orderedProblems, validateDetails, type DetailsDraft } from '../shared/registration/details';
+import { blankStaffDetails, detailsToInput, orderedProblems, validateDetails, type DetailsDraft } from '../shared/registration/details';
 import { CheckInput, ErrorSummary, RadioGroup, SelectInput, TextArea, TextInput } from '../shared/registration/fields';
 import { OutcomeSummary } from '../shared/registration/OutcomeSummary';
 import { priceText, staffErrorMessage } from '../shared/registration/text';
 import { directoryRules, heldPlaces, passRows, passTitle, registrationList } from '../../core/directory';
 import { newestTermsFirst } from '../../core/termOrder';
-import { emailProblem } from '../../core/mail/needs';
+import { emailProblem, problemWords } from '../../core/mail/needs';
 import { useSending } from './mail/useSending';
 import { parseOfferingNumbers, personCandidates, pickableOfferings, searchPeople, type Candidate } from './paper/entryModel';
 
@@ -67,7 +67,7 @@ export default function PaperEntry() {
   const [termChoice, setTermChoice] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [chosenId, setChosenId] = useState<ID | null>(null);
-  const [details, setDetails] = useState<DetailsDraft>(() => ({ ...blankDetails(), contactEmail: false }));
+  const [details, setDetails] = useState<DetailsDraft>(blankStaffDetails);
   const [memberPrice, setMemberPrice] = useState(false);
   const [newConfirmed, setNewConfirmed] = useState(false);
   const [numbers, setNumbers] = useState('');
@@ -209,7 +209,7 @@ export default function PaperEntry() {
     setResult(null);
     setSearch('');
     setChosenId(null);
-    setDetails({ ...blankDetails(), contactEmail: false });
+    setDetails(blankStaffDetails());
     setMemberPrice(false);
     setNewConfirmed(false);
     setNumbers('');
@@ -246,9 +246,14 @@ export default function PaperEntry() {
           </p>
           <OutcomeSummary audience="staff" headingLevel={3} outcomes={result.outcomes} totalCents={result.totalCents} lateFeeCents={result.lateFeeCents} label={label} />
           <PaymentBalance due={result.totalCents} paid={result.payment?.amountCents ?? 0} />
-          <p className="text-base">{sending.on && settings?.communications.confirmations !== false && !emailProblem(result.person)
-            ? 'The confirmation goes out by email in about two minutes. The letter for the mail waits on the Confirmations screen.'
-            : 'The confirmation waits on the Confirmations screen: a letter for the mail, and an email if they want one.'}</p>
+          {emailProblem(result.person)
+            ? <Notice tone="warning" title={`No confirmation by email: ${problemWords(emailProblem(result.person)!)}`}>
+                The letter for the mail waits on the Confirmations screen. If they should get the email as well, open their record under{' '}
+                <Link to={`/admin/people?person=${result.person.id}`} className="underline font-semibold">People</Link>, enter the address, and tick “By email”.
+              </Notice>
+            : <p className="text-base">{sending.on && settings?.communications.confirmations !== false
+                ? 'The confirmation goes out by email in a few minutes. The letter for the mail waits on the Confirmations screen.'
+                : 'The confirmation waits on the Confirmations screen: an email, and a letter for the mail.'}</p>}
           <div className="flex flex-wrap gap-3">
             <button type="button" ref={resultRef} className="btn-primary" onClick={next} aria-describedby={`${P}-result`}>Enter the next form</button>
             <Link to="/admin/confirmations" className="btn-secondary">Letters to mail</Link>

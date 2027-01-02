@@ -25,6 +25,9 @@ export const PROBLEM_WORDS: Record<EmailProblem, string> = {
   'nothing-to-say': 'Nothing to tell: no places are left.',
 };
 
+/** For the middle of a sentence: "does not want email". */
+export const problemWords = (p: EmailProblem): string => PROBLEM_WORDS[p].replace(/\.$/, '').replace(/^./, x => x.toLowerCase());
+
 /** Registrations that staff typed in for somebody: these people saw no confirmation on a screen. */
 export const MANUAL_SOURCES: readonly RegistrationSource[] = ['paper', 'phone', 'door', 'staff'];
 export const isManual = (source: RegistrationSource): boolean => MANUAL_SOURCES.includes(source);

@@ -1,7 +1,7 @@
 /** Whether the server sends the school's emails now, and asking it to. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { describeError } from '../../../core/errors';
-import { PROBLEM_WORDS } from '../../../core/mail/needs';
+import { problemWords } from '../../../core/mail/needs';
 import type { MailRequest, MailService, MailStatus, SendOutcome } from '../../../core/mail/types';
 import { useMail } from '../../../core/react';
 import { useToast } from '../../../ui';
@@ -37,7 +37,7 @@ export const emails = (n: number): string => `${n} ${n === 1 ? 'email' : 'emails
 
 /** "Ana Sample (no email address), Ben Sample (does not want email) and 3 more". */
 export function cannotWords(cannot: SendOutcome['cannot'], most = 4): string {
-  const words = cannot.slice(0, most).map(c => `${c.name} (${PROBLEM_WORDS[c.why].replace(/\.$/, '').replace(/^./, x => x.toLowerCase())})`);
+  const words = cannot.slice(0, most).map(c => `${c.name} (${problemWords(c.why)})`);
   const more = cannot.length - words.length;
   return more > 0 ? `${words.join(', ')} and ${more} more` : words.join(', ');
 }

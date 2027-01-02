@@ -24,17 +24,22 @@ export interface DetailsDraft {
   emergencyContactPhone: string;
   accessibilityNeeds: string;
   contactEmail: boolean;
+  /** The weekly email and other news. */
+  contactNews: boolean;
   contactSms: boolean;
   contactMail: boolean;
   /** Custom answers as typed; yes/no questions hold 'yes' | 'no' | ''. */
   custom: Record<string, string>;
 }
 
+/** What staff start from: an email about the registration, but news only for whoever asked for it. */
+export const blankStaffDetails = (): DetailsDraft => ({ ...blankDetails(), contactNews: false });
+
 export function blankDetails(): DetailsDraft {
   return {
     firstName: '', lastName: '', email: '', phone: '', building: '', unit: '', street: '', city: '', state: '', zip: '', birthDate: '',
     member: '', emergencyContactName: '', emergencyContactPhone: '', accessibilityNeeds: '',
-    contactEmail: true, contactSms: false, contactMail: false, custom: {},
+    contactEmail: true, contactNews: true, contactSms: false, contactMail: false, custom: {},
   };
 }
 
@@ -101,7 +106,7 @@ export function detailsToInput(
     emergencyContactName: opt(d.emergencyContactName),
     emergencyContactPhone: opt(d.emergencyContactPhone),
     accessibilityNeeds: opt(d.accessibilityNeeds),
-    contactPrefs: { email: d.contactEmail, sms: d.contactSms, mail: d.contactMail },
+    contactPrefs: { email: d.contactEmail, sms: d.contactSms, mail: d.contactMail, ...(d.contactNews ? {} : { weekly: false }) },
     offeringIds,
     acceptWaitlist,
     custom: customValues(fields, d.custom),
